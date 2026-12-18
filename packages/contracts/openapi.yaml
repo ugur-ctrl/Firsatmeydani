@@ -1,0 +1,96 @@
+openapi: 3.1.0
+info:
+  title: Fırsatmeydanı API
+  version: 0.1.0
+  summary: Uçak ve otel rezervasyon platformu — MVP sözleşmesi
+  description: |
+    Backend ile frontend arasındaki tek sözleşmedir. Değişiklikler önce orkestratöre bildirilir;
+    ana sürüm (major) değişikliği Uğur onayı gerektirir.
+
+    Durum: Aşama 1. Tüm sağlayıcılar mock, ödeme yalnız sandbox. Gerçek sağlayıcı entegrasyonu yoktur.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:3000/v1
+    description: Yerel geliştirme
+tags:
+  - name: Sistem
+    description: Sağlık ve çalışma modu
+paths:
+  /health/live:
+    get:
+      tags: [Sistem]
+      operationId: getLiveness
+      summary: Süreç ayakta mı
+      responses:
+        '200':
+          description: Ayakta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        '429':
+          $ref: '#/components/responses/Problem'
+  /health/ready:
+    get:
+      tags: [Sistem]
+      operationId: getReadiness
+      summary: Bağımlılıklar (PostgreSQL, Redis) hazır mı
+      responses:
+        '200':
+          description: Hazır
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthReport' }
+        '503':
+          description: Bir veya daha fazla bağımlılık erişilemez
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthReport' }
+        '429':
+          $ref: '#/components/responses/Problem'
+components:
+  responses:
+    Problem:
+      description: Hata (RFC 9457 problem details)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    DependencyStatus:
+      type: string
+      enum: [up, down]
+    HealthReport:
+      type: object
+      required: [status, version, providerMode, paymentMode, checks, checkedAt]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        version: { type: string }
+        providerMode:
+          type: string
+          const: mock
+          description: Gerçek sağlayıcı erişimi olmadığı sürece daima mock.
+        paymentMode:
+          type: string
+          const: sandbox
+          description: Gerçek ödeme yetkisi olmadığı sürece daima sandbox.
+        checks:
+          type: object
+          required: [database, redis]
+          properties:
+            database: { $ref: '#/components/schemas/DependencyStatus' }
+            redis: { $ref: '#/components/schemas/DependencyStatus' }
+        checkedAt: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, description: Makine tarafından okunabilir hata kodu }

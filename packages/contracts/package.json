@@ -1,0 +1,16 @@
+{
+  "name": "@firsatmeydani/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend ile frontend arasındaki tek sözleşme: OpenAPI şeması. Sahibi: orkestratör.",
+  "files": [
+    "openapi.yaml"
+  ],
+  "scripts": {
+    "lint": "redocly lint openapi.yaml",
+    "test": "redocly lint openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^1.27.0"
+  }
+}
