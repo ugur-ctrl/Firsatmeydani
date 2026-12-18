@@ -1,0 +1,220 @@
+// Fırsatmeydanı kanonik veri modeli (Aşama 2: arama, katalog, fiyat gözlemi, fırsat).
+// Para tutarları daima kuruş (minor unit) cinsinden tamsayıdır; float kullanılmaz.
+// Int (32 bit) üst sınırı 21.474.836,47 TL'dir; normalizasyon bu sınırı aşan teklifi reddeder.
+// Tüm sağlayıcılar şimdilik mock'tur (Provider.isMock).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProviderType {
+  FLIGHT
+  HOTEL
+}
+
+enum ProviderStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum Cabin {
+  ECONOMY
+  PREMIUM_ECONOMY
+  BUSINESS
+}
+
+enum Refundability {
+  REFUNDABLE
+  PARTIALLY_REFUNDABLE
+  NON_REFUNDABLE
+}
+
+enum Board {
+  ROOM_ONLY
+  BED_AND_BREAKFAST
+  HALF_BOARD
+  FULL_BOARD
+  ALL_INCLUSIVE
+}
+
+enum ProductType {
+  FLIGHT
+  HOTEL
+}
+
+model Provider {
+  id           String         @id @db.VarChar(64)
+  name         String         @db.VarChar(128)
+  type         ProviderType
+  status       ProviderStatus @default(ACTIVE)
+  /// Gerçek sözleşmeli sağlayıcı olmadığı sürece true.
+  isMock       Boolean        @default(true) @map("is_mock")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  flightOffers FlightOffer[]
+  roomOffers   RoomOffer[]
+
+  @@map("provider")
+}
+
+model FlightOffer {
+  /// Kanonik teklif kimliği (fo_...), sağlayıcı + sağlayıcı referansından türetilir.
+  id                String        @id @db.VarChar(40)
+  providerId        String        @map("provider_id") @db.VarChar(64)
+  provider          Provider      @relation(fields: [providerId], references: [id])
+  /// Sağlayıcının teklif referansı (reprice/hold için). Sunucu dışına verilmez.
+  providerOfferRef  String        @map("provider_offer_ref") @db.Text
+  /// Eşleştirme anahtarı: segmentler + tarife + bagaj + iade kuralı.
+  canonicalKey      String        @map("canonical_key") @db.VarChar(64)
+  /// Fırsat kıyas anahtarı: canonicalKey (yolcu bileşiminden bağımsız, yetişkin birim fiyatı).
+  comparableKey     String        @map("comparable_key") @db.VarChar(64)
+  origin            String        @db.Char(3)
+  destination       String        @db.Char(3)
+  departureAt       DateTime      @map("departure_at") @db.Timestamptz(3)
+  arrivalAt         DateTime      @map("arrival_at") @db.Timestamptz(3)
+  segments          Json
+  cabin             Cabin
+  fareFamily        String        @map("fare_family") @db.VarChar(64)
+  baggage           Json
+  refundability     Refundability
+  refundRules       Json          @map("refund_rules")
+  passengers        Json
+  baseMinor         Int           @map("base_minor")
+  taxesMinor        Int           @map("taxes_minor")
+  feesMinor         Int           @map("fees_minor")
+  totalMinor        Int           @map("total_minor")
+  /// Sağlayıcının fiyatladığı para birimi (ISO 4217).
+  currency          String        @db.Char(3)
+  /// Görüntüleme tutarı (TRY) ve kullanılan mock kur.
+  displayTotalMinor Int           @map("display_total_minor")
+  displayCurrency   String        @default("TRY") @map("display_currency") @db.Char(3)
+  fxRate            Decimal?      @map("fx_rate") @db.Decimal(18, 6)
+  adultUnitMinor    Int           @map("adult_unit_minor")
+  seatsLeft         Int?          @map("seats_left")
+  /// Kaynak etiketi (ör. "mock-ucus-a").
+  source            String        @db.VarChar(64)
+  lastVerifiedAt    DateTime      @map("last_verified_at") @db.Timestamptz(3)
+  expiresAt         DateTime      @map("expires_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([providerId, providerOfferRef])
+  @@index([canonicalKey])
+  @@index([origin, destination, departureAt])
+  @@index([expiresAt])
+  @@map("flight_offer")
+}
+
+model Hotel {
+  /// Kanonik tesis kimliği (htl_...). Mock katalogda kurgusal tesislerdir.
+  id          String      @id @db.VarChar(40)
+  name        String      @db.VarChar(160)
+  city        String      @db.VarChar(80)
+  /// Şehir/bölge arama kodu (ör. AYT bölgesi).
+  regionCode  String      @map("region_code") @db.VarChar(8)
+  countryCode String      @map("country_code") @db.Char(2)
+  latitude    Decimal     @db.Decimal(9, 6)
+  longitude   Decimal     @db.Decimal(9, 6)
+  stars       Int
+  amenities   String[]
+  timezone    String      @default("Europe/Istanbul") @db.VarChar(64)
+  isMock      Boolean     @default(true) @map("is_mock")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  roomOffers  RoomOffer[]
+
+  @@index([regionCode])
+  @@map("hotel")
+}
+
+model RoomOffer {
+  id                 String        @id @db.VarChar(40)
+  hotelId            String        @map("hotel_id") @db.VarChar(40)
+  hotel              Hotel         @relation(fields: [hotelId], references: [id])
+  providerId         String        @map("provider_id") @db.VarChar(64)
+  provider           Provider      @relation(fields: [providerId], references: [id])
+  providerOfferRef   String        @map("provider_offer_ref") @db.Text
+  /// Eşleştirme anahtarı: tesis + oda + pansiyon + iptal koşulu + konaklama bileşimi.
+  canonicalKey       String        @map("canonical_key") @db.VarChar(64)
+  comparableKey      String        @map("comparable_key") @db.VarChar(64)
+  roomType           String        @map("room_type") @db.VarChar(64)
+  roomName           String        @map("room_name") @db.VarChar(160)
+  board              Board
+  occupancy          Json
+  checkIn            DateTime      @map("check_in") @db.Date
+  checkOut           DateTime      @map("check_out") @db.Date
+  nights             Int
+  refundability      Refundability
+  cancellationPolicy Json          @map("cancellation_policy")
+  baseMinor          Int           @map("base_minor")
+  taxesMinor         Int           @map("taxes_minor")
+  feesMinor          Int           @map("fees_minor")
+  totalMinor         Int           @map("total_minor")
+  currency           String        @db.Char(3)
+  displayTotalMinor  Int           @map("display_total_minor")
+  displayCurrency    String        @default("TRY") @map("display_currency") @db.Char(3)
+  fxRate             Decimal?      @map("fx_rate") @db.Decimal(18, 6)
+  /// Gecelik ortalama (kıyas birimi), sağlayıcı para biriminde.
+  nightlyMinor       Int           @map("nightly_minor")
+  roomsLeft          Int?          @map("rooms_left")
+  source             String        @db.VarChar(64)
+  lastVerifiedAt     DateTime      @map("last_verified_at") @db.Timestamptz(3)
+  expiresAt          DateTime      @map("expires_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([providerId, providerOfferRef])
+  @@index([canonicalKey])
+  @@index([hotelId, checkIn])
+  @@index([expiresAt])
+  @@map("room_offer")
+}
+
+/// Arama sonuçlarından kaydedilen fiyat gözlemi. Fırsat referansının (30 gün medyanı) tek kaynağı.
+model PriceObservation {
+  id            BigInt      @id @default(autoincrement())
+  productType   ProductType @map("product_type")
+  canonicalKey  String      @map("canonical_key") @db.VarChar(64)
+  comparableKey String      @map("comparable_key") @db.VarChar(64)
+  providerId    String      @map("provider_id") @db.VarChar(64)
+  /// Kıyas birimi fiyatı (uçuş: 1 yetişkin toplamı; otel: gecelik toplam), kuruş.
+  priceMinor    Int         @map("price_minor")
+  currency      String      @db.Char(3)
+  observedAt    DateTime    @map("observed_at") @db.Timestamptz(3)
+  /// Europe/Istanbul yerel takvim günü (farklı gün sayımı için).
+  observedDay   DateTime    @map("observed_day") @db.Date
+  available     Boolean
+  offerId       String?     @map("offer_id") @db.VarChar(40)
+
+  @@index([comparableKey, currency, observedAt])
+  @@map("price_observation")
+}
+
+/// Doğrulanmış fırsat (vitrin). Kanıt (evidence) referans fiyatın kaynağını ve penceresini taşır.
+model Deal {
+  id                  String      @id @db.VarChar(40)
+  productType         ProductType @map("product_type")
+  offerId             String      @unique @map("offer_id") @db.VarChar(40)
+  comparableKey       String      @map("comparable_key") @db.VarChar(64)
+  currentPriceMinor   Int         @map("current_price_minor")
+  referencePriceMinor Int         @map("reference_price_minor")
+  currency            String      @db.Char(3)
+  /// İndirim oranı, baz puan (1 bps = %0,01).
+  discountBps         Int         @map("discount_bps")
+  score               Decimal     @db.Decimal(5, 2)
+  evidence            Json
+  summary             Json
+  verifiedAt          DateTime    @map("verified_at") @db.Timestamptz(3)
+  expiresAt           DateTime    @map("expires_at") @db.Timestamptz(3)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("deal")
+}

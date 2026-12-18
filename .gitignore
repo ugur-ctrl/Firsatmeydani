@@ -8,3 +8,4 @@ coverage/
 .DS_Store
 .turbo/
 .expo/
+apps/api/src/generated/

@@ -5,3 +5,5 @@ pnpm-lock.yaml
 docs/kaynak
 docs/gorevler
 .claude
+apps/api/src/generated
+apps/api/prisma/migrations

@@ -1,13 +1,23 @@
 openapi: 3.1.0
 info:
   title: Fırsatmeydanı API
-  version: 0.1.0
+  version: 0.2.0
   summary: Uçak ve otel rezervasyon platformu — MVP sözleşmesi
   description: |
     Backend ile frontend arasındaki tek sözleşmedir. Değişiklikler önce orkestratöre bildirilir;
     ana sürüm (major) değişikliği Uğur onayı gerektirir.
 
-    Durum: Aşama 1. Tüm sağlayıcılar mock, ödeme yalnız sandbox. Gerçek sağlayıcı entegrasyonu yoktur.
+    Durum: Aşama 2 (arama, teklif, fırsat vitrini). Tüm sağlayıcılar mock, ödeme yalnız sandbox.
+    Gerçek sağlayıcı entegrasyonu yoktur; yanıtlardaki `mock: true` alanları bunu açıkça belirtir.
+
+    Kurallar:
+    - Para tutarları kuruş (minor unit) cinsinden tamsayıdır (`amountMinor`). Görüntüleme para birimi TRY.
+      Vergi ve zorunlu ücretler toplam fiyata dahildir (`taxesAndFeesIncluded: true`).
+    - Anlar UTC ISO 8601 (`...Z`); `*Local` alanları ilgili saat diliminde ofsetli gösterimdir
+      (Türkiye: Europe/Istanbul, UTC+03:00). Takvim günleri (YYYY-MM-DD) Türkiye saatine göredir.
+    - Fırsat etiketi yalnız `deal.verifiedDeal == true` iken gösterilir. Referans fiyat yoksa
+      `status: CURRENT_OFFER` ("Güncel teklif") döner; eski/üstü çizili fiyat uydurulmaz.
+    - Hatalar RFC 9457 `application/problem+json`; `code` makine kodu, `title`/`detail` Türkçe.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -17,6 +27,14 @@ servers:
 tags:
   - name: Sistem
     description: Sağlık ve çalışma modu
+  - name: Arama
+    description: Uçuş ve otel arama (mock sağlayıcılar)
+  - name: Teklifler
+    description: Teklif detayı, kurallar ve yeniden fiyatlama
+  - name: Fırsatlar
+    description: Doğrulanmış fırsat vitrini
+  - name: Sağlayıcılar
+    description: Sağlayıcı sağlığı ve yetenekleri
 paths:
   /health/live:
     get:
@@ -53,14 +71,893 @@ paths:
               schema: { $ref: '#/components/schemas/HealthReport' }
         '429':
           $ref: '#/components/responses/Problem'
+  /search/flights:
+    post:
+      tags: [Arama]
+      operationId: searchFlights
+      summary: Tek yön uçuş arama
+      description: |
+        Yetkili (mock) sağlayıcılara paralel ve zaman aşımlı istek gönderir, yanıtları kanonik
+        şemaya çevirir, aynı uçuş + tarife + bagaj + iade şartındaki teklifleri tek sonuçta birleştirir
+        (diğer sağlayıcılar `alternatives`), stale sonuçları gizler ve sıralar. Bir sağlayıcının
+        hatası aramayı bozmaz; durumu `meta.providers` içinde döner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlightSearchRequest' }
+            example:
+              origin: IST
+              destination: AYT
+              departureDate: '2027-01-15'
+              cabin: ECONOMY
+              passengers: { adults: 2, children: 1, infants: 1 }
+              sort: PRICE
+      responses:
+        '200':
+          description: Sonuçlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlightSearchResponse' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AllProvidersFailed' }
+  /search/hotels:
+    post:
+      tags: [Arama]
+      operationId: searchHotels
+      summary: Otel arama (bölge + tarih + konaklayanlar)
+      description: |
+        Aynı tesis + oda + pansiyon + iptal koşulu (ve aynı tarih/konaklayan bileşimi) teklifleri tek
+        sonuçta birleştirir; farklı koşullar ayrı teklif olarak kalır. Sonuçlar tesis bazında gruplanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HotelSearchRequest' }
+            example:
+              regionCode: AYT
+              checkIn: '2027-01-20'
+              checkOut: '2027-01-23'
+              occupancy: { adults: 2, childAges: [7, 1] }
+      responses:
+        '200':
+          description: Sonuçlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HotelSearchResponse' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AllProvidersFailed' }
+  /offers/{offerId}:
+    get:
+      tags: [Teklifler]
+      operationId: getOffer
+      summary: Teklif detayı ve kurallar
+      description: |
+        Aramada dönen teklifin son kaydedilmiş hali. `stale: true` ise fiyat 15 dakikadan eski veya
+        süresi dolmuştur; satın alma öncesi `POST /offers/{offerId}/reprice` zorunludur.
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Teklif
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfferDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /offers/{offerId}/reprice:
+    post:
+      tags: [Teklifler]
+      operationId: repriceOffer
+      summary: Teklifi sağlayıcıda yeniden fiyatla (fiyat ve stok teyidi)
+      description: |
+        Sonuç `CONFIRMED` (fiyat aynı), `PRICE_CHANGED` (yeni fiyat; kullanıcı yeniden onaylamalı) veya
+        `SOLD_OUT` (stok tükendi). Rezervasyon akışı (Aşama 4) ödeme öncesi bu ucu kullanır.
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Yeniden fiyatlama sonucu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RepriceResponse' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /deals:
+    get:
+      tags: [Fırsatlar]
+      operationId: listDeals
+      summary: Doğrulanmış fırsat vitrini
+      description: |
+        Yalnız son 15 dakikada teyit edilmiş, süresi dolmamış ve tüm etiket koşullarını sağlayan
+        teklifler. Her fırsat referans fiyatın kaynağını, yöntemini ve gözlem penceresini taşır.
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [FLIGHT, HOTEL] }
+        - name: origin
+          in: query
+          description: Uçuş kalkış havalimanı (IATA)
+          schema: { type: string, pattern: '^[A-Z]{3}$' }
+        - name: region
+          in: query
+          description: Otel bölge kodu
+          schema: { type: string, pattern: '^[A-Z]{3}$' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Fırsatlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DealListResponse' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+  /providers/health:
+    get:
+      tags: [Sağlayıcılar]
+      operationId: getProvidersHealth
+      summary: Sağlayıcı sağlığı, devre kesici durumu ve yetenekleri
+      responses:
+        '200':
+          description: Sağlayıcılar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProvidersHealthResponse' }
+        '429': { $ref: '#/components/responses/Problem' }
 components:
+  parameters:
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      description: Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`).
+      schema: { type: string, pattern: '^(fo|ro)_[0-9a-f]{32}$' }
   responses:
     Problem:
       description: Hata (RFC 9457 problem details)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    ValidationProblem:
+      description: İstek doğrulanamadı (code=VALIDATION_ERROR, alan bazlı Türkçe mesajlar `errors` içinde)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    AllProvidersFailed:
+      description: Hiçbir sağlayıcı yanıt vermedi (code=ALL_PROVIDERS_FAILED; durumlar `providers` içinde)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amountMinor, currency]
+      properties:
+        amountMinor: { type: integer, minimum: 0, description: Kuruş (minor unit) cinsinden tutar }
+        currency: { type: string, pattern: '^[A-Z]{3}$', examples: [TRY] }
+    SignedMoney:
+      type: object
+      additionalProperties: false
+      required: [amountMinor, currency]
+      properties:
+        amountMinor: { type: integer, description: Kuruş; negatif olabilir (fiyat düşüşü) }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+    IataCode:
+      type: string
+      pattern: '^[A-Z]{3}$'
+    Refundability:
+      type: string
+      enum: [REFUNDABLE, PARTIALLY_REFUNDABLE, NON_REFUNDABLE]
+    Board:
+      type: string
+      enum: [ROOM_ONLY, BED_AND_BREAKFAST, HALF_BOARD, FULL_BOARD, ALL_INCLUSIVE]
+    Cabin:
+      type: string
+      enum: [ECONOMY, PREMIUM_ECONOMY, BUSINESS]
+    PaxType:
+      type: string
+      enum: [ADT, CHD, INF]
+      description: ADT yetişkin (12+), CHD çocuk (2–11), INF bebek (0–1, kucakta)
+    ProviderRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, mock]
+      properties:
+        id: { type: string, examples: [mock-ucus-a] }
+        name: { type: string }
+        mock: { type: boolean, description: Gerçek sağlayıcı olmadığı sürece true }
+    PassengerMix:
+      type: object
+      additionalProperties: false
+      required: [adults, children, infants]
+      properties:
+        adults: { type: integer, minimum: 1, maximum: 9 }
+        children: { type: integer, minimum: 0, maximum: 8 }
+        infants: { type: integer, minimum: 0, maximum: 9 }
+    FlightSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [origin, destination, departureDate, passengers]
+      description: |
+        Kurallar: yetişkin + çocuk ≤ 9; bebek sayısı yetişkin sayısını aşamaz; kalkış tarihi
+        Türkiye saatine göre bugün veya sonrası ve en fazla 330 gün sonrası; kalkış ≠ varış.
+      properties:
+        origin: { $ref: '#/components/schemas/IataCode' }
+        destination: { $ref: '#/components/schemas/IataCode' }
+        departureDate:
+          { type: string, format: date, description: Kalkış havalimanının yerel takvim günü }
+        cabin: { $ref: '#/components/schemas/Cabin', default: ECONOMY }
+        passengers:
+          type: object
+          additionalProperties: false
+          required: [adults]
+          properties:
+            adults: { type: integer, minimum: 1, maximum: 9 }
+            children: { type: integer, minimum: 0, maximum: 8, default: 0, description: 2–11 yaş }
+            infants: { type: integer, minimum: 0, maximum: 9, default: 0, description: 0–1 yaş }
+        sort: { type: string, enum: [PRICE, DURATION, DEPARTURE], default: PRICE }
+        limit: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    HotelSearchRequest:
+      type: object
+      additionalProperties: false
+      required: [regionCode, checkIn, checkOut, occupancy]
+      description: |
+        Kurallar: giriş Türkiye saatine göre bugün veya sonrası (≤ 365 gün); çıkış > giriş; en fazla
+        30 gece; 0–1 yaş bebek sayısı yetişkin sayısını aşamaz (bebek kapasiteye sayılmaz, beşik).
+      properties:
+        regionCode: { $ref: '#/components/schemas/IataCode' }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        occupancy:
+          type: object
+          additionalProperties: false
+          required: [adults]
+          properties:
+            adults: { type: integer, minimum: 1, maximum: 4 }
+            childAges:
+              type: array
+              maxItems: 4
+              default: []
+              items: { type: integer, minimum: 0, maximum: 17 }
+        sort: { type: string, enum: [PRICE, STARS], default: PRICE }
+        limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    ProviderCallStatus:
+      type: object
+      additionalProperties: false
+      required: [providerId, name, mock, status, offerCount, durationMs, errorCode]
+      properties:
+        providerId: { type: string }
+        name: { type: string }
+        mock: { type: boolean }
+        status:
+          { type: string, enum: [OK, UNSUPPORTED, TIMEOUT, CIRCUIT_OPEN, RATE_LIMITED, ERROR] }
+        offerCount: { type: integer, minimum: 0 }
+        durationMs: { type: integer, minimum: 0 }
+        errorCode: { type: [string, 'null'] }
+    SearchMeta:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          searchedAt,
+          mock,
+          notice,
+          displayCurrency,
+          totalResults,
+          returnedResults,
+          hiddenStaleCount,
+          invalidOfferCount,
+          offerMaxAgeSeconds,
+          fx,
+          providers,
+        ]
+      properties:
+        searchedAt: { type: string, format: date-time }
+        mock: { type: boolean, const: true }
+        notice: { type: string }
+        displayCurrency: { type: string, const: TRY }
+        totalResults: { type: integer, minimum: 0 }
+        returnedResults: { type: integer, minimum: 0 }
+        hiddenStaleCount:
+          {
+            type: integer,
+            minimum: 0,
+            description: Gizlenen eski (stale) veya süresi dolmuş teklif sayısı,
+          }
+        invalidOfferCount:
+          {
+            type: integer,
+            minimum: 0,
+            description: Normalizasyonda reddedilen tutarsız teklif sayısı,
+          }
+        offerMaxAgeSeconds: { type: integer }
+        fx:
+          type: object
+          additionalProperties: false
+          required: [source, asOf, ratesToTry]
+          description: MOCK kur tablosu; gerçek piyasa kuru değildir.
+          properties:
+            source: { type: string, const: MOCK_FX_TABLE }
+            asOf: { type: string, format: date }
+            ratesToTry:
+              type: object
+              additionalProperties: { type: string, pattern: '^\d+(\.\d{1,6})?$' }
+        providers:
+          type: array
+          items: { $ref: '#/components/schemas/ProviderCallStatus' }
+    FxInfo:
+      type: object
+      additionalProperties: false
+      required: [from, to, rate, source, asOf]
+      properties:
+        from: { type: string, pattern: '^[A-Z]{3}$' }
+        to: { type: string, const: TRY }
+        rate: { type: string, pattern: '^\d+(\.\d{1,6})?$' }
+        source: { type: string, const: MOCK_FX_TABLE }
+        asOf: { type: string, format: date }
+    PriceView:
+      type: object
+      additionalProperties: false
+      required: [total, base, taxes, fees, taxesAndFeesIncluded, perPassenger, providerPrice, fx]
+      description: |
+        Görüntüleme fiyatı (TRY). total = base + taxes + fees; vergiler ve zorunlu ücretler dahildir.
+        Sağlayıcı başka para biriminde fiyatladıysa `providerPrice` orijinali, `fx` kullanılan mock kuru taşır.
+      properties:
+        total: { $ref: '#/components/schemas/Money' }
+        base: { $ref: '#/components/schemas/Money' }
+        taxes: { $ref: '#/components/schemas/Money' }
+        fees: { $ref: '#/components/schemas/Money' }
+        taxesAndFeesIncluded: { type: boolean, const: true }
+        perPassenger:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, count, unitTotal, total]
+            properties:
+              type: { $ref: '#/components/schemas/PaxType' }
+              count: { type: integer, minimum: 1 }
+              unitTotal: { $ref: '#/components/schemas/Money' }
+              total: { $ref: '#/components/schemas/Money' }
+        providerPrice:
+          type: object
+          additionalProperties: false
+          required: [total, base, taxes, fees]
+          properties:
+            total: { $ref: '#/components/schemas/Money' }
+            base: { $ref: '#/components/schemas/Money' }
+            taxes: { $ref: '#/components/schemas/Money' }
+            fees: { $ref: '#/components/schemas/Money' }
+        fx:
+          oneOf:
+            - $ref: '#/components/schemas/FxInfo'
+            - type: 'null'
+    DealReference:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          price,
+          displayPrice,
+          unit,
+          method,
+          source,
+          observationCount,
+          distinctDays,
+          windowStart,
+          windowEnd,
+          lastObservedAt,
+        ]
+      description: Referans fiyatın kanıtı (yalnız iç fiyat gözlemlerinden; uydurma değer yoktur).
+      properties:
+        price: { $ref: '#/components/schemas/Money' }
+        displayPrice: { $ref: '#/components/schemas/Money' }
+        unit:
+          type: string
+          enum: [ADULT_FARE, NIGHTLY_RATE]
+          description: Kıyas birimi (uçuş 1 yetişkin toplamı, otel gecelik)
+        method: { type: string, const: MEDIAN_30D }
+        source: { type: string, const: INTERNAL_PRICE_OBSERVATIONS }
+        observationCount: { type: integer, minimum: 10 }
+        distinctDays: { type: integer, minimum: 5 }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        lastObservedAt: { type: string, format: date-time }
+    DealCriteria:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          discountAtLeast10Percent,
+          scoreAtLeast65,
+          verifiedWithin15Minutes,
+          inventoryAvailable,
+          referenceEvidence,
+        ]
+      properties:
+        discountAtLeast10Percent: { type: boolean }
+        scoreAtLeast65: { type: boolean }
+        verifiedWithin15Minutes: { type: boolean }
+        inventoryAvailable: { type: boolean }
+        referenceEvidence: { type: boolean }
+    DealInfo:
+      type: object
+      additionalProperties: false
+      required: [status, verifiedDeal, label, score, discountPercent, reference, criteria]
+      description: |
+        Frontend fırsat etiketini YALNIZ `verifiedDeal == true` iken gösterir. Referans yoksa
+        `status: CURRENT_OFFER`, `reference: null` ("Güncel teklif").
+      properties:
+        status: { type: string, enum: [VERIFIED_DEAL, CURRENT_OFFER] }
+        verifiedDeal: { type: boolean }
+        label: { type: string, enum: [Doğrulanmış fırsat, Güncel teklif] }
+        score: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        discountPercent: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        reference:
+          oneOf:
+            - $ref: '#/components/schemas/DealReference'
+            - type: 'null'
+        criteria:
+          oneOf:
+            - $ref: '#/components/schemas/DealCriteria'
+            - type: 'null'
+    Alternative:
+      type: object
+      additionalProperties: false
+      required: [offerId, provider, total, lastVerifiedAt]
+      description: Aynı ürün ve aynı koşullarda başka sağlayıcının (daha pahalı) teklifi.
+      properties:
+        offerId: { type: string }
+        provider: { $ref: '#/components/schemas/ProviderRef' }
+        total: { $ref: '#/components/schemas/Money' }
+        lastVerifiedAt: { type: string, format: date-time }
+    Allowance:
+      type: object
+      additionalProperties: false
+      required: [pieces, weightKg]
+      properties:
+        pieces: { type: integer, minimum: 0 }
+        weightKg: { type: integer, minimum: 0 }
+    Segment:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          carrierCode,
+          carrierName,
+          flightNumber,
+          origin,
+          destination,
+          departureAt,
+          departureLocal,
+          departureTimeZone,
+          arrivalAt,
+          arrivalLocal,
+          arrivalTimeZone,
+          durationMinutes,
+        ]
+      properties:
+        carrierCode: { type: string, description: Mock taşıyıcı kodu (kurgusal) }
+        carrierName: { type: string }
+        flightNumber: { type: string }
+        origin: { $ref: '#/components/schemas/IataCode' }
+        destination: { $ref: '#/components/schemas/IataCode' }
+        departureAt: { type: string, format: date-time }
+        departureLocal:
+          { type: string, format: date-time, description: Kalkış havalimanı yerel saati (ofsetli) }
+        departureTimeZone: { type: string, examples: [Europe/Istanbul] }
+        arrivalAt: { type: string, format: date-time }
+        arrivalLocal: { type: string, format: date-time }
+        arrivalTimeZone: { type: string }
+        durationMinutes: { type: integer, minimum: 1 }
+    FlightResult:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          offerId,
+          productType,
+          canonicalKey,
+          provider,
+          itinerary,
+          fare,
+          passengers,
+          price,
+          seatsLeft,
+          lastVerifiedAt,
+          expiresAt,
+          alternatives,
+          deal,
+        ]
+      properties:
+        offerId: { type: string, pattern: '^fo_[0-9a-f]{32}$' }
+        productType: { type: string, const: FLIGHT }
+        canonicalKey:
+          { type: string, description: Eşleştirme anahtarı (segment + tarife + bagaj + iade şartı) }
+        provider: { $ref: '#/components/schemas/ProviderRef' }
+        itinerary:
+          type: object
+          additionalProperties: false
+          required:
+            [
+              origin,
+              destination,
+              departureAt,
+              departureLocal,
+              arrivalAt,
+              arrivalLocal,
+              durationMinutes,
+              stops,
+              segments,
+            ]
+          properties:
+            origin: { $ref: '#/components/schemas/IataCode' }
+            destination: { $ref: '#/components/schemas/IataCode' }
+            departureAt: { type: string, format: date-time }
+            departureLocal: { type: string, format: date-time }
+            arrivalAt: { type: string, format: date-time }
+            arrivalLocal: { type: string, format: date-time }
+            durationMinutes: { type: integer, minimum: 1 }
+            stops: { type: integer, minimum: 0 }
+            segments:
+              type: array
+              minItems: 1
+              items: { $ref: '#/components/schemas/Segment' }
+        fare:
+          type: object
+          additionalProperties: false
+          required:
+            [
+              cabin,
+              fareFamily,
+              baggage,
+              refundability,
+              refundPenaltyPercent,
+              changeable,
+              changePenaltyPercent,
+            ]
+          properties:
+            cabin: { $ref: '#/components/schemas/Cabin' }
+            fareFamily: { type: string }
+            baggage:
+              type: object
+              additionalProperties: false
+              required: [checked, cabin]
+              properties:
+                checked:
+                  oneOf:
+                    - $ref: '#/components/schemas/Allowance'
+                    - type: 'null'
+                cabin: { $ref: '#/components/schemas/Allowance' }
+            refundability: { $ref: '#/components/schemas/Refundability' }
+            refundPenaltyPercent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+            changeable: { type: boolean }
+            changePenaltyPercent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        passengers: { $ref: '#/components/schemas/PassengerMix' }
+        price: { $ref: '#/components/schemas/PriceView' }
+        seatsLeft: { type: [integer, 'null'], minimum: 0 }
+        lastVerifiedAt:
+          { type: string, format: date-time, description: Fiyatın sağlayıcıdan son doğrulandığı an }
+        expiresAt: { type: string, format: date-time }
+        alternatives:
+          type: array
+          items: { $ref: '#/components/schemas/Alternative' }
+        deal: { $ref: '#/components/schemas/DealInfo' }
+    FlightSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, results]
+      properties:
+        meta: { $ref: '#/components/schemas/SearchMeta' }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/FlightResult' }
+    HotelSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, city, regionCode, stars, amenities, location, mock]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        city: { type: string }
+        regionCode: { $ref: '#/components/schemas/IataCode' }
+        stars: { type: integer, minimum: 1, maximum: 5 }
+        amenities: { type: array, items: { type: string } }
+        location:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude]
+          properties:
+            latitude: { type: number }
+            longitude: { type: number }
+        mock: { type: boolean, description: Kurgusal (mock) tesis }
+    RoomResult:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          offerId,
+          productType,
+          canonicalKey,
+          hotelId,
+          provider,
+          room,
+          board,
+          boardLabel,
+          stay,
+          occupancy,
+          cancellation,
+          price,
+          nightly,
+          roomsLeft,
+          lastVerifiedAt,
+          expiresAt,
+          alternatives,
+          deal,
+        ]
+      properties:
+        offerId: { type: string, pattern: '^ro_[0-9a-f]{32}$' }
+        productType: { type: string, const: HOTEL }
+        canonicalKey:
+          {
+            type: string,
+            description: Eşleştirme anahtarı (tesis + oda + pansiyon + iptal koşulu + tarih + konaklayanlar),
+          }
+        hotelId: { type: string }
+        provider: { $ref: '#/components/schemas/ProviderRef' }
+        room:
+          type: object
+          additionalProperties: false
+          required: [code, name]
+          properties:
+            code: { type: string }
+            name: { type: string }
+        board: { $ref: '#/components/schemas/Board' }
+        boardLabel: { type: string }
+        stay:
+          type: object
+          additionalProperties: false
+          required: [checkIn, checkOut, nights]
+          properties:
+            checkIn: { type: string, format: date }
+            checkOut: { type: string, format: date }
+            nights: { type: integer, minimum: 1 }
+        occupancy:
+          type: object
+          additionalProperties: false
+          required: [adults, childAges]
+          properties:
+            adults: { type: integer, minimum: 1 }
+            childAges: { type: array, items: { type: integer, minimum: 0, maximum: 17 } }
+        cancellation:
+          type: object
+          additionalProperties: false
+          required:
+            [refundability, freeCancellationUntil, freeCancellationUntilLocal, penaltyPercent]
+          properties:
+            refundability: { $ref: '#/components/schemas/Refundability' }
+            freeCancellationUntil: { type: [string, 'null'], format: date-time }
+            freeCancellationUntilLocal:
+              {
+                type: [string, 'null'],
+                format: date-time,
+                description: Türkiye saatiyle (UTC+03:00),
+              }
+            penaltyPercent: { type: integer, minimum: 0, maximum: 100 }
+        price: { $ref: '#/components/schemas/PriceView' }
+        nightly: { $ref: '#/components/schemas/Money' }
+        roomsLeft: { type: [integer, 'null'], minimum: 0 }
+        lastVerifiedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        alternatives:
+          type: array
+          items: { $ref: '#/components/schemas/Alternative' }
+        deal: { $ref: '#/components/schemas/DealInfo' }
+    HotelSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, hotels]
+      properties:
+        meta: { $ref: '#/components/schemas/SearchMeta' }
+        hotels:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [hotel, cheapestTotal, offers]
+            properties:
+              hotel: { $ref: '#/components/schemas/HotelSummary' }
+              cheapestTotal: { $ref: '#/components/schemas/Money' }
+              offers:
+                type: array
+                minItems: 1
+                items: { $ref: '#/components/schemas/RoomResult' }
+    OfferRules:
+      type: object
+      additionalProperties: false
+      required: [source, lines]
+      properties:
+        source:
+          type: string
+          enum: [PROVIDER, CANONICAL]
+          description: PROVIDER sağlayıcıdan alındı; CANONICAL sağlayıcı desteklemediği/erişilemediği için kanonik veriden türetildi
+        lines: { type: array, items: { type: string } }
+    FlightOfferDetail:
+      type: object
+      additionalProperties: false
+      required: [productType, stale, rules, offer]
+      properties:
+        productType: { type: string, const: FLIGHT }
+        stale: { type: boolean, description: true ise satın alma öncesi reprice zorunlu }
+        rules:
+          oneOf:
+            - $ref: '#/components/schemas/OfferRules'
+            - type: 'null'
+        offer: { $ref: '#/components/schemas/FlightResult' }
+    HotelOfferDetail:
+      type: object
+      additionalProperties: false
+      required: [productType, stale, rules, hotel, offer]
+      properties:
+        productType: { type: string, const: HOTEL }
+        stale: { type: boolean }
+        rules:
+          oneOf:
+            - $ref: '#/components/schemas/OfferRules'
+            - type: 'null'
+        hotel:
+          oneOf:
+            - $ref: '#/components/schemas/HotelSummary'
+            - type: 'null'
+        offer: { $ref: '#/components/schemas/RoomResult' }
+    OfferDetail:
+      oneOf:
+        - $ref: '#/components/schemas/FlightOfferDetail'
+        - $ref: '#/components/schemas/HotelOfferDetail'
+      discriminator:
+        propertyName: productType
+        mapping:
+          FLIGHT: '#/components/schemas/FlightOfferDetail'
+          HOTEL: '#/components/schemas/HotelOfferDetail'
+    RepriceResponse:
+      type: object
+      additionalProperties: false
+      required: [status, offerId, verifiedAt, previousPrice, currentPrice, difference, offer]
+      properties:
+        status:
+          type: string
+          enum: [CONFIRMED, PRICE_CHANGED, SOLD_OUT]
+          description: PRICE_CHANGED kullanıcının yeni fiyatı yeniden onaylamasını gerektirir
+        offerId: { type: string }
+        verifiedAt: { type: string, format: date-time }
+        previousPrice: { $ref: '#/components/schemas/Money' }
+        currentPrice:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        difference:
+          oneOf:
+            - $ref: '#/components/schemas/SignedMoney'
+            - type: 'null'
+        offer:
+          oneOf:
+            - $ref: '#/components/schemas/OfferDetail'
+            - type: 'null'
+    DealSummary:
+      type: object
+      additionalProperties: false
+      required: [productType, title, providerId, displayPrice]
+      properties:
+        productType: { type: string, enum: [FLIGHT, HOTEL] }
+        title: { type: string }
+        origin: { $ref: '#/components/schemas/IataCode' }
+        destination: { $ref: '#/components/schemas/IataCode' }
+        departureAt: { type: string, format: date-time }
+        departureLocal: { type: string, format: date-time }
+        carrierName: { type: string }
+        fareFamily: { type: string }
+        hotelId: { type: string }
+        hotelName: { type: string }
+        city: { type: string }
+        regionCode: { $ref: '#/components/schemas/IataCode' }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        board: { $ref: '#/components/schemas/Board' }
+        providerId: { type: string }
+        displayPrice: { $ref: '#/components/schemas/Money' }
+    DealItem:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          dealId,
+          offerId,
+          productType,
+          verifiedDeal,
+          label,
+          summary,
+          price,
+          unitPrice,
+          reference,
+          discountPercent,
+          score,
+          verifiedAt,
+          expiresAt,
+        ]
+      properties:
+        dealId: { type: string }
+        offerId: { type: string }
+        productType: { type: string, enum: [FLIGHT, HOTEL] }
+        verifiedDeal: { type: boolean, const: true }
+        label: { type: string, const: Doğrulanmış fırsat }
+        summary: { $ref: '#/components/schemas/DealSummary' }
+        price: { $ref: '#/components/schemas/Money' }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        reference: { $ref: '#/components/schemas/DealReference' }
+        discountPercent: { type: number, minimum: 10, maximum: 100 }
+        score: { type: number, minimum: 65, maximum: 100 }
+        verifiedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    DealListResponse:
+      type: object
+      additionalProperties: false
+      required: [meta, deals]
+      properties:
+        meta:
+          type: object
+          additionalProperties: false
+          required: [generatedAt, mock, notice, verifyWindowMinutes, count]
+          properties:
+            generatedAt: { type: string, format: date-time }
+            mock: { type: boolean, const: true }
+            notice: { type: string }
+            verifyWindowMinutes: { type: integer }
+            count: { type: integer, minimum: 0 }
+        deals:
+          type: array
+          items: { $ref: '#/components/schemas/DealItem' }
+    Capability:
+      type: string
+      enum: [searchFlights, searchHotels, reprice, hold, book, getBooking, cancel, getRules, health]
+    ProvidersHealthResponse:
+      type: object
+      additionalProperties: false
+      required: [checkedAt, mock, providers]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        mock: { type: boolean, const: true }
+        providers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, type, mock, status, latencyMs, errorCode, circuit, capabilities]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              type: { type: string, enum: [FLIGHT, HOTEL] }
+              mock: { type: boolean }
+              status: { type: string, enum: [up, degraded, down, unknown] }
+              latencyMs: { type: [integer, 'null'], minimum: 0 }
+              errorCode: { type: [string, 'null'] }
+              circuit: { type: string, enum: [CLOSED, OPEN, HALF_OPEN] }
+              capabilities:
+                type: object
+                additionalProperties: false
+                required: [supported, unsupported]
+                properties:
+                  supported: { type: array, items: { $ref: '#/components/schemas/Capability' } }
+                  unsupported:
+                    type: array
+                    description: Bu yetenekler çağrıldığında tipli `unsupported` sonucu döner
+                    items: { $ref: '#/components/schemas/Capability' }
     DependencyStatus:
       type: string
       enum: [up, down]
@@ -93,4 +990,22 @@ components:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
-        code: { type: string, description: Makine tarafından okunabilir hata kodu }
+        code:
+          {
+            type: string,
+            description: 'Makine tarafından okunabilir hata kodu (ör. VALIDATION_ERROR, OFFER_NOT_FOUND)',
+          }
+        instance: { type: string, description: İsteğin yolu }
+        errors:
+          type: array
+          description: Alan bazlı doğrulama hataları (VALIDATION_ERROR)
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path: { type: string }
+              message: { type: string }
+        providers:
+          type: array
+          description: ALL_PROVIDERS_FAILED durumunda sağlayıcı çağrı durumları
+          items: { $ref: '#/components/schemas/ProviderCallStatus' }

@@ -1,32 +1,10 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/bootstrap';
-import { loadEnv } from '../src/config/env';
-import { PG_POOL, REDIS } from '../src/health/health.service';
-
-const env = loadEnv({
-  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-  REDIS_URL: 'redis://localhost:6379',
-});
+import { FixedClock } from '../src/common/clock';
+import { buildApp } from './support/app';
 
 async function build(dbUp: boolean): Promise<INestApplication> {
-  const mod = await Test.createTestingModule({ imports: [AppModule.forRoot(env)] })
-    .overrideProvider(PG_POOL)
-    .useValue({
-      query: dbUp
-        ? jest.fn().mockResolvedValue({})
-        : jest.fn().mockRejectedValue(new Error('down')),
-      end: jest.fn(),
-    })
-    .overrideProvider(REDIS)
-    .useValue({ ping: jest.fn().mockResolvedValue('PONG'), quit: jest.fn() })
-    .compile();
-  const app = mod.createNestApplication();
-  configureApp(app, env);
-  await app.init();
-  return app;
+  return (await buildApp({ clock: new FixedClock(new Date()), dbUp })).app;
 }
 
 describe('GET /v1/health (e2e, mock bağımlılık)', () => {

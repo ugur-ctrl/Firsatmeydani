@@ -1,3 +1,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+overrides:
+  # GHSA-7589-6fvf-x4pw (yüksek): @prisma/config effect@3.20.0'a sabitli; yamalı 3.22.x'e yükseltildi.
+  effect: '^3.22.1'
