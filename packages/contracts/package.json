@@ -1,6 +1,6 @@
 {
   "name": "@firsatmeydani/contracts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Backend ile frontend arasındaki tek sözleşme: OpenAPI şeması. Sahibi: orkestratör.",
   "files": [

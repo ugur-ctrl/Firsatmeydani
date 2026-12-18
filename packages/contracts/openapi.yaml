@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: Fırsatmeydanı API
-  version: 0.2.0
+  version: 0.3.0
   summary: Uçak ve otel rezervasyon platformu — MVP sözleşmesi
   description: |
     Backend ile frontend arasındaki tek sözleşmedir. Değişiklikler önce orkestratöre bildirilir;
     ana sürüm (major) değişikliği Uğur onayı gerektirir.
 
-    Durum: Aşama 2 (arama, teklif, fırsat vitrini). Tüm sağlayıcılar mock, ödeme yalnız sandbox.
+    Durum: Aşama 2 (arama, teklif, fırsat vitrini) uygulandı; Aşama 4 (kimlik, rezervasyon, sandbox ödeme)
+    sözleşmesi 0.3.0 ile tanımlandı. Tüm sağlayıcılar mock, ödeme yalnız sandbox.
     Gerçek sağlayıcı entegrasyonu yoktur; yanıtlardaki `mock: true` alanları bunu açıkça belirtir.
 
     Kurallar:
@@ -17,6 +18,11 @@ info:
       (Türkiye: Europe/Istanbul, UTC+03:00). Takvim günleri (YYYY-MM-DD) Türkiye saatine göredir.
     - Fırsat etiketi yalnız `deal.verifiedDeal == true` iken gösterilir. Referans fiyat yoksa
       `status: CURRENT_OFFER` ("Güncel teklif") döner; eski/üstü çizili fiyat uydurulmaz.
+    - Yüzde indirim etiketi gösterilmez: ticari reklam mevzuatındaki "indirimden önceki fiyat" tanımının
+      hizmetlere uygulanışı hukukça netleşene kadar fırsat, referans fiyatın kaynağı ve tarihiyle
+      "referans fiyattan X TL düşük" biçiminde anlatılır (bkz. docs/arastirma/05_mevzuat.md).
+    - Durum değiştiren rezervasyon/ödeme çağrıları `Idempotency-Key` başlığı ister.
+    - Kullanıcıya kesin rezervasyon yalnız `Booking.isConfirmed == true` iken bildirilir.
     - Hatalar RFC 9457 `application/problem+json`; `code` makine kodu, `title`/`detail` Türkçe.
   license:
     name: Proprietary
@@ -35,6 +41,14 @@ tags:
     description: Doğrulanmış fırsat vitrini
   - name: Sağlayıcılar
     description: Sağlayıcı sağlığı ve yetenekleri
+  - name: Kimlik
+    description: Kayıt, oturum, profil ve bildirimler
+  - name: Rezervasyon
+    description: Rezervasyon durum makinesi, fiyat değişimi onayı, iptal/değişiklik talebi
+  - name: Ödeme
+    description: Hosted checkout (yalnız sandbox; kart verisi API'den geçmez)
+  - name: Dahili
+    description: Webhook ve sandbox test uçları (istemci uygulama kullanmaz)
 paths:
   /health/live:
     get:
@@ -210,8 +224,328 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProvidersHealthResponse' }
         '429': { $ref: '#/components/responses/Problem' }
+  /auth/register:
+    post:
+      tags: [Kimlik]
+      operationId: register
+      summary: E-posta ve parola ile kayıt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Kayıt tamam, oturum açıldı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/login:
+    post:
+      tags: [Kimlik]
+      operationId: login
+      summary: Oturum aç
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Oturum açıldı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      tags: [Kimlik]
+      operationId: refreshToken
+      summary: Erişim jetonunu yenile (refresh token döndürülür, eskisi geçersiz olur)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Yeni jetonlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      tags: [Kimlik]
+      operationId: logout
+      summary: Refresh token'ı iptal et
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204': { description: Oturum kapatıldı }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me:
+    get:
+      tags: [Kimlik]
+      operationId: getMe
+      summary: Oturumdaki kullanıcı
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Kullanıcı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/notifications:
+    get:
+      tags: [Kimlik]
+      operationId: listMyNotifications
+      summary: Kullanıcıya gönderilen bildirimler (e-posta mock kaydı)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Bildirimler (yeniden eskiye)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /bookings:
+    post:
+      tags: [Rezervasyon]
+      operationId: createBooking
+      summary: Tekliften rezervasyon başlat (önce canlı fiyat teyidi yapılır)
+      description: |
+        Sunucu teklifi sağlayıcıdan yeniden fiyatlar. Fiyat aynıysa `AWAITING_PAYMENT`,
+        değiştiyse `PRICE_CHANGED` döner (`priceChange` dolu) ve kullanıcının açık onayı (`/accept-price`) gerekir.
+        Oturum yoksa misafir rezervasyonudur: `contact.email` zorunlu, yanıtta `guestAccessToken` yalnız bir kez döner.
+      security: [{ bearerAuth: [] }, {}]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBookingRequest' }
+      responses:
+        '201':
+          description: Rezervasyon oluşturuldu (AWAITING_PAYMENT veya PRICE_CHANGED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '200':
+          description: Aynı Idempotency-Key ile tekrar; ilk yanıtın aynısı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Rezervasyon]
+      operationId: listMyBookings
+      summary: Kullanıcının rezervasyonları (yeniden eskiye)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Rezervasyonlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingList' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /bookings/{bookingId}:
+    get:
+      tags: [Rezervasyon]
+      operationId: getBooking
+      summary: Rezervasyon durumu
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Rezervasyon
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{bookingId}/accept-price:
+    post:
+      tags: [Rezervasyon]
+      operationId: acceptPriceChange
+      summary: Değişen fiyatı açıkça onayla
+      description: |
+        `acceptedTotal` istemcinin kullanıcıya gösterdiği tutardır. Sunucudaki güncel tutarla eşleşmezse
+        `409 PRICE_CHANGED_AGAIN` döner ve istemci yeni tutarı tekrar göstermelidir.
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcceptPriceRequest' }
+      responses:
+        '200':
+          description: Onaylandı (AWAITING_PAYMENT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /bookings/{bookingId}/payment-session:
+    post:
+      tags: [Ödeme]
+      operationId: createPaymentSession
+      summary: Hosted checkout oturumu aç (sandbox)
+      description: |
+        Kart verisi bu API'den geçmez. İstemci `checkoutUrl`'i tarayıcıda açar; ödeme sonucu imzalı webhook ile
+        sunucuya gelir, istemci `returnUrl`'e döner ve `GET /bookings/{id}` ile durumu izler.
+        Fiyat teyidi 15 dakikadan eskiyse `409 PRICE_REVALIDATION_REQUIRED` döner.
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentSessionRequest' }
+      responses:
+        '201':
+          description: Ödeme oturumu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentSession' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+  /bookings/{bookingId}/cancellation-requests:
+    post:
+      tags: [Rezervasyon]
+      operationId: requestCancellation
+      summary: İptal veya değişiklik talebi
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancellationRequestInput' }
+      responses:
+        '202':
+          description: Talep alındı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+  /webhooks/payments/sandbox:
+    post:
+      tags: [Dahili]
+      operationId: sandboxPaymentWebhook
+      summary: Sandbox ödeme sağlayıcısı webhook'u (HMAC-SHA256 imzalı)
+      description: |
+        `X-Signature: t=<unix saniye>,v1=<hex HMAC-SHA256("t.gövde")>`; 5 dakika tolerans.
+        Aynı `eventId` tekrar gelirse işlem yapılmadan 204 döner.
+      security: []
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentWebhookEvent' }
+      responses:
+        '204': { description: İşlendi veya daha önce işlenmişti }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /sandbox/checkout/{sessionId}:
+    get:
+      tags: [Dahili]
+      operationId: sandboxCheckoutPage
+      summary: Sandbox hosted checkout test sayfası (yalnız PAYMENT_MODE=sandbox)
+      description: |
+        Gerçek ödeme kuruluşunun hosted sayfasının yerine geçer. Kart alanı yoktur; yalnız
+        "Ödeme başarılı / Reddedildi / 3DS başarısız" sonuç düğmeleri vardır. Seçim imzalı webhook üretir
+        ve kullanıcı `returnUrl`'e yönlendirilir.
+      security: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: HTML sayfa
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Erişim jetonu (15 dk). `/auth/refresh` ile yenilenir.
+    guestToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Access-Token
+      description: Misafir rezervasyonunda `createBooking` yanıtıyla bir kez verilen, yalnız o rezervasyona erişim sağlayan jeton.
   parameters:
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^bk_[0-9A-Za-z]{10,40}$' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+        aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
     OfferId:
       name: offerId
       in: path
@@ -1009,3 +1343,302 @@ components:
           type: array
           description: ALL_PROVIDERS_FAILED durumunda sağlayıcı çağrı durumları
           items: { $ref: '#/components/schemas/ProviderCallStatus' }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, fullName, kvkkConsent]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 128 }
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+        kvkkConsent:
+          type: boolean
+          const: true
+          description: KVKK aydınlatma metninin okunduğu beyanı (metin hukukla netleşecek)
+        marketingConsent: { type: boolean, default: false }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    AuthTokens:
+      type: object
+      required: [accessToken, refreshToken, expiresIn, user]
+      properties:
+        accessToken: { type: string }
+        refreshToken:
+          { type: string, description: 'Opak, 30 gün, her kullanımda yenilenir (rotasyon)' }
+        expiresIn: { type: integer, description: Erişim jetonu ömrü (saniye) }
+        user: { $ref: '#/components/schemas/User' }
+    UserRole:
+      type: string
+      enum: [CUSTOMER, SUPPORT, OPERATIONS, FINANCE, ADMIN]
+    User:
+      type: object
+      required: [id, email, fullName, roles, createdAt]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        phone: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/UserRole' } }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, channel, template, subject, createdAt]
+      properties:
+        id: { type: string }
+        channel: { type: string, enum: [EMAIL] }
+        template: { type: string, examples: [BOOKING_CONFIRMED, PAYMENT_FAILED, REFUND_ISSUED] }
+        subject: { type: string }
+        bookingId: { type: string }
+        mock:
+          {
+            type: boolean,
+            const: true,
+            description: E-posta gerçekten gönderilmez; yalnız kaydedilir,
+          }
+        createdAt: { type: string, format: date-time }
+    NotificationList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+        nextCursor: { type: [string, 'null'] }
+    Passport:
+      type: object
+      additionalProperties: false
+      required: [number, expiryDate, issuingCountry]
+      properties:
+        number: { type: string, minLength: 5, maxLength: 20 }
+        expiryDate: { type: string, format: date }
+        issuingCountry: { type: string, pattern: '^[A-Z]{2}$' }
+    Traveller:
+      type: object
+      additionalProperties: false
+      required: [type, firstName, lastName, birthDate]
+      description: |
+        Uçuş yolcusu. Yaş, uçuş tarihine göre `type` ile tutarlı olmalı (ADT 12+, CHD 2–11, INF 0–1).
+        Dış hatlarda `passport` zorunlu. TC vatandaşı iç hat için `nationalId` opsiyonel.
+      properties:
+        type: { $ref: '#/components/schemas/PaxType' }
+        firstName: { type: string, minLength: 1, maxLength: 60 }
+        lastName: { type: string, minLength: 1, maxLength: 60 }
+        birthDate: { type: string, format: date }
+        gender: { type: string, enum: [F, M, X] }
+        nationality: { type: string, pattern: '^[A-Z]{2}$' }
+        nationalId: { type: string, pattern: '^[1-9][0-9]{10}$' }
+        passport: { $ref: '#/components/schemas/Passport' }
+    Guest:
+      type: object
+      additionalProperties: false
+      required: [type, firstName, lastName]
+      properties:
+        type: { type: string, enum: [ADULT, CHILD] }
+        firstName: { type: string, minLength: 1, maxLength: 60 }
+        lastName: { type: string, minLength: 1, maxLength: 60 }
+        age: { type: integer, minimum: 0, maximum: 17, description: CHILD için zorunlu }
+    Contact:
+      type: object
+      additionalProperties: false
+      required: [email, phone]
+      properties:
+        email: { type: string, format: email }
+        phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+    CreateBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [offerId, contact]
+      description: Uçuş teklifinde `travellers`, oda teklifinde `guests` zorunludur.
+      properties:
+        offerId: { type: string, pattern: '^(fo|ro)_[0-9a-f]{32}$' }
+        travellers:
+          {
+            type: array,
+            minItems: 1,
+            maxItems: 9,
+            items: { $ref: '#/components/schemas/Traveller' },
+          }
+        guests:
+          { type: array, minItems: 1, maxItems: 9, items: { $ref: '#/components/schemas/Guest' } }
+        contact: { $ref: '#/components/schemas/Contact' }
+    AcceptPriceRequest:
+      type: object
+      additionalProperties: false
+      required: [acceptedTotal]
+      properties:
+        acceptedTotal: { $ref: '#/components/schemas/Money' }
+    BookingStatus:
+      type: string
+      enum:
+        - DRAFT
+        - REPRICING
+        - PRICE_CHANGED
+        - AWAITING_PAYMENT
+        - PAYMENT_AUTHORIZED
+        - BOOKING_PENDING
+        - CONFIRMED
+        - CAPTURED
+        - FULFILLED
+        - PAYMENT_FAILED
+        - BOOKING_FAILED
+        - VOID_OR_REFUND_PENDING
+        - REFUNDED
+        - REQUIRES_MANUAL_REVIEW
+        - FAILED
+        - EXPIRED
+        - CANCELLATION_REQUESTED
+        - CANCELLED
+      description: Durum makinesi `docs/REZERVASYON_DURUM_MAKINESI.md` içinde.
+    PaymentStatus:
+      type: string
+      enum:
+        [
+          NONE,
+          PENDING,
+          AUTHORIZED,
+          CAPTURED,
+          VOIDED,
+          REFUND_PENDING,
+          REFUNDED,
+          PARTIALLY_REFUNDED,
+          FAILED,
+        ]
+    PriceChange:
+      type: object
+      required: [previousTotal, newTotal, detectedAt]
+      properties:
+        previousTotal: { $ref: '#/components/schemas/Money' }
+        newTotal: { $ref: '#/components/schemas/Money' }
+        detectedAt: { type: string, format: date-time }
+    BookingTimelineEntry:
+      type: object
+      required: [status, at]
+      properties:
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        at: { type: string, format: date-time }
+        note: { type: string, description: Kullanıcıya gösterilebilir Türkçe açıklama }
+    Booking:
+      type: object
+      required:
+        [
+          id,
+          productType,
+          offerId,
+          status,
+          isConfirmed,
+          total,
+          paymentStatus,
+          provider,
+          timeline,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        productType: { type: string, enum: [FLIGHT, HOTEL] }
+        offerId: { type: string }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        isConfirmed:
+          type: boolean
+          description: |
+            Kesin rezervasyon bayrağı. Yalnız status ∈ {CONFIRMED, CAPTURED, FULFILLED} ve
+            `providerReference` doluyken true. İstemci "rezervasyonunuz kesinleşti" mesajını yalnız buna göre gösterir.
+        providerReference: { type: [string, 'null'], description: PNR veya voucher numarası }
+        provider: { $ref: '#/components/schemas/ProviderRef' }
+        total: { $ref: '#/components/schemas/Money' }
+        priceChange: { oneOf: [{ $ref: '#/components/schemas/PriceChange' }, { type: 'null' }] }
+        priceVerifiedAt: { type: string, format: date-time }
+        paymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+        paymentFlow:
+          type: string
+          enum: [AUTHORIZE_THEN_CAPTURE, CAPTURE_THEN_COMPENSATE]
+          description: Ödeme kuruluşu provizyon destekliyorsa önce provizyon, yoksa tahsilat sonrası telafi.
+        summary:
+          { type: string, description: 'Kısa Türkçe özet, ör. "IST → AYT, 7 Oca 2027, 1 yetişkin"' }
+        timeline: { type: array, items: { $ref: '#/components/schemas/BookingTimelineEntry' } }
+        guestAccessToken:
+          { type: string, description: 'Yalnız misafir createBooking yanıtında, bir kez' }
+        expiresAt:
+          {
+            type: string,
+            format: date-time,
+            description: Ödeme yapılmazsa rezervasyonun düşeceği an,
+          }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    BookingList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+        nextCursor: { type: [string, 'null'] }
+    PaymentSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [returnUrl]
+      properties:
+        returnUrl:
+          type: string
+          format: uri
+          description: Ödeme sonrası dönülecek adres; sunucudaki izinli listede olmalı (açık yönlendirme engeli).
+    PaymentSession:
+      type: object
+      required: [id, bookingId, checkoutUrl, expiresAt, mode, amount]
+      properties:
+        id: { type: string }
+        bookingId: { type: string }
+        checkoutUrl: { type: string, format: uri }
+        amount: { $ref: '#/components/schemas/Money' }
+        mode: { type: string, const: sandbox }
+        expiresAt: { type: string, format: date-time }
+    CancellationRequestInput:
+      type: object
+      additionalProperties: false
+      required: [type, reason]
+      properties:
+        type: { type: string, enum: [CANCEL, CHANGE] }
+        reason: { type: string, enum: [PLAN_CHANGED, HEALTH, PRICE, PROVIDER_CHANGE, OTHER] }
+        note: { type: string, maxLength: 1000 }
+    CancellationRequest:
+      type: object
+      required: [id, bookingId, type, status, createdAt]
+      properties:
+        id: { type: string }
+        bookingId: { type: string }
+        type: { type: string, enum: [CANCEL, CHANGE] }
+        status: { type: string, enum: [RECEIVED, IN_REVIEW, APPROVED, REJECTED, COMPLETED] }
+        estimatedRefund: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+        policySummary: { type: string, description: İade/iptal koşulunun Türkçe özeti }
+        createdAt: { type: string, format: date-time }
+    PaymentWebhookEvent:
+      type: object
+      required: [eventId, type, sessionId, bookingId, occurredAt]
+      properties:
+        eventId: { type: string }
+        type:
+          type: string
+          enum:
+            [
+              payment.authorized,
+              payment.captured,
+              payment.failed,
+              payment.voided,
+              refund.succeeded,
+              refund.failed,
+            ]
+        sessionId: { type: string }
+        bookingId: { type: string }
+        pspReference: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        failureCode: { type: string }
+        occurredAt: { type: string, format: date-time }

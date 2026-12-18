@@ -18,25 +18,26 @@ Hazırlanma: 18.12.2026 · Durum: araştırma notu. Hukuki tavsiye değildir. B�
 
 ## Seçenekler
 
-| Seçenek | Açıklama | Artı | Eksi | Maliyet |
-|---|---|---|---|---|
-| 1. İç ekip, mesai içi + 7/24 acil hat (uçuş günü) | Küçük ekip; uçuş günü sorunları için nöbet | Kalite ve bilgi kontrolü | Ölçek sınırı | **Doğrulanmadı** |
-| 2. Dış kaynak çağrı merkezi | Türk çağrı merkezi firması | Hızlı ölçek; 7/24 | Seyahat bilgisi eğitimi; KVKK veri işleyen sözleşmesi | **Doğrulanmadı** |
-| 3. Hibrit: self-servis + chat/e-posta + sınırlı telefon | Rezervasyon yönetimi, iptal talebi formu, durum takibi | Maliyet düşük; izlenebilir | Telefon beklentisi olan müşteri segmenti | **Doğrulanmadı** |
+| Seçenek                                                 | Açıklama                                               | Artı                       | Eksi                                                  | Maliyet          |
+| ------------------------------------------------------- | ------------------------------------------------------ | -------------------------- | ----------------------------------------------------- | ---------------- |
+| 1. İç ekip, mesai içi + 7/24 acil hat (uçuş günü)       | Küçük ekip; uçuş günü sorunları için nöbet             | Kalite ve bilgi kontrolü   | Ölçek sınırı                                          | **Doğrulanmadı** |
+| 2. Dış kaynak çağrı merkezi                             | Türk çağrı merkezi firması                             | Hızlı ölçek; 7/24          | Seyahat bilgisi eğitimi; KVKK veri işleyen sözleşmesi | **Doğrulanmadı** |
+| 3. Hibrit: self-servis + chat/e-posta + sınırlı telefon | Rezervasyon yönetimi, iptal talebi formu, durum takibi | Maliyet düşük; izlenebilir | Telefon beklentisi olan müşteri segmenti              | **Doğrulanmadı** |
 
 ## Değerlendirme için taslak iç SLA tablosu (yasal zorunluluk değil, tartışma girdisi)
 
-| Olay | Taslak hedef | Dayanak / gerekçe |
-|---|---|---|
+| Olay                                  | Taslak hedef                                                                             | Dayanak / gerekçe                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Ödeme alındı, sağlayıcı onayı gelmedi | Otomatik telafi: provizyon iptali veya iade, dakikalar içinde; müşteriye anında bildirim | 01 doküman kabul ölçütü; pre-auth varsa void |
-| Müşteri iptal talebi (iadeli tarife) | Talebin alındığı bildirimi anında; tedarikçiye iletim aynı gün | İç hedef |
-| Tedarikçiden iade onayı → karta iade | ≤14 gün (cayma kapsamında yasal); diğer durumlarda iç hedef | Mesafeli Sözleşmeler Yönetmeliği (ikincil) |
-| Havayolu kaynaklı iptal | Havayolunun 7 günlük yükümlülüğüne uyum; acentanın aktarımı için hedef belirlenmeli | SHY-Yolcu (ikincil) |
-| BSP üzerinden iade (IATA modelinde) | BSP 60 gün otomatik işleme; müşteriye beklenen süre şeffaf gösterilmeli | IATA Res. 824r |
-| Telefon cevaplama (kıyas) | %80 / 20 sn (BTK) ya da %80 hizmet seviyesi (BDDK) | Kıyas; bağlayıcı değil |
-| Chargeback kanıt yanıtı | Ödeme kuruluşu süresine bağlı (**doğrulanmadı**) | 04 |
+| Müşteri iptal talebi (iadeli tarife)  | Talebin alındığı bildirimi anında; tedarikçiye iletim aynı gün                           | İç hedef                                     |
+| Tedarikçiden iade onayı → karta iade  | ≤14 gün (cayma kapsamında yasal); diğer durumlarda iç hedef                              | Mesafeli Sözleşmeler Yönetmeliği (ikincil)   |
+| Havayolu kaynaklı iptal               | Havayolunun 7 günlük yükümlülüğüne uyum; acentanın aktarımı için hedef belirlenmeli      | SHY-Yolcu (ikincil)                          |
+| BSP üzerinden iade (IATA modelinde)   | BSP 60 gün otomatik işleme; müşteriye beklenen süre şeffaf gösterilmeli                  | IATA Res. 824r                               |
+| Telefon cevaplama (kıyas)             | %80 / 20 sn (BTK) ya da %80 hizmet seviyesi (BDDK)                                       | Kıyas; bağlayıcı değil                       |
+| Chargeback kanıt yanıtı               | Ödeme kuruluşu süresine bağlı (**doğrulanmadı**)                                         | 04                                           |
 
 KVKK notları:
+
 - Çağrı kaydı için aydınlatma metni gerekir.
 - Dış kaynak çağrı merkezi veri işleyen olarak konumlanır.
 - Yurt dışından hizmet alınırsa md.9 kapsamında yurt dışı aktarım değerlendirmesi gerekir (bkz. 05).

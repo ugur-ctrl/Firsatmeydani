@@ -3,4 +3,4 @@ extends:
 rules:
   operation-4xx-response: error
   no-server-example.com: off # yerel geliştirme sunucusu bilinçli olarak localhost
-  security-defined: off # Aşama 1'de yalnız herkese açık sağlık uç noktaları var; Identity Aşama 4'te.
+  security-defined: off # herkese açık uçlar (arama, sağlık) bilinçli olarak güvenliksiz
