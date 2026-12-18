@@ -5,7 +5,7 @@ Kaynak: `docs/kaynak/01–03`, `docs/gorevler/`. Tarih: 18 Aralık 2026.
 ## Kısa mimari özet
 
 - **Biçim:** Modüler monolit (NestJS + TypeScript), ileride servis ayrımına uygun modül sınırları.
-- **Veri:** PostgreSQL (kanonik model, Prisma — Aşama 2), Redis (önbellek + BullMQ kuyrukları).
+- **Veri:** PostgreSQL (kanonik model, Prisma 7 + pg sürücü adapter'ı), Redis (önbellek + BullMQ kuyrukları).
 - **Sözleşme:** `packages/contracts/openapi.yaml` tek doğru kaynak; frontend istemcisi bu şemadan üretilir.
 - **Modüller:** Identity · Search · ProviderAdapters · CanonicalCatalog · OfferNormalization · DealScoring · Pricing · BookingOrchestrator · Payment · Refunds · Notifications · Backoffice · Analytics · Audit.
 - **Sağlayıcılar:** Ortak adapter arayüzü (`searchFlights`, `searchHotels`, `reprice`, `hold`, `book`, `getBooking`, `cancel`, `getRules`, `health`); şimdilik yalnız mock. Desteklenmeyen yetenek `unsupported` döner.
@@ -63,12 +63,12 @@ firsatmeydani/
 
 ## Uygulama planı
 
-| Aşama | İçerik                                                                                         | Agent               | Durum                      |
-| ----- | ---------------------------------------------------------------------------------------------- | ------------------- | -------------------------- |
-| 1     | Monorepo, README, Docker Compose, PostgreSQL, Redis, lint/test/CI, örnek env                   | orkestrator         | **Tamam**                  |
-| 2     | Kanonik model + Prisma migration, adapter sözleşmesi, uçuş/otel mock API, OpenAPI arama uçları | backend-arama       | Sırada                     |
-| 3     | Expo uygulaması: arama, filtre, teklif detayı, fırsat vitrini (Türkçe)                         | frontend-mobil      | Karar #6 bekliyor          |
-| 4     | Durum makinesi, sandbox ödeme, webhook HMAC, iptal/iade, e-posta mock                          | backend-rezervasyon | —                          |
-| 5     | Backoffice, audit, OpenTelemetry, e2e, dağıtım runbook'u                                       | tümü                | Üretim dağıtımı onay ister |
+| Aşama | İçerik                                                                                         | Agent               | Durum                         |
+| ----- | ---------------------------------------------------------------------------------------------- | ------------------- | ----------------------------- |
+| 1     | Monorepo, README, Docker Compose, PostgreSQL, Redis, lint/test/CI, örnek env                   | orkestrator         | **Tamam**                     |
+| 2     | Kanonik model + Prisma migration, adapter sözleşmesi, uçuş/otel mock API, OpenAPI arama uçları | backend-arama       | **Tamam** (inceleme bekliyor) |
+| 3     | Expo uygulaması: arama, filtre, teklif detayı, fırsat vitrini (Türkçe)                         | frontend-mobil      | Karar #6 bekliyor             |
+| 4     | Durum makinesi, sandbox ödeme, webhook HMAC, iptal/iade, e-posta mock                          | backend-rezervasyon | —                             |
+| 5     | Backoffice, audit, OpenTelemetry, e2e, dağıtım runbook'u                                       | tümü                | Üretim dağıtımı onay ister    |
 
 Paralel iş: hukuk-arastirma agent'ı Aşama 2'den itibaren açık kararlar 1–3 ve 5 için araştırma notu üretebilir.

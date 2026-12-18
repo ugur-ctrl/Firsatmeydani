@@ -16,3 +16,9 @@
 
 - Aşama 2'de Prisma `apps/api/prisma` altına eklenir; sağlık kontrolü şimdilik doğrudan `pg` kullanır.
 - Mobil uygulama (Expo) kendi lint/test ayarlarıyla Aşama 3'te workspace'e katılır.
+
+## Ek (Aşama 2)
+
+- **Prisma 7** (`prisma-client` üreteci, CommonJS çıktı `src/generated/prisma`, git dışı) + **`@prisma/adapter-pg`** sürücü adapter'ı. Üretilen istemci `build`/`typecheck`/`test` betiklerinde `prisma generate` ile oluşturulur. `prisma.config.ts` `DATABASE_URL`'i ortamdan okur.
+- OpenAPI ↔ implementasyon uyumu e2e testlerde **ajv (JSON Schema 2020-12)** ile doğrulanır (`apps/api/test/support/openapi.ts`).
+- Tracing için yalnız `@opentelemetry/api` (SDK/exporter Aşama 5).

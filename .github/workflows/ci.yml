@@ -54,6 +54,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Prisma migration'ları
+        run: pnpm --filter @firsatmeydani/api db:migrate
       - run: pnpm test:integration
 
   security:
