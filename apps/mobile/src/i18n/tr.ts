@@ -15,7 +15,7 @@ import type { Board, BookingStatus, PaxType, PaymentStatus } from '@firsatmeydan
 export const tr = {
   brand: {
     name: 'Fırsatmeydanı',
-    tagline: 'Açıklanabilir fiyat, şeffaf koşullar',
+    tagline: 'Şeffaf fiyat, açık koşullar',
     mark: 'F',
   },
 
@@ -32,11 +32,11 @@ export const tr = {
     hotel: 'Otel',
     all: 'Tümü',
     loadingSuffix: '…',
-    mockProvider: 'Mock sağlayıcı (test verisi)',
-    mockHotel: 'Kurgusal tesis (mock)',
+    mockProvider: 'Test verisi, gerçek satış yok',
+    mockHotel: 'Kurgusal tesis (test verisi)',
     providerLabel: (name: string) => `Sağlayıcı: ${name}`,
-    providerWithMock: (name: string, mock: boolean) => `Sağlayıcı: ${name}${mock ? ' (mock)' : ''}`,
-    priceVerified: (ago: string) => `· Fiyat ${ago}`,
+    providerWithMock: (name: string, mock: boolean) => `Sağlayıcı: ${name}${mock ? ' (test)' : ''}`,
+    priceVerified: (ago: string) => `Fiyat ${ago}`,
     totalInclusive: 'Toplam fiyat · vergi ve servis bedeli dahil',
     totalShort: 'Toplam · vergi ve servis bedeli dahil',
     favAdd: (what: string) => `${what} favorilere ekle`,
@@ -110,7 +110,7 @@ export const tr = {
     priceChange: 'Fiyat değişikliği',
     payment: 'Ödeme',
     cancellation: 'İptal veya değişiklik',
-    sandbox: 'Sandbox ödeme (mock)',
+    sandbox: 'Deneme ödemesi (sandbox)',
     login: 'Giriş yap',
     register: 'Hesap oluştur',
     notifications: 'Bildirimler',
@@ -119,8 +119,8 @@ export const tr = {
 
   mode: {
     notice:
-      'Test sürümü: uçuş ve otel sonuçları kurgusal (mock) sağlayıcılardan gelir, ödeme yalnız sandbox ortamındadır. Gerçek bilet veya oda satışı yapılmaz.',
-    bookingMock: ' Rezervasyon adımları cihaz içi mock katmanla çalışır.',
+      'Test sürümü: Uçuş ve otel sonuçları kurgusal test verisidir, gerçek bilet veya oda satılmaz. Ödeme yalnız deneme (sandbox) ortamında yapılır; gerçek para çekilmez.',
+    bookingMock: ' Rezervasyon adımları da bu cihazda taklit edilir.',
   },
 
   network: {
@@ -145,7 +145,7 @@ export const tr = {
     child: 'Çocuk',
     childHint: '2–11 yaş',
     infant: 'Bebek',
-    infantHint: '0–1 yaş, kucakta; yetişkin sayısını aşamaz',
+    infantHint: '0–1 yaş, kucakta; her bebek için 1 yetişkin gerekir',
     cabin: 'Kabin',
     searchFlights: 'Uçuş ara',
     region: 'Bölge',
@@ -158,10 +158,10 @@ export const tr = {
     childAge: (i: number) => `${i}. çocuğun yaşı`,
     searchHotels: 'Otel ara',
     errSameAirport: 'Kalkış ve varış havalimanı aynı olamaz.',
-    errPastDate: 'Kalkış tarihi bugünden önce olamaz.',
-    errCheckout: 'Çıkış tarihi girişten sonra olmalı.',
+    errPastDate: 'Gidiş tarihi bugünden önce olamaz. Bugünü veya sonraki bir günü seçin.',
+    errCheckout: 'Çıkış tarihi giriş tarihinden sonra olmalı.',
     errMaxNights: 'En fazla 30 gece arayabilirsiniz.',
-    errInfants: '0–1 yaş bebek sayısı yetişkin sayısını aşamaz.',
+    errInfants: 'Bebek sayısı yetişkin sayısını aşamaz; her bebek bir yetişkinin kucağında uçar.',
     recentTitle: 'Son aramalar',
     recentEmpty: 'Henüz arama yapmadınız. Aramalarınız yalnız bu cihazda saklanır.',
     recentExpired: (d: string) => `${d} (tarihi geçti)`,
@@ -180,23 +180,23 @@ export const tr = {
     filtersButton: (open: boolean, active: number) =>
       `${open ? 'Filtreleri gizle' : 'Filtreler'}${active ? ` (${active})` : ''}`,
     flightCount: (shown: number, total: number) =>
-      `${shown} / ${total} uçuş gösteriliyor · en düşük toplam fiyata göre`,
+      `${shown} uçuş gösteriliyor (toplam ${total}) · toplam fiyata göre ucuzdan pahalıya`,
     hotelCount: (shown: number, total: number) =>
-      `${shown} / ${total} tesis gösteriliyor · fiyatlar konaklamanın toplamıdır`,
+      `${shown} tesis gösteriliyor (toplam ${total}) · fiyatlar konaklamanın tamamı içindir`,
     noFilteredFlights: 'Filtrelere uyan uçuş yok',
     noFilteredRooms: 'Filtrelere uyan oda yok',
     noFilteredHint: 'Bazı filtreleri kaldırmayı deneyin.',
     hotelsTitle: (city: string) => `${city} otelleri`,
     childAgesText: (ages: number[]) => `, ${ages.length} çocuk (${ages.join(', ')} yaş)`,
     staleHidden: (minutes: number, count: number) =>
-      ` Fiyatı ${minutes} dakikadan eski ${count} teklif gösterilmedi.`,
+      ` Fiyatı son ${minutes} dakikada doğrulanmamış ${count} teklif listelenmedi.`,
     providersFailed: (list: string) =>
       `Bazı sağlayıcılardan yanıt alınamadı: ${list}. Sonuçlar eksik olabilir.`,
     providerStatus: {
       TIMEOUT: 'zaman aşımı',
       CIRCUIT_OPEN: 'geçici olarak devre dışı',
-      RATE_LIMITED: 'istek sınırı',
-      ERROR: 'hata',
+      RATE_LIMITED: 'istek sınırı aşıldı',
+      ERROR: 'yanıt hatası',
     } as Record<string, string>,
   },
 
@@ -276,14 +276,14 @@ export const tr = {
     freeCancel: 'Ücretsiz iptal',
     direct: 'Aktarmasız',
     stops: (n: number) => `${n} aktarma`,
-    seatsLeft: (n: number) => `Bu fiyattan son ${n} koltuk (sağlayıcı bildirimi)`,
+    seatsLeft: (n: number) => `Sağlayıcının bildirdiği müsait koltuk: ${n}`,
   },
 
   price: {
     a11ySummary: (total: string, base: string, taxes: string, fees: string) =>
       `Toplam ${total}, vergi ve servis bedeli dahil. Taban ücret ${base}, vergiler ${taxes}, servis ve zorunlu ücretler ${fees}.`,
     compactLine: (base: string, taxes: string, fees: string) =>
-      `Taban ${base} · Vergi ${taxes} · Servis/ücret ${fees}`,
+      `Taban ${base} · Vergi ${taxes} · Servis ve ücretler ${fees}`,
     base: 'Taban ücret',
     taxes: 'Vergiler',
     fees: 'Servis bedeli ve zorunlu ücretler',
@@ -298,7 +298,7 @@ export const tr = {
     verified: 'Doğrulanmış fırsat',
     current: 'Güncel teklif',
     belowReference: (amount: string, unit: string) =>
-      `Son 30 günün referans fiyatından ${amount} düşük (${unit})`,
+      `Son 30 günün referans fiyatından ${amount} düşük (${unit} için)`,
     unitAdult: '1 yetişkin bileti',
     unitNightly: 'gecelik fiyat',
     referenceShort: (price: string, count: number, from: string, to: string) =>
@@ -312,13 +312,13 @@ export const tr = {
       to: string,
       last: string,
     ) =>
-      `Referans fiyat ${price} (${unit}): Fırsatmeydanı iç fiyat gözlemlerinin 30 günlük medyanı — ${count} gözlem, ${days} farklı gün, ${from} – ${to}. Son gözlem: ${last}.`,
+      `Referans fiyat ${price} (${unit}): Fırsatmeydanı'nın kendi fiyat gözlemlerinin 30 günlük ortanca değeri (medyan). ${count} gözlem, ${days} farklı gün, ${from} – ${to}. Son gözlem: ${last}.`,
     showcaseIntro:
-      "Burada yalnız son 15 dakikada sağlayıcıda teyit edilmiş ve son 30 günün referans fiyatının belirgin biçimde altında kalan teklifler yer alır. Referans fiyat, Fırsatmeydanı'nın kendi fiyat gözlemlerinin medyanıdır; kaynağı ve tarihi her fırsatta yazar.",
+      "Burada yalnız iki koşulu birlikte sağlayan teklifler yer alır: fiyatı son 15 dakikada sağlayıcıda doğrulandı ve son 30 günün referans fiyatının belirgin biçimde altında. Referans fiyat, Fırsatmeydanı'nın kendi fiyat gözlemlerinin ortanca değeridir; kaynağı ve tarih aralığı her fırsatta yazar.",
     loading: 'Fırsatlar yükleniyor',
     empty: 'Şu anda doğrulanmış fırsat yok',
     emptyHint:
-      'Fırsat etiketi yalnız yeterli fiyat geçmişi olan ve son 15 dakikada teyit edilen tekliflere verilir. Bir süre sonra tekrar bakın veya arama yapın.',
+      'Fırsat etiketi yalnız yeterli fiyat geçmişi olan ve fiyatı son 15 dakikada doğrulanan tekliflere verilir. Daha sonra tekrar bakabilir veya arama yapabilirsiniz.',
     cardNote:
       'Toplam fiyat · vergi ve servis bedeli dahil. Kırılım, iade ve iptal koşulları teklif detayında.',
     cardA11y: (title: string, total: string) => `${title}. Toplam ${total}. Teklif ayrıntıları`,
@@ -346,7 +346,7 @@ export const tr = {
       `${room}, ${board}, toplam ${total}. Ayrıntılar`,
     roomLine: (board: string, nights: number, nightly: string) =>
       `${board} · ${nights} gece · gecelik ${nightly}`,
-    cheapest: (total: string) => `En uygun: ${total} (toplam, vergiler dahil)`,
+    cheapest: (total: string) => `En düşük toplam: ${total} (vergi ve servis bedeli dahil)`,
   },
 
   offer: {
@@ -354,7 +354,7 @@ export const tr = {
     flightBadge: 'Uçuş teklifi',
     hotelBadge: 'Otel teklifi',
     stale:
-      'Bu fiyat 15 dakikadan eski veya süresi doldu. Devam etmeden önce fiyatı doğrulayın; rezervasyon adımında da sağlayıcıda yeniden teyit edilir.',
+      'Bu fiyat 15 dakikadan uzun süredir doğrulanmadı. Devam etmeden önce "Fiyatı şimdi doğrula" ile güncel fiyatı görün; rezervasyon adımında fiyat sağlayıcıda yeniden doğrulanır.',
     itinerary: (date: string, stops: string, duration: string) =>
       `${date} · ${stops} · toplam ${duration}`,
     nextDay: ' (+1 gün)',
@@ -368,17 +368,17 @@ export const tr = {
     cancellationTitle: 'İptal koşulu',
     priceTitle: 'Fiyat',
     verifyNow: 'Fiyatı şimdi doğrula',
-    repriceConfirmed: 'Fiyat sağlayıcıda az önce teyit edildi; değişiklik yok.',
+    repriceConfirmed: 'Fiyat sağlayıcıda az önce doğrulandı; değişiklik yok.',
     repriceSoldOut: 'Bu teklif için yer kalmadı. Lütfen başka bir seçenek seçin.',
     repriceChanged: (from: string, to: string) => `Fiyat değişti: ${from} → ${to}`,
     repriceChangedHint:
       'Devam ederseniz rezervasyon adımında yeni tutarı ayrıca onaylamanız istenecek.',
     rulesTitle: 'Kurallar',
-    rulesSourceProvider: 'Kaynak: sağlayıcı (mock)',
-    rulesSourceCanonical: 'Kaynak: teklif verisinden türetildi (sağlayıcı kural metni sunmuyor)',
-    alternativesTitle: 'Aynı ürün, diğer sağlayıcılar',
+    rulesSourceProvider: 'Kaynak: sağlayıcı (test verisi)',
+    rulesSourceCanonical: 'Kaynak: teklif bilgilerinden derlendi (sağlayıcı kural metni sunmuyor)',
+    alternativesTitle: 'Aynı teklif, diğer sağlayıcılardaki fiyatlar',
     alternative: (name: string, mock: boolean, total: string, ago: string) =>
-      `${name}${mock ? ' (mock)' : ''}: ${total} · ${ago}`,
+      `${name}${mock ? ' (test)' : ''}: ${total} · ${ago}`,
     continueFlight: 'Yolcu bilgilerine geç',
     continueHotel: 'Konuk bilgilerine geç',
     hotelFallback: 'Otel',
@@ -387,12 +387,12 @@ export const tr = {
   bookingForm: {
     selected: (total: string) => `Seçilen teklif: ${total} (vergi ve servis bedeli dahil)`,
     nextStepNote:
-      'Bir sonraki adımda fiyat sağlayıcıda yeniden teyit edilir. Fiyat değişirse yeni tutarı onaylamadan devam edilmez.',
+      'Bir sonraki adımda fiyat sağlayıcıda yeniden doğrulanır. Fiyat değişirse yeni tutarı siz onaylamadan devam edilmez.',
     guestNote: ' Üye girişi yapmadan misafir olarak devam ediyorsunuz.',
     intlNotice:
-      'Dış hat uçuşu: her yolcu için pasaport bilgisi zorunludur. Adlar pasaporttaki gibi yazılmalıdır.',
+      'Dış hat uçuşu: Her yolcu için pasaport bilgisi zorunludur. Adları pasaporttaki gibi yazın.',
     domesticNotice:
-      'İç hat uçuşu: adları kimlikteki gibi yazın. T.C. kimlik numarası isteğe bağlıdır.',
+      'İç hat uçuşu: Adları kimlikteki gibi yazın. T.C. kimlik numarası isteğe bağlıdır.',
     travellerTitle: (i: number, label: string) => `${i}. yolcu · ${label}`,
     guestTitle: (i: number, label: string) => `${i}. konuk · ${label}`,
     guestAdult: 'Yetişkin',
@@ -415,9 +415,9 @@ export const tr = {
     phone: 'Cep telefonu',
     phoneHint: 'ör. 0555 123 45 67',
     errorSummary: (n: number) =>
-      `${n} bölümde düzeltilmesi gereken bilgi var. Kırmızı işaretli alanları kontrol edin.`,
-    submit: 'Fiyatı teyit et ve devam et',
-    submitHint: 'Sağlayıcıda güncel fiyat teyit edilir; fiyat değiştiyse onayınız istenir',
+      `${n} bölümde eksik veya hatalı bilgi var. Alanların altındaki açıklamalara göre düzeltin.`,
+    submit: 'Fiyatı doğrula ve devam et',
+    submitHint: 'Güncel fiyat sağlayıcıda doğrulanır; fiyat değiştiyse onayınız istenir',
   },
 
   validation: {
@@ -431,10 +431,10 @@ export const tr = {
       `Uçuş tarihinde ${age} yaşında olacak; bu yolcu ${expected} sayılır, ancak bu alan ${slot} için. Yolcu sayılarını aramada düzeltin.`,
     nationalId: 'T.C. kimlik numarası geçersiz.',
     passportRequired: 'Dış hat uçuşlarda pasaport numarası zorunlu.',
-    passportFormat: 'Pasaport numarası 5–20 harf/rakam olmalı.',
+    passportFormat: 'Pasaport numarası 5–20 karakter olmalı ve yalnız harf ile rakam içermeli.',
     passportExpiryRequired: 'Pasaport geçerlilik tarihi zorunlu.',
     dateInvalid: 'Geçerli bir tarih girin (GG.AA.YYYY).',
-    passportExpired: 'Pasaportun süresi uçuş tarihinden önce doluyor.',
+    passportExpired: 'Pasaportun geçerlilik süresi uçuş tarihinden önce bitiyor.',
     countryCode: 'Veren ülke 2 harfli kod olmalı (ör. TR).',
     childAge: 'Çocuk konuğun yaşı 0–17 arasında olmalı.',
     email: 'Geçerli bir e-posta adresi girin.',
@@ -446,7 +446,7 @@ export const tr = {
     changedAgain:
       'Siz onaylarken fiyat bir kez daha değişti. Lütfen aşağıdaki güncel tutarı kontrol edin.',
     intro:
-      'Sağlayıcı (mock) yeniden fiyatlamada farklı bir tutar bildirdi. Devam etmek için yeni toplamı açıkça onaylamanız gerekiyor; onaylamadan ödeme alınmaz.',
+      'Sağlayıcı (test) fiyatı yeniden doğrularken farklı bir toplam bildirdi. Devam etmek için yeni toplamı onaylamanız gerekir; onayınız olmadan ödeme adımına geçilmez.',
     previous: 'Önceki toplam',
     next: 'Yeni toplam',
     up: (diff: string) => `Fiyat ${diff} arttı.`,
@@ -454,7 +454,7 @@ export const tr = {
     same: 'Tutar aynı.',
     inclusive: 'Vergi ve servis bedeli dahildir.',
     accept: (total: string) => `Yeni fiyatı onaylıyorum: ${total}`,
-    decline: 'Vazgeç',
+    decline: 'Şimdi onaylama',
     none: 'Bu rezervasyonda onay bekleyen bir fiyat değişikliği yok.',
     goStatus: 'Rezervasyon durumuna git',
   },
@@ -462,10 +462,10 @@ export const tr = {
   bookingStatus: {
     labels: {
       DRAFT: 'Taslak',
-      REPRICING: 'Fiyat teyit ediliyor',
+      REPRICING: 'Fiyat doğrulanıyor',
       PRICE_CHANGED: 'Fiyat değişti — onayınız bekleniyor',
       AWAITING_PAYMENT: 'Ödeme bekleniyor',
-      PAYMENT_AUTHORIZED: 'Ödeme alındı (provizyon)',
+      PAYMENT_AUTHORIZED: 'Provizyon alındı (tahsil edilmedi)',
       BOOKING_PENDING: 'Sağlayıcı onayı bekleniyor',
       CONFIRMED: 'Sağlayıcı onayladı',
       CAPTURED: 'Tahsilat tamamlandı',
@@ -474,8 +474,8 @@ export const tr = {
       BOOKING_FAILED: 'Rezervasyon yapılamadı',
       VOID_OR_REFUND_PENDING: 'İade/iptal işleniyor',
       REFUNDED: 'İade edildi',
-      REQUIRES_MANUAL_REVIEW: 'Manuel inceleme',
-      FAILED: 'Başarısız',
+      REQUIRES_MANUAL_REVIEW: 'Ekibimiz inceliyor',
+      FAILED: 'İşlem başarısız',
       EXPIRED: 'Süresi doldu',
       CANCELLATION_REQUESTED: 'İptal/değişiklik talebi alındı',
       CANCELLED: 'İptal edildi',
@@ -483,7 +483,7 @@ export const tr = {
     payment: {
       NONE: 'Ödeme yapılmadı',
       PENDING: 'Ödeme sayfası açıldı',
-      AUTHORIZED: 'Provizyon alındı',
+      AUTHORIZED: 'Provizyon alındı (tutar bloke, tahsil edilmedi)',
       CAPTURED: 'Tahsil edildi',
       VOIDED: 'Provizyon iptal edildi',
       REFUND_PENDING: 'İade işleniyor',
@@ -496,18 +496,21 @@ export const tr = {
       PRICE_CHANGED: 'Fiyat değişti. Devam etmek için yeni fiyatı onaylayın.',
       AWAITING_PAYMENT: 'Ödeme bekleniyor. Rezervasyon henüz kesin değil.',
       PAYMENT_AUTHORIZED:
-        'Ödemeniz alındı. Sağlayıcı onayı bekleniyor; rezervasyon henüz kesin değil.',
+        'Kartınızdan provizyon alındı, tutar henüz tahsil edilmedi. Sağlayıcı onayı bekleniyor; rezervasyon henüz kesin değil.',
       BOOKING_PENDING:
         'Sağlayıcı onayı bekleniyor. Rezervasyon henüz kesin değil; onaylanınca burada ve e-postayla bildireceğiz.',
       CONFIRMED: 'Sağlayıcı yanıtı işleniyor. Rezervasyon kodu gelene kadar kesin sayılmaz.',
       PAYMENT_FAILED: 'Ödeme tamamlanamadı. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.',
-      BOOKING_FAILED: 'Sağlayıcı rezervasyonu yapamadı. Ödemeniz iade edilecek.',
-      VOID_OR_REFUND_PENDING: 'Ödemeniz iade ediliyor.',
+      BOOKING_FAILED:
+        'Sağlayıcı rezervasyonu yapamadı. Ödemenizin tamamı iade edilecek; süreci bu ekrandan izleyebilirsiniz.',
+      VOID_OR_REFUND_PENDING: 'Ödemeniz iade ediliyor. Tamamlandığında burada göreceksiniz.',
       REFUNDED: 'Rezervasyon yapılamadı; ödemenizin tamamı iade edildi.',
-      EXPIRED: 'Ödeme süresi dolduğu için rezervasyon düştü.',
+      EXPIRED:
+        'Ödeme yapılmadan süre dolduğu için rezervasyon sona erdi. Dilerseniz yeniden arama yapabilirsiniz.',
       CANCELLATION_REQUESTED: 'İptal/değişiklik talebiniz alındı ve inceleniyor.',
       CANCELLED: 'Rezervasyon iptal edildi.',
-      REQUIRES_MANUAL_REVIEW: 'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil.',
+      REQUIRES_MANUAL_REVIEW:
+        'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil. Sonucu burada ve e-postayla bildireceğiz.',
     } as Partial<Record<BookingStatus, string>>,
     confirmedTitle: 'Rezervasyonunuz kesinleşti',
     confirmedCode: (ref: string | null | undefined) => `Rezervasyon kodu (PNR/voucher): ${ref}`,
@@ -517,7 +520,7 @@ export const tr = {
     returned: 'Ödeme sayfasından döndünüz; sonuç birkaç saniye içinde burada görünecek.',
     fallbackTitle: 'Rezervasyon',
     paymentLine: (label: string) => `Ödeme: ${label}`,
-    idLine: (id: string, created: string) => `Rezervasyon no: ${id} · oluşturma ${created}`,
+    idLine: (id: string, created: string) => `İşlem no: ${id} · oluşturulma ${created}`,
     polling: 'Durum otomatik olarak güncelleniyor…',
     reviewPrice: 'Yeni fiyatı incele ve onayla',
     pay: 'Ödemeye geç',
@@ -531,10 +534,10 @@ export const tr = {
 
   payment: {
     summary: 'Ödeme özeti',
-    verifiedAt: (when: string) => ` · fiyat ${when} itibarıyla teyitli`,
-    deadline: (when: string) => `Ödeme için son an: ${when} (TR saati)`,
+    verifiedAt: (when: string) => ` · fiyat ${when} itibarıyla doğrulandı`,
+    deadline: (when: string) => `Son ödeme zamanı: ${when} (TR saati)`,
     hostedNotice:
-      'Ödeme, ödeme kuruluşunun güvenli sayfasında yapılır; kart bilgileriniz bu uygulamaya girilmez ve Fırsatmeydanı sunucularından geçmez. Bu test sürümünde yalnız sandbox (deneme) ödeme sayfası açılır, gerçek tahsilat yapılmaz.',
+      'Ödeme, ödeme kuruluşunun güvenli sayfasında yapılır; kart bilgileriniz bu uygulamaya girilmez ve Fırsatmeydanı sunucularından geçmez. Bu test sürümünde yalnız deneme (sandbox) ödeme sayfası açılır, gerçek tahsilat yapılmaz.',
     go: (total: string) => `Güvenli ödeme sayfasına git (${total})`,
     goStatus: 'Rezervasyon durumuna git',
   },
@@ -542,7 +545,7 @@ export const tr = {
   sandbox: {
     onlyMock: 'Bu sayfa yalnız mock modda kullanılabilir.',
     loading: 'Ödeme oturumu yükleniyor',
-    title: 'SANDBOX ödeme sayfası (mock)',
+    title: 'Deneme ödeme sayfası (sandbox)',
     intro:
       'Bu sayfa ödeme kuruluşunun barındırılan ödeme sayfasını taklit eder. Gerçek ödeme alınmaz ve kart bilgisi istenmez. Test etmek istediğiniz sonucu seçin.',
     session: (id: string) => `Oturum: ${id}`,
@@ -551,7 +554,7 @@ export const tr = {
       success: { label: 'Ödeme başarılı', hint: 'Sağlayıcı birkaç saniye içinde onaylar.' },
       success_late_confirm: {
         label: 'Ödeme başarılı, sağlayıcı onayı gecikir',
-        hint: 'Rezervasyon bir süre "onay bekleniyor" durumunda kalır.',
+        hint: 'Rezervasyon bir süre “Sağlayıcı onayı bekleniyor” durumunda kalır.',
       },
       success_booking_failed: {
         label: 'Ödeme başarılı, sağlayıcı rezervasyonu yapamaz',
@@ -658,14 +661,15 @@ export const tr = {
         'Fiyat yeniden değişti. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
       PRICE_REVALIDATION_REQUIRED:
         'Fiyat teyidinin süresi doldu. Güncel fiyatın teyidi için rezervasyonu yeniden başlatın.',
-      IDEMPOTENCY_KEY_REUSED: 'Aynı işlem farklı bilgilerle tekrarlandı. Lütfen sayfayı yenileyin.',
+      IDEMPOTENCY_KEY_REUSED:
+        'Bu işlem daha önce farklı bilgilerle gönderilmiş. Sayfayı yenileyip tekrar deneyin.',
       UNAUTHORIZED: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',
     } as Record<string, string>,
     byStatus: {
       401: 'Bu işlem için giriş yapmanız gerekiyor.',
       404: 'Aradığınız kayıt bulunamadı.',
-      409: 'İşlem şu anki durumla çakışıyor. Lütfen sayfayı yenileyin.',
-      422: 'Girilen bilgiler doğrulanamadı.',
+      409: 'Bu işlem, kaydın şu anki durumunda yapılamıyor. Sayfayı yenileyip güncel durumu kontrol edin.',
+      422: 'Girdiğiniz bilgilerin bazıları geçersiz. İşaretli alanları kontrol edin.',
       429: 'Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.',
       503: 'Hizmet geçici olarak kullanılamıyor. Lütfen tekrar deneyin.',
     } as Record<number, string>,
