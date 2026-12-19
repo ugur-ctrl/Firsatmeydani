@@ -24,5 +24,6 @@ import { SearchService } from './search.service';
       }),
     },
   ],
+  exports: [OffersService],
 })
 export class SearchModule {}
