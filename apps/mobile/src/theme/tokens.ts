@@ -5,9 +5,10 @@
  * derin mavi birincil renk, yeşil yalnız "doğrulanmış fırsat" anlamında, sistem yazı tipi.
  * Rakip sitelerin renk/logo/metinleri kullanılmaz.
  *
- * Kontrast (WCAG 2.1 AA, beyaz zemin #FFFFFF üzerinde metin oranları):
- *   ink 15.6:1 · inkMuted 7.4:1 · primary 6.6:1 · deal 6.9:1 · danger 6.5:1 · warningText 7.0:1
- *   beyaz metin primary/deal/danger üstünde aynı oranlar. inputBorder 3.9:1 (UI bileşeni ≥3:1).
+ * Kontrast (WCAG 2.1 AA; src/theme/tokens.test.ts ile doğrulanır):
+ *   beyaz zeminde ink 15.8 · inkMuted 7.6 · primary 6.7 · deal 6.5 · danger 6.6 (beyaz metin bu
+ *   renklerin üstünde de aynı oran) · yumuşak zeminlerde (primarySoft/dealSoft/dangerSoft) ≥5.7 ·
+ *   warningText/warningSoft 7.7 · mockText/mockSoft 8.4 · inputBorder 4.2 (UI bileşeni ≥3:1).
  */
 export const colors = {
   background: '#F4F6F8',

@@ -15,6 +15,8 @@ export function useBooking(bookingId: string, opts: { poll?: boolean } = {}) {
     queryKey: ['booking', bookingId],
     queryFn: () => bookingApi.getBooking(bookingId, token.data ?? null),
     enabled: token.isSuccess,
+    // Durum ekranı (ör. ödeme sayfasından dönüş) her açılışta sunucudaki güncel durumu okur.
+    refetchOnMount: opts.poll ? 'always' : true,
     refetchInterval: (q) =>
       opts.poll && q.state.data && POLLING_STATUSES.includes(q.state.data.status) ? 2000 : false,
   });

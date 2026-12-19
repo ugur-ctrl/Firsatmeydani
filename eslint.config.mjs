@@ -41,6 +41,12 @@ export default tseslint.config(
     },
   },
   {
+    // Mobil e2e ve yerel sunucu betikleri: Node + tarayıcı bağlamında çalışan Playwright geri çağrıları
+    files: ['apps/mobile/e2e/**/*.mjs', 'apps/mobile/scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: { 'no-console': 'off' },
+  },
+  {
     // Node betikleri ve yapılandırma dosyaları (CommonJS)
     files: ['**/*.{js,cjs}'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },

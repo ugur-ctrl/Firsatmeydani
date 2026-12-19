@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { mockBookingApi } from '@/api/booking';
@@ -16,6 +16,7 @@ import { tr } from '@/i18n/tr';
 export default function MockSandboxCheckout() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const router = useRouter();
+  const qc = useQueryClient();
   const info = useQuery({
     queryKey: ['mockCheckout', sessionId],
     queryFn: () => mockBookingApi!.getCheckout(sessionId),
@@ -23,8 +24,9 @@ export default function MockSandboxCheckout() {
   });
   const complete = useMutation({
     mutationFn: (o: CheckoutOutcome) => mockBookingApi!.completeCheckout(sessionId, o),
-    onSuccess: () => {
+    onSuccess: async () => {
       const id = info.data!.session.bookingId;
+      await qc.invalidateQueries({ queryKey: ['booking', id] });
       router.replace(`/rezervasyon/${id}?odeme=donus`);
     },
   });

@@ -36,3 +36,12 @@ Açık konular (sonraki aşamalar): API'ye istemci bazlı hız sınırı/WAF (ar
 Aşama 1'de giderilen bulgu: `zod` < 4.6.6 yüksek önem dereceli açık (GHSA-mrhx-c7xc-m3w5) → 4.6.6+'ya yükseltildi.
 
 Sonraki aşamalarda eklenecek: RBAC + yönetici MFA, PII şifreleme, rate limit, webhook HMAC, OWASP ASVS kontrol listesi, audit trail, OpenTelemetry.
+
+## Mobil/web uygulama (Aşama 3)
+
+- **Kart verisi yok:** uygulamada kart alanı bulunmaz. Ödeme, ödeme kuruluşunun barındırılan sayfasında yapılır (bu sürümde yalnız sandbox). E2E akışı her ödeme adımında sayfada kart alanı olmadığını denetler.
+- **İstemci ortam değişkenleri herkese açıktır:** `EXPO_PUBLIC_*` değerleri pakete gömülür. Bu değişkenlere hiçbir zaman anahtar veya sır konmaz (`apps/mobile/.env.example`).
+- **Oturum:** erişim jetonu yalnız bellekte tutulur. Yenileme jetonu native'de SecureStore'da, web'de `localStorage`'da saklanır. Web için canlıya geçmeden önce httpOnly çerez değerlendirilmeli (açık iş).
+- **Misafir rezervasyon jetonu** cihazda saklanır ve yalnız `X-Guest-Access-Token` başlığıyla gönderilir; URL'ye yazılmaz.
+- **Bağımlılık denetimi** (`pnpm audit --audit-level high --prod`): high veya critical bulgu yok. 8 moderate bulgu var (`minimatch`, `glob`). Hepsi Expo CLI'nin (`@expo/fingerprint`) ve jest'in (expo-router'ın isteğe bağlı eş bağımlılığı `@testing-library/react-native` üzerinden) derleme/test araçlarından gelir; uygulama paketine girmez ve kullanıcı girdisi işlemez. Düzeltmeleri Expo SDK güncellemesine bağlıdır; `pnpm.overrides` ile zorla yükseltmek Expo araç zincirini bozabileceği için yapılmadı. SDK yükseltmesinde yeniden kontrol edilecek.
+- **NetInfo** erişilebilirlik denetimi kapalıdır (`reachabilityShouldRun: () => false`), yani üçüncü taraf bir uca istek atılmaz.
