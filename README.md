@@ -5,6 +5,8 @@ Türkiye odaklı uçak bileti + otel rezervasyon platformu. Fiyat avantajını *
 > **Durum: Aşama 2 / 5 — arama, mock sağlayıcılar, fırsat puanı.**
 > Tüm sağlayıcılar **mock**, ödeme yalnız **sandbox**. Hiçbir gerçek tedarikçi, ödeme kuruluşu veya canlı anahtarla bağlantı yoktur.
 
+📊 **[Durum panosu](https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R)**: agent'ların durumu, aşama ilerlemesi, testler ve karar bekleyen konular. Orkestratör her önemli adımda günceller. Sayfa yalnız paylaşılan kişilere açılır.
+
 ## Hızlı başlangıç
 
 Gereksinimler: Node 22+, pnpm 10 (`corepack enable`), Docker.
@@ -68,6 +70,7 @@ docker-compose.yml     Yerel altyapı
 
 ## Dokümanlar
 
+- [Durum panosu](https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R) (claude.ai)
 - [Mimari özet, açık kararlar, uygulama planı](docs/MIMARI_OZET.md)
 - [Yerel çalıştırma runbook'u](docs/RUNBOOK_YEREL.md)
 - [Arama, eşleştirme ve fırsat puanı](docs/ARAMA_VE_FIRSAT_PUANI.md)

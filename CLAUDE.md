@@ -17,3 +17,7 @@ Türkiye merkezli uçak + otel rezervasyon platformunun MVP'si. Kaynak dokümanl
 
 - `pnpm install` · `pnpm infra:up` (PostgreSQL + Redis) · `pnpm dev:api`
 - `pnpm lint` · `pnpm format:check` · `pnpm typecheck` · `pnpm test` · `pnpm test:integration` · `pnpm openapi:lint`
+
+## Durum panosu
+
+https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R (slug `718e22c9-1b4b-4051-84d9-be1f9b56abe6`). Orkestratör her aşama bitişinde, agent takıldığında veya `main`'e birleştirmede panodaki veri dizilerini (stages, agents, events, decisions, tests) günceller.
