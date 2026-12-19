@@ -9,6 +9,9 @@
  *   beyaz zeminde ink 15.8 · inkMuted 7.6 · primary 6.7 · deal 6.5 · danger 6.6 (beyaz metin bu
  *   renklerin üstünde de aynı oran) · yumuşak zeminlerde (primarySoft/dealSoft/dangerSoft) ≥5.7 ·
  *   warningText/warningSoft 7.7 · mockText/mockSoft 8.4 · inputBorder 4.2 (UI bileşeni ≥3:1).
+ *
+ * Görsel dil, token tablosu, önerilen koyu tema paleti ve tüm hesaplanmış kontrast oranları:
+ * docs/tasarim/GORSEL_DIL.md. Koyu tema henüz uygulanmadı (bkz. docs/tasarim/FRONTEND_GOREVLERI.md).
  */
 export const colors = {
   background: '#F4F6F8',
