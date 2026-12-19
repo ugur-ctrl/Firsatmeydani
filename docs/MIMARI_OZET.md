@@ -16,13 +16,14 @@ Kaynak: `docs/kaynak/01–03`, `docs/gorevler/`. Tarih: 18 Aralık 2026.
 
 ### Agent sorumlulukları
 
-| Agent               | Kapsam                                                                      |
-| ------------------- | --------------------------------------------------------------------------- |
-| orkestrator         | OpenAPI sahipliği, uyum denetimi, sıralama, günlük durum özeti              |
-| backend-arama       | Search, ProviderAdapters, CanonicalCatalog, OfferNormalization, DealScoring |
-| backend-rezervasyon | BookingOrchestrator, Payment, Refunds, Notifications, Audit, Identity       |
-| frontend-mobil      | Expo / React Native uygulaması                                              |
-| hukuk-arastirma     | Acente modeli, tedarikçiler, ödeme kuruluşları, mevzuat (kod yazmaz)        |
+| Agent               | Kapsam                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| orkestrator         | OpenAPI sahipliği, uyum denetimi, sıralama, günlük durum özeti                                     |
+| backend-arama       | Search, ProviderAdapters, CanonicalCatalog, OfferNormalization, DealScoring                        |
+| backend-rezervasyon | BookingOrchestrator, Payment, Refunds, Notifications, Audit, Identity                              |
+| frontend-mobil      | Expo / React Native uygulaması                                                                     |
+| hukuk-arastirma     | Acente modeli, tedarikçiler, ödeme kuruluşları, mevzuat (kod yazmaz)                               |
+| tasarim-ux          | Görsel dil, Türkçe metin rehberi ve kataloğu, UX ve erişilebilirlik incelemesi (iş mantığı yazmaz) |
 
 ## Hedef dizin ağacı
 

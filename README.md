@@ -55,7 +55,7 @@ Fırsat etiketi yalnız `deal.verifiedDeal == true` iken gösterilir; referans y
 ## Dizin yapısı
 
 ```
-.claude/agents/        5 agent: orkestrator, backend-arama, backend-rezervasyon, frontend-mobil, hukuk-arastirma
+.claude/agents/        6 agent: orkestrator, backend-arama, backend-rezervasyon, frontend-mobil, hukuk-arastirma, tasarim-ux
 apps/api/              NestJS API (modüler monolit); prisma/ şema + migration + seed, src/modules/ alan modülleri
 apps/mobile/           Expo / React Native uygulaması (Aşama 3'te kurulacak)
 packages/contracts/    OpenAPI şeması — backend ↔ frontend tek sözleşme
