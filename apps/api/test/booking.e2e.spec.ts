@@ -32,7 +32,9 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
     hh: Harness,
     opts: { auth?: { token?: string; guest?: string }; hotel?: boolean } = {},
   ): Promise<{ booking: Json; auth: { token?: string; guest?: string }; session: Json }> {
-    const body = opts.hotel ? hotelBooking(await hotelOffer(hh)) : flightBooking(await flightOffer(hh));
+    const body = opts.hotel
+      ? hotelBooking(await hotelOffer(hh))
+      : flightBooking(await flightOffer(hh));
     const res = await create(hh, body, opts.auth ?? {}).expect(201);
     const auth = opts.auth ?? { guest: res.body.guestAccessToken };
     const ps = await paymentSession(hh, res.body.id, auth).expect(201);
@@ -79,7 +81,9 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       expect(page.text).not.toMatch(/<input|<script|kart numarası/i);
       expect(page.text).toContain('Ödeme başarılı');
       expect(page.headers['content-security-policy']).toMatch(/default-src 'none'/);
-      expect(page.headers['content-security-policy']).toMatch(/form-action 'self' http:\/\/localhost:8081/);
+      expect(page.headers['content-security-policy']).toMatch(
+        /form-action 'self' http:\/\/localhost:8081/,
+      );
 
       const done = await checkout(h, ps.body.id, 'success').expect(303);
       expect(done.headers.location).toBe(
@@ -93,7 +97,11 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       await h.driver.drain();
       b = (await getBooking(h, res.body.id, auth).expect(200)).body;
       expectMatchesResponse('get', '/bookings/{bookingId}', 200, b);
-      expect(b).toMatchObject({ status: 'FULFILLED', isConfirmed: true, paymentStatus: 'CAPTURED' });
+      expect(b).toMatchObject({
+        status: 'FULFILLED',
+        isConfirmed: true,
+        paymentStatus: 'CAPTURED',
+      });
       expect(b.providerReference).toMatch(/^MOCK-/);
       expect(statuses(b.timeline)).toEqual([
         'DRAFT',
@@ -143,7 +151,11 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       expect(b.paymentStatus).toBe('CAPTURED');
       await h.driver.drain();
       b = (await getBooking(h, booking.id, auth).expect(200)).body;
-      expect(b).toMatchObject({ status: 'FULFILLED', isConfirmed: true, paymentStatus: 'CAPTURED' });
+      expect(b).toMatchObject({
+        status: 'FULFILLED',
+        isConfirmed: true,
+        paymentStatus: 'CAPTURED',
+      });
       expect(statuses(b.timeline)).toEqual([
         'DRAFT',
         'REPRICING',
@@ -289,7 +301,10 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       expect(b).toMatchObject({ status: 'REFUNDED', paymentStatus: 'REFUNDED' });
       expect(h.gateway.calls.map((c) => c.op)).toEqual(['refund']);
       const [refund] = [...h.data.tables.refunds.values()];
-      expect(refund).toMatchObject({ status: 'SUCCEEDED', amountMinor: res.body.total.amountMinor });
+      expect(refund).toMatchObject({
+        status: 'SUCCEEDED',
+        amountMinor: res.body.total.amountMinor,
+      });
     });
 
     it('tahsilat geçici hatası yeniden denenir; deneme hakkı biterse dead-letter → manuel inceleme', async () => {
@@ -350,7 +365,9 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
         bookingId: booking.id,
         occurredAt: h.clock.now().toISOString(),
       };
-      const bad = await webhook(h, ev, { secret: 'yanlis-sir-yanlis-sir-yanlis-sir-00' }).expect(401);
+      const bad = await webhook(h, ev, { secret: 'yanlis-sir-yanlis-sir-yanlis-sir-00' }).expect(
+        401,
+      );
       expectMatchesResponse('post', '/webhooks/payments/sandbox', 401, bad.body);
       expect(bad.body.code).toBe('WEBHOOK_SIGNATURE_INVALID');
       const old = Math.floor(h.clock.now().getTime() / 1000) - 6 * 60;
@@ -414,7 +431,10 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       const offerId = await flightOffer(h);
       const key = randomUUID();
       await create(h, flightBooking(offerId), {}, key).expect(201);
-      const other = { ...flightBooking(offerId), contact: { email: 'b@example.com', phone: '+905551112244' } };
+      const other = {
+        ...flightBooking(offerId),
+        contact: { email: 'b@example.com', phone: '+905551112244' },
+      };
       const r = await create(h, other, {}, key).expect(422);
       expect(r.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
       const noKey = await h.http().post('/v1/bookings').send(flightBooking(offerId)).expect(422);
@@ -445,7 +465,11 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       await checkout(h, session.id, 'success').expect(303);
       await h.driver.drain();
       let b = (await getBooking(h, booking.id, auth)).body;
-      expect(b).toMatchObject({ status: 'BOOKING_PENDING', isConfirmed: false, providerReference: null });
+      expect(b).toMatchObject({
+        status: 'BOOKING_PENDING',
+        isConfirmed: false,
+        providerReference: null,
+      });
       h.clock.advance(30_000);
       await h.driver.drain();
       expect((await getBooking(h, booking.id, auth)).body.status).toBe('BOOKING_PENDING');
@@ -515,14 +539,22 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       expect(r.body.estimatedRefund).toEqual(booking.total); // ücretsiz iptal süresi içinde
       await h.driver.drain();
       const b = (await getBooking(h, booking.id, auth)).body;
-      expect(b).toMatchObject({ status: 'REFUNDED', paymentStatus: 'REFUNDED', isConfirmed: false });
+      expect(b).toMatchObject({
+        status: 'REFUNDED',
+        paymentStatus: 'REFUNDED',
+        isConfirmed: false,
+      });
       expect(statuses(b.timeline).slice(-3)).toEqual([
         'CANCELLATION_REQUESTED',
         'VOID_OR_REFUND_PENDING',
         'REFUNDED',
       ]);
       const [refund] = [...h.data.tables.refunds.values()];
-      expect(refund).toMatchObject({ amountMinor: booking.total.amountMinor, status: 'SUCCEEDED', reason: 'CANCELLATION' });
+      expect(refund).toMatchObject({
+        amountMinor: booking.total.amountMinor,
+        status: 'SUCCEEDED',
+        reason: 'CANCELLATION',
+      });
       expect([...h.data.tables.cancellations.values()][0].status).toBe('COMPLETED');
       expect(h.data.tables.notifications.map((n) => n.template)).toEqual(
         expect.arrayContaining(['CANCELLATION_RECEIVED', 'BOOKING_CANCELLED']),
@@ -552,7 +584,10 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
         .expect(202);
       await h.driver.drain();
       let b = (await getBooking(h, booking.id, auth)).body;
-      expect(b).toMatchObject({ status: 'VOID_OR_REFUND_PENDING', paymentStatus: 'REFUND_PENDING' });
+      expect(b).toMatchObject({
+        status: 'VOID_OR_REFUND_PENDING',
+        paymentStatus: 'REFUND_PENDING',
+      });
       const [refund] = [...h.data.tables.refunds.values()];
       const ev = {
         eventId: 'evt_rf_1',
@@ -624,7 +659,11 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       const anon = await getBooking(h, mine.body.id, {}).expect(401);
       expectMatchesResponse('get', '/bookings/{bookingId}', 401, anon.body);
       await paymentSession(h, mine.body.id, { token: bUser.accessToken }).expect(404);
-      const list = await h.http().get('/v1/bookings').set(authHeaders({ token: bUser.accessToken })).expect(200);
+      const list = await h
+        .http()
+        .get('/v1/bookings')
+        .set(authHeaders({ token: bUser.accessToken }))
+        .expect(200);
       expect(list.body.items).toEqual([]);
       await h.http().get('/v1/bookings').expect(401);
       await getBooking(h, mine.body.id, { token: 'bozuk.jeton.degeri' }).expect(401);
@@ -648,12 +687,22 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
     it('yolcu bileşimi ve TC kimlik doğrulaması 422', async () => {
       h = await harness();
       const offerId = await flightOffer(h);
-      const child = { ...flightBooking(offerId), travellers: [{ ...flightBooking(offerId).travellers[0], birthDate: '2020-01-01' }] };
+      const child = {
+        ...flightBooking(offerId),
+        travellers: [{ ...flightBooking(offerId).travellers[0], birthDate: '2020-01-01' }],
+      };
       const r = await create(h, child).expect(422);
       expect(r.body.errors[0].path).toBe('travellers.0.type');
-      const tc = { ...flightBooking(offerId), travellers: [{ ...flightBooking(offerId).travellers[0], nationalId: '12345678901' }] };
+      const tc = {
+        ...flightBooking(offerId),
+        travellers: [{ ...flightBooking(offerId).travellers[0], nationalId: '12345678901' }],
+      };
       await create(h, tc).expect(422);
-      const hotel = { offerId, guests: [{ type: 'ADULT', firstName: 'A', lastName: 'B' }], contact: flightBooking(offerId).contact };
+      const hotel = {
+        offerId,
+        guests: [{ type: 'ADULT', firstName: 'A', lastName: 'B' }],
+        contact: flightBooking(offerId).contact,
+      };
       await create(h, hotel).expect(422);
       await create(h, flightBooking('fo_' + '0'.repeat(32))).expect(404);
     });

@@ -31,7 +31,8 @@ export function verifyWebhookSignature(
     else if (k === 'v1' && /^[0-9a-f]{64}$/.test(v ?? '')) sigs.push(v!);
   }
   if (t === null || sigs.length === 0) return { ok: false, reason: 'MALFORMED' };
-  if (Math.abs(nowSec - t) > toleranceSec) return { ok: false, reason: 'TIMESTAMP_OUT_OF_TOLERANCE' };
+  if (Math.abs(nowSec - t) > toleranceSec)
+    return { ok: false, reason: 'TIMESTAMP_OUT_OF_TOLERANCE' };
   const body = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
   const expected = Buffer.from(hmacSha256Hex(secret, `${t}.${body}`), 'hex');
   const match = sigs.some((s) => timingSafeEqual(Buffer.from(s, 'hex'), expected));

@@ -26,7 +26,9 @@ export interface BullDriverOptions {
  * çağırır. Yeniden deneme ve dead-letter durumu outbox satırında tutulur (BullMQ deneme sayısı 1).
  * Aşama 4'te API sürecinde çalışır; ayrı işçi süreci Aşama 5'te.
  */
-export class BullOutboxDriver implements OutboxDriver, OnApplicationBootstrap, OnApplicationShutdown {
+export class BullOutboxDriver
+  implements OutboxDriver, OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly log = new Logger('BullOutboxDriver');
   private readonly queues = new Map<string, Queue>();
   private readonly workers: Worker[] = [];
@@ -68,7 +70,12 @@ export class BullOutboxDriver implements OutboxDriver, OnApplicationBootstrap, O
       this.workers.push(worker);
     }
     this.timers.push(setInterval(() => void this.relay(), this.opts.pollMs));
-    this.timers.push(setInterval(() => void this.sweeper.sweep().catch(() => undefined), this.opts.sweepMs ?? 30_000));
+    this.timers.push(
+      setInterval(
+        () => void this.sweeper.sweep().catch(() => undefined),
+        this.opts.sweepMs ?? 30_000,
+      ),
+    );
     this.log.log(`BullMQ işçileri başladı (${[...this.queues.keys()].join(', ')})`);
   }
 
@@ -80,12 +87,16 @@ export class BullOutboxDriver implements OutboxDriver, OnApplicationBootstrap, O
       const due = await this.processor.due(100);
       for (const e of due) {
         const queue = this.queues.get(QUEUE_OF[e.topic] ?? 'booking-saga');
-        await queue?.add(e.topic, { id: e.id }, {
-          jobId: `${e.id}-${e.attempts}-${e.nextAttemptAt.getTime()}`,
-          attempts: 1,
-          removeOnComplete: 1000,
-          removeOnFail: 5000,
-        });
+        await queue?.add(
+          e.topic,
+          { id: e.id },
+          {
+            jobId: `${e.id}-${e.attempts}-${e.nextAttemptAt.getTime()}`,
+            attempts: 1,
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        );
       }
       return due.length;
     } catch (err) {

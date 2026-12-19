@@ -40,7 +40,10 @@ export function isAllowedReturnUrl(url: string, allowlist: string[]): boolean {
     return false;
   }
   if (parsed.username || parsed.password) return false;
-  if (!['http:', 'https:'].includes(parsed.protocol) && !/^[a-z][a-z0-9+.-]*:$/.test(parsed.protocol)) {
+  if (
+    !['http:', 'https:'].includes(parsed.protocol) &&
+    !/^[a-z][a-z0-9+.-]*:$/.test(parsed.protocol)
+  ) {
     return false;
   }
   if (['javascript:', 'data:', 'vbscript:', 'file:'].includes(parsed.protocol)) return false;

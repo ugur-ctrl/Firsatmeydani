@@ -36,7 +36,8 @@ export class PiiCipher {
     const [ver, iv, tag, ct] = payload.split('.');
     const version = Number(ver?.slice(1));
     const key = this.keys.get(version);
-    if (!key || !iv || !tag || ct === undefined) throw new Error('PII çözülemedi: bilinmeyen biçim/sürüm');
+    if (!key || !iv || !tag || ct === undefined)
+      throw new Error('PII çözülemedi: bilinmeyen biçim/sürüm');
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
     decipher.setAAD(Buffer.from(aad, 'utf8'));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));

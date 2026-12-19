@@ -14,7 +14,11 @@ export class ExpirySweeper {
 
   async sweep(limit = 100): Promise<number> {
     const due = await this.store.tx((r) =>
-      r.listBookingsExpiring(['AWAITING_PAYMENT', 'PRICE_CHANGED', 'PAYMENT_FAILED'], this.clock.now(), limit),
+      r.listBookingsExpiring(
+        ['AWAITING_PAYMENT', 'PRICE_CHANGED', 'PAYMENT_FAILED'],
+        this.clock.now(),
+        limit,
+      ),
     );
     let n = 0;
     for (const b of due) if (await this.bookings.expire(b.id)) n++;

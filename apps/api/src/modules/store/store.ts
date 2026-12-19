@@ -52,8 +52,16 @@ export interface Repo {
   findBooking(id: string): Promise<BookingRow | null>;
   /** `expectedVersion` eşleşmezse OptimisticLockError. Sürüm 1 artar. */
   updateBooking(id: string, expectedVersion: number, patch: BookingPatch): Promise<BookingRow>;
-  listBookingsByUser(userId: string, cursor: string | null, limit: number): Promise<Page<BookingRow>>;
-  listBookingsExpiring(statuses: BookingStatus[], before: Date, limit: number): Promise<BookingRow[]>;
+  listBookingsByUser(
+    userId: string,
+    cursor: string | null,
+    limit: number,
+  ): Promise<Page<BookingRow>>;
+  listBookingsExpiring(
+    statuses: BookingStatus[],
+    before: Date,
+    limit: number,
+  ): Promise<BookingRow[]>;
   insertTransition(t: BookingTransitionRow): Promise<void>;
   listTransitions(bookingId: string): Promise<BookingTransitionRow[]>;
   insertAudit(e: AuditEventRow): Promise<void>;
@@ -90,7 +98,11 @@ export interface Repo {
   findOutbox(id: string): Promise<OutboxRow | null>;
   listDueOutbox(now: Date, limit: number): Promise<OutboxRow[]>;
   /** Durum geçişini koşullu yapar (talep etme kilidi); başarılıysa true. */
-  updateOutboxIf(id: string, expected: OutboxRow['status'], patch: Partial<OutboxRow>): Promise<boolean>;
+  updateOutboxIf(
+    id: string,
+    expected: OutboxRow['status'],
+    patch: Partial<OutboxRow>,
+  ): Promise<boolean>;
   listOutbox(aggregateId: string): Promise<OutboxRow[]>;
   /** PROCESSING'de takılı kalanları (süreç çöktü) PENDING'e döndürür. */
   requeueStuckOutbox(olderThan: Date, now: Date): Promise<number>;
@@ -100,7 +112,11 @@ export interface Repo {
   tryInsertWebhookEvent(e: WebhookEventRow): Promise<boolean>;
   updateWebhookEvent(id: string, patch: Partial<WebhookEventRow>): Promise<void>;
   insertNotification(n: NotificationRow): Promise<void>;
-  listNotificationsByUser(userId: string, cursor: string | null, limit: number): Promise<Page<NotificationRow>>;
+  listNotificationsByUser(
+    userId: string,
+    cursor: string | null,
+    limit: number,
+  ): Promise<Page<NotificationRow>>;
   listNotificationsByBooking(bookingId: string): Promise<NotificationRow[]>;
 }
 
@@ -110,7 +126,11 @@ export interface Store {
 }
 
 /** İyimser kilit çakışmasında tüm transaction'ı birkaç kez yeniden dener. */
-export async function txWithRetry<T>(store: Store, fn: (r: Repo) => Promise<T>, attempts = 4): Promise<T> {
+export async function txWithRetry<T>(
+  store: Store,
+  fn: (r: Repo) => Promise<T>,
+  attempts = 4,
+): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await store.tx(fn);

@@ -25,7 +25,9 @@ export const webhookEventSchema = z.object({
   sessionId: z.string().min(1).max(64),
   bookingId: z.string().min(1).max(64),
   pspReference: z.string().max(128).optional(),
-  amount: z.object({ amountMinor: z.number().int().min(0), currency: z.string().regex(/^[A-Z]{3}$/) }).optional(),
+  amount: z
+    .object({ amountMinor: z.number().int().min(0), currency: z.string().regex(/^[A-Z]{3}$/) })
+    .optional(),
   failureCode: z.string().max(64).optional(),
   occurredAt: z.iso.datetime(),
 });
@@ -51,13 +53,21 @@ export class WebhookService {
     private readonly saga: BookingSaga,
   ) {}
 
-  async handle(rawBody: Buffer | string | undefined, signature: string | undefined): Promise<string> {
+  async handle(
+    rawBody: Buffer | string | undefined,
+    signature: string | undefined,
+  ): Promise<string> {
     const raw = rawBody ?? '';
     const nowSec = Math.floor(this.clock.now().getTime() / 1000);
     const check = verifyWebhookSignature(this.env.SANDBOX_WEBHOOK_SECRET, signature, raw, nowSec);
     if (!check.ok) {
       this.log.warn(`webhook imzası reddedildi: ${check.reason}`);
-      throw new ProblemException(401, 'WEBHOOK_SIGNATURE_INVALID', 'Webhook imzası doğrulanamadı', check.reason);
+      throw new ProblemException(
+        401,
+        'WEBHOOK_SIGNATURE_INVALID',
+        'Webhook imzası doğrulanamadı',
+        check.reason,
+      );
     }
     let parsed: WebhookEvent;
     try {
@@ -84,12 +94,19 @@ export class WebhookService {
       if (!fresh) return 'DUPLICATE';
       const result = await this.dispatch(r, event);
       await r.updateWebhookEvent(id, { result });
-      await writeAudit(r, now, PSP, 'PAYMENT_WEBHOOK_RECEIVED', { type: 'booking', id: event.bookingId }, {
-        eventId: event.eventId,
-        type: event.type,
-        sessionId: event.sessionId,
-        result,
-      });
+      await writeAudit(
+        r,
+        now,
+        PSP,
+        'PAYMENT_WEBHOOK_RECEIVED',
+        { type: 'booking', id: event.bookingId },
+        {
+          eventId: event.eventId,
+          type: event.type,
+          sessionId: event.sessionId,
+          result,
+        },
+      );
       return result;
     });
   }
@@ -101,14 +118,29 @@ export class WebhookService {
     const payment = await r.findPaymentBySession(session.id);
     const booking = await r.findBooking(session.bookingId);
     if (!payment || !booking) return 'UNKNOWN_SESSION';
-    if (e.amount && (e.amount.amountMinor !== payment.amountMinor || e.amount.currency !== payment.currency)) {
-      await writeAudit(r, this.clock.now(), PSP, 'PAYMENT_AMOUNT_MISMATCH', { type: 'booking', id: booking.id }, {
-        paymentId: payment.id,
-        expected: payment.amountMinor,
-        got: e.amount.amountMinor,
-      });
+    if (
+      e.amount &&
+      (e.amount.amountMinor !== payment.amountMinor || e.amount.currency !== payment.currency)
+    ) {
+      await writeAudit(
+        r,
+        this.clock.now(),
+        PSP,
+        'PAYMENT_AMOUNT_MISMATCH',
+        { type: 'booking', id: booking.id },
+        {
+          paymentId: payment.id,
+          expected: payment.amountMinor,
+          got: e.amount.amountMinor,
+        },
+      );
       if (e.type === 'payment.authorized' || e.type === 'payment.captured') {
-        await this.markPaid(r, payment, e, e.type === 'payment.captured' ? 'CAPTURED' : 'AUTHORIZED');
+        await this.markPaid(
+          r,
+          payment,
+          e,
+          e.type === 'payment.captured' ? 'CAPTURED' : 'AUTHORIZED',
+        );
         await this.transitions.outbox(r, 'payment.compensate', booking.id, {
           paymentId: payment.id,
           reason: 'AMOUNT_MISMATCH',
@@ -121,15 +153,22 @@ export class WebhookService {
       case 'payment.authorized': {
         if (!['PENDING', 'FAILED'].includes(payment.status)) return 'OUT_OF_ORDER_IGNORED';
         const p = await this.markPaid(r, payment, e, 'AUTHORIZED');
-        await r.updatePaymentSession(session.id, { status: 'COMPLETED', completedAt: this.clock.now() });
+        await r.updatePaymentSession(session.id, {
+          status: 'COMPLETED',
+          completedAt: this.clock.now(),
+        });
         await this.saga.attachPayment(r, booking, p, 'AUTHORIZED', occurredAt);
         return 'APPLIED';
       }
       case 'payment.captured': {
-        if (!['PENDING', 'FAILED', 'AUTHORIZED'].includes(payment.status)) return 'OUT_OF_ORDER_IGNORED';
+        if (!['PENDING', 'FAILED', 'AUTHORIZED'].includes(payment.status))
+          return 'OUT_OF_ORDER_IGNORED';
         const wasAuthorized = payment.status === 'AUTHORIZED';
         const p = await this.markPaid(r, payment, e, 'CAPTURED');
-        await r.updatePaymentSession(session.id, { status: 'COMPLETED', completedAt: this.clock.now() });
+        await r.updatePaymentSession(session.id, {
+          status: 'COMPLETED',
+          completedAt: this.clock.now(),
+        });
         if (!wasAuthorized) {
           // Tahsilat önce geldi (provizyonsuz akış veya sıra dışı olay).
           await this.saga.attachPayment(r, booking, p, 'CAPTURED', occurredAt);
@@ -145,7 +184,10 @@ export class WebhookService {
           failureCode: e.failureCode ?? 'UNKNOWN',
           pspReference: e.pspReference ?? payment.pspReference,
         });
-        await r.updatePaymentSession(session.id, { status: 'COMPLETED', completedAt: this.clock.now() });
+        await r.updatePaymentSession(session.id, {
+          status: 'COMPLETED',
+          completedAt: this.clock.now(),
+        });
         const hasPrimary = (await r.listPayments(booking.id)).some((p) => p.primary);
         if (booking.status === 'AWAITING_PAYMENT' && !hasPrimary) {
           await this.transitions.transition(r, booking, 'PAYMENT_FAILED', {
@@ -153,7 +195,9 @@ export class WebhookService {
             reason: e.failureCode ?? 'PAYMENT_FAILED',
             patch: { paymentStatus: 'FAILED' },
           });
-          await this.transitions.outbox(r, 'notification.email', booking.id, { template: 'PAYMENT_FAILED' });
+          await this.transitions.outbox(r, 'notification.email', booking.id, {
+            template: 'PAYMENT_FAILED',
+          });
         }
         return 'APPLIED';
       }
@@ -193,7 +237,10 @@ export class WebhookService {
     }
     await r.updateRefund(refund.id, { status: 'FAILED', updatedAt: this.clock.now() });
     const p = await r.findPayment(refund.paymentId);
-    if (p) await r.updatePayment(p.id, { status: p.refundedMinor > 0 ? 'PARTIALLY_REFUNDED' : 'CAPTURED' });
+    if (p)
+      await r.updatePayment(p.id, {
+        status: p.refundedMinor > 0 ? 'PARTIALLY_REFUNDED' : 'CAPTURED',
+      });
     await this.saga.escalate(r, refund.bookingId, 'REFUND_FAILED', { refundId: refund.id });
     return 'APPLIED';
   }

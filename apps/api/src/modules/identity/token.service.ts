@@ -10,7 +10,13 @@ export const ACCESS_TOKEN_TTL_SEC = 15 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ISSUER = 'firsatmeydani-api';
 const AUDIENCE = 'firsatmeydani-app';
-const ROLES: ReadonlySet<string> = new Set(['CUSTOMER', 'SUPPORT', 'OPERATIONS', 'FINANCE', 'ADMIN']);
+const ROLES: ReadonlySet<string> = new Set([
+  'CUSTOMER',
+  'SUPPORT',
+  'OPERATIONS',
+  'FINANCE',
+  'ADMIN',
+]);
 
 /** HS256 erişim jetonu (15 dk). Sır `JWT_SECRET` (üretimde zayıf/varsayılan değer reddedilir). */
 @Injectable()

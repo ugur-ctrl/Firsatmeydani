@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 const email = z.email({ error: 'Geçerli bir e-posta adresi girin.' }).max(254);
-export const phoneSchema = z
-  .string()
-  .regex(/^\+[1-9][0-9]{7,14}$/, { error: 'Telefon uluslararası biçimde olmalı (ör. +905551112233).' });
+export const phoneSchema = z.string().regex(/^\+[1-9][0-9]{7,14}$/, {
+  error: 'Telefon uluslararası biçimde olmalı (ör. +905551112233).',
+});
 
 export const registerSchema = z.strictObject({
   email,

@@ -279,6 +279,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthTokens' }
         '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
         '429': { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
@@ -294,6 +295,7 @@ paths:
       responses:
         '204': { description: Oturum kapatıldı }
         '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
   /me:
     get:
       tags: [Kimlik]
@@ -323,6 +325,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationList' }
         '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
   /bookings:
     post:
       tags: [Rezervasyon]
@@ -332,6 +335,9 @@ paths:
         Sunucu teklifi sağlayıcıdan yeniden fiyatlar. Fiyat aynıysa `AWAITING_PAYMENT`,
         değiştiyse `PRICE_CHANGED` döner (`priceChange` dolu) ve kullanıcının açık onayı (`/accept-price`) gerekir.
         Oturum yoksa misafir rezervasyonudur: `contact.email` zorunlu, yanıtta `guestAccessToken` yalnız bir kez döner.
+        Hata kodları: 404 `OFFER_NOT_FOUND`; 409 `OFFER_SOLD_OUT`, `OFFER_NO_LONGER_AVAILABLE`, `OFFER_CONDITIONS_CHANGED`,
+        `IDEMPOTENCY_KEY_IN_PROGRESS`; 422 `VALIDATION_ERROR` (yolcu bileşimi/yaş/pasaport teklifle uyuşmuyorsa da),
+        `IDEMPOTENCY_KEY_REUSED`; 503 `PROVIDER_UNAVAILABLE` (fiyat teyit edilemedi; rezervasyon `FAILED`).
       security: [{ bearerAuth: [] }, {}]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -371,6 +377,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BookingList' }
         '401': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
   /bookings/{bookingId}:
     get:
       tags: [Rezervasyon]
@@ -394,7 +401,9 @@ paths:
       summary: Değişen fiyatı açıkça onayla
       description: |
         `acceptedTotal` istemcinin kullanıcıya gösterdiği tutardır. Sunucudaki güncel tutarla eşleşmezse
-        `409 PRICE_CHANGED_AGAIN` döner ve istemci yeni tutarı tekrar göstermelidir.
+        `409 PRICE_CHANGED_AGAIN` döner ve istemci yeni tutarı tekrar göstermelidir (problem gövdesinde `currentTotal`).
+        Fiyat teyidi 15 dakikadan eskiyse sunucu onaydan önce yeniden fiyatlar; tutar yine değiştiyse
+        aynı şekilde `409 PRICE_CHANGED_AGAIN` döner. Rezervasyon PRICE_CHANGED değilse `409 INVALID_BOOKING_STATE`.
       security: [{ bearerAuth: [] }, { guestToken: [] }]
       parameters:
         - $ref: '#/components/parameters/BookingId'
@@ -413,6 +422,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
   /bookings/{bookingId}/payment-session:
     post:
       tags: [Ödeme]
@@ -421,7 +431,12 @@ paths:
       description: |
         Kart verisi bu API'den geçmez. İstemci `checkoutUrl`'i tarayıcıda açar; ödeme sonucu imzalı webhook ile
         sunucuya gelir, istemci `returnUrl`'e döner ve `GET /bookings/{id}` ile durumu izler.
-        Fiyat teyidi 15 dakikadan eskiyse `409 PRICE_REVALIDATION_REQUIRED` döner.
+        Fiyat teyidi 15 dakikadan eskiyse `409 PRICE_REVALIDATION_REQUIRED` döner: sunucu bu sırada fiyatı
+        sağlayıcıdan yeniden alır (problem gövdesinde `bookingStatus`). İstemci rezervasyonu yeniden okur:
+        `AWAITING_PAYMENT` ise yeni bir Idempotency-Key ile tekrar oturum açar, `PRICE_CHANGED` ise `/accept-price` akışına gider.
+        Diğer 409 kodları: `PRICE_CHANGE_NOT_ACCEPTED`, `BOOKING_EXPIRED`, `BOOKING_ALREADY_PAID`, `INVALID_BOOKING_STATE`.
+        `PAYMENT_FAILED` durumundaki rezervasyon için yeni oturum açılabilir (tekrar deneme).
+        Aynı rezervasyon için birden çok oturum ödenirse yalnız ilki rezervasyona bağlanır, diğerleri otomatik iptal/iade edilir.
       security: [{ bearerAuth: [] }, { guestToken: [] }]
       parameters:
         - $ref: '#/components/parameters/BookingId'
@@ -446,6 +461,11 @@ paths:
       tags: [Rezervasyon]
       operationId: requestCancellation
       summary: İptal veya değişiklik talebi
+      description: |
+        CANCEL: ödeme öncesi rezervasyon doğrudan `CANCELLED` olur (`status: COMPLETED`). Kesinleşmiş (CAPTURED/FULFILLED)
+        rezervasyonda `CANCELLATION_REQUESTED` → sağlayıcı iptali → iade (`VOID_OR_REFUND_PENDING` → `REFUNDED`) veya
+        iade tutarı yoksa `CANCELLED`. `estimatedRefund` mock kurallarla tahminidir; kesin tutar sağlayıcı yanıtına göre belirlenir.
+        CHANGE: yalnız kesinleşmiş rezervasyonda, operasyon incelemesine düşer (`IN_REVIEW`). Uygun değilse `409 CANCELLATION_NOT_ALLOWED`.
       security: [{ bearerAuth: [] }, { guestToken: [] }]
       parameters:
         - $ref: '#/components/parameters/BookingId'
@@ -488,6 +508,7 @@ paths:
         '204': { description: İşlendi veya daha önce işlenmişti }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /sandbox/checkout/{sessionId}:
     get:
       tags: [Dahili]
@@ -510,6 +531,39 @@ paths:
             text/html:
               schema: { type: string }
         '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Dahili]
+      operationId: sandboxCheckoutComplete
+      summary: Sandbox checkout sonuç düğmesi (form gönderimi; yalnız PAYMENT_MODE=sandbox)
+      description: |
+        Sayfadaki düğmelerin gönderdiği form. Sunucu, sandbox PSP gibi imzalı webhook olayı üretir, kendi webhook
+        işleyicisinden (imza doğrulaması dahil) geçirir ve `303` ile `returnUrl`'e yönlendirir; adrese
+        `bookingId`, `sessionId` ve `result` (success | declined | 3ds_failed) sorgu parametreleri eklenir.
+        Oturum kapanmış veya süresi dolmuşsa yeni olay üretilmez (`409`, HTML).
+      security: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [success, declined, 3ds_failed] }
+      responses:
+        '303': { description: returnUrl'e yönlendirme }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Oturum artık kullanılamaz
+          content:
+            text/html:
+              schema: { type: string }
 components:
   securitySchemes:
     bearerAuth:
@@ -1343,6 +1397,12 @@ components:
           type: array
           description: ALL_PROVIDERS_FAILED durumunda sağlayıcı çağrı durumları
           items: { $ref: '#/components/schemas/ProviderCallStatus' }
+        bookingStatus:
+          allOf: [{ $ref: '#/components/schemas/BookingStatus' }]
+          description: Rezervasyon hatalarında (409) rezervasyonun güncel durumu
+        currentTotal:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: PRICE_CHANGED_AGAIN durumunda sunucudaki güncel tutar
     RegisterRequest:
       type: object
       additionalProperties: false

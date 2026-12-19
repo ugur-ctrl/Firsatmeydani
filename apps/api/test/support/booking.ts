@@ -58,7 +58,9 @@ export const FLIGHT_SEARCH = {
 
 export async function flightOffer(h: Harness, providerId = 'mock-ucus-a'): Promise<string> {
   const res = await h.http().post('/v1/search/flights').send(FLIGHT_SEARCH).expect(200);
-  const r = res.body.results.find((x: { provider: { id: string } }) => x.provider.id === providerId);
+  const r = res.body.results.find(
+    (x: { provider: { id: string } }) => x.provider.id === providerId,
+  );
   if (!r) throw new Error(`${providerId} teklifi yok`);
   return r.offerId;
 }
@@ -123,7 +125,12 @@ export async function register(h: Harness, email = `u${randomUUID().slice(0, 8)}
   const res = await h
     .http()
     .post('/v1/auth/register')
-    .send({ email, password: 'cok-gizli-parola-1', fullName: 'Deneme Kullanıcı', kvkkConsent: true })
+    .send({
+      email,
+      password: 'cok-gizli-parola-1',
+      fullName: 'Deneme Kullanıcı',
+      kvkkConsent: true,
+    })
     .expect(201);
   return res.body as { accessToken: string; refreshToken: string; user: { id: string } };
 }
@@ -136,7 +143,13 @@ export function getBooking(h: Harness, id: string, a: Auth) {
   return h.http().get(`/v1/bookings/${id}`).set(authHeaders(a));
 }
 
-export function paymentSession(h: Harness, id: string, a: Auth, key: string = randomUUID(), returnUrl = RETURN_URL) {
+export function paymentSession(
+  h: Harness,
+  id: string,
+  a: Auth,
+  key: string = randomUUID(),
+  returnUrl = RETURN_URL,
+) {
   return h
     .http()
     .post(`/v1/bookings/${id}/payment-session`)
@@ -146,7 +159,11 @@ export function paymentSession(h: Harness, id: string, a: Auth, key: string = ra
 }
 
 /** Sandbox checkout sayfasında bir sonuç düğmesine basar (imzalı webhook sunucuya iletilir). */
-export function checkout(h: Harness, sessionId: string, outcome: 'success' | 'declined' | '3ds_failed') {
+export function checkout(
+  h: Harness,
+  sessionId: string,
+  outcome: 'success' | 'declined' | '3ds_failed',
+) {
   return h.http().post(`/v1/sandbox/checkout/${sessionId}`).type('form').send({ outcome });
 }
 

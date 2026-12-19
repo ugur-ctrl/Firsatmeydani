@@ -46,7 +46,10 @@ export class OutboxProcessor {
     const event = await this.store.tx(async (r) => {
       const e = await r.findOutbox(id);
       if (!e || e.status !== 'PENDING' || e.nextAttemptAt > now) return null;
-      const claimed = await r.updateOutboxIf(id, 'PENDING', { status: 'PROCESSING', updatedAt: now });
+      const claimed = await r.updateOutboxIf(id, 'PENDING', {
+        status: 'PROCESSING',
+        updatedAt: now,
+      });
       return claimed ? e : null;
     });
     if (!event) return 'skipped';
@@ -66,7 +69,9 @@ export class OutboxProcessor {
         );
         return 'rescheduled';
       }
-      await this.store.tx((r) => r.updateOutboxIf(id, 'PROCESSING', { status: 'DONE', updatedAt: done }));
+      await this.store.tx((r) =>
+        r.updateOutboxIf(id, 'PROCESSING', { status: 'DONE', updatedAt: done }),
+      );
       return 'done';
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
@@ -83,11 +88,18 @@ export class OutboxProcessor {
             updatedAt: failedAt,
           }),
         );
-        this.log.warn(`${event.topic} ${id} yeniden denenecek (${attempts}/${event.maxAttempts}): ${message}`);
+        this.log.warn(
+          `${event.topic} ${id} yeniden denenecek (${attempts}/${event.maxAttempts}): ${message}`,
+        );
         return 'retry';
       }
       await this.store.tx((r) =>
-        r.updateOutboxIf(id, 'PROCESSING', { status: 'DEAD', attempts, lastError: message, updatedAt: failedAt }),
+        r.updateOutboxIf(id, 'PROCESSING', {
+          status: 'DEAD',
+          attempts,
+          lastError: message,
+          updatedAt: failedAt,
+        }),
       );
       this.log.error(`${event.topic} ${id} dead-letter: ${message}`);
       await this.saga.onDeadLetter({ ...event, attempts }, message);

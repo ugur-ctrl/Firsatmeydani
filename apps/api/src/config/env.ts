@@ -118,8 +118,7 @@ const EnvSchema = z
         const key = decodeKey(env.PII_ENCRYPTION_KEY);
         if (
           key &&
-          (env.PII_ENCRYPTION_KEY === DEV_PLACEHOLDERS.PII_ENCRYPTION_KEY ||
-            new Set(key).size < 16)
+          (env.PII_ENCRYPTION_KEY === DEV_PLACEHOLDERS.PII_ENCRYPTION_KEY || new Set(key).size < 16)
         ) {
           ctx.addIssue({
             code: 'custom',

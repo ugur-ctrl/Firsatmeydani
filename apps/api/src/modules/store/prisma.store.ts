@@ -72,7 +72,8 @@ function repo(tx: Tx): Repo {
     findUserByEmail: async (email) =>
       (await tx.user.findUnique({ where: { email } })) as UserRow | null,
     insertRefreshToken: async (t) => void (await tx.refreshToken.create({ data: t })),
-    findRefreshTokenByHash: async (tokenHash) => tx.refreshToken.findUnique({ where: { tokenHash } }),
+    findRefreshTokenByHash: async (tokenHash) =>
+      tx.refreshToken.findUnique({ where: { tokenHash } }),
     markRefreshTokenUsed: async (id, at, replacedById) => {
       const r = await tx.refreshToken.updateMany({
         where: { id, usedAt: null, revokedAt: null },
@@ -89,7 +90,8 @@ function repo(tx: Tx): Repo {
       ).count,
 
     insertBooking: async (b) => void (await tx.booking.create({ data: b })),
-    findBooking: async (id) => (await tx.booking.findUnique({ where: { id } })) as BookingRow | null,
+    findBooking: async (id) =>
+      (await tx.booking.findUnique({ where: { id } })) as BookingRow | null,
     updateBooking: async (id, expectedVersion, patch) => {
       const r = await tx.booking.updateMany({
         where: { id, version: expectedVersion },
@@ -145,7 +147,8 @@ function repo(tx: Tx): Repo {
         throw err;
       }
     },
-    findPayment: async (id) => (await tx.payment.findUnique({ where: { id } })) as PaymentRow | null,
+    findPayment: async (id) =>
+      (await tx.payment.findUnique({ where: { id } })) as PaymentRow | null,
     findPaymentBySession: async (sessionId) =>
       (await tx.payment.findUnique({ where: { sessionId } })) as PaymentRow | null,
     listPayments: async (bookingId) =>
@@ -162,8 +165,12 @@ function repo(tx: Tx): Repo {
     findRefundByPsp: async (pspReference) =>
       (await tx.refund.findUnique({ where: { pspReference } })) as RefundRow | null,
     listRefunds: async (bookingId) =>
-      (await tx.refund.findMany({ where: { bookingId }, orderBy: { createdAt: 'asc' } })) as RefundRow[],
-    updateRefund: async (id, patch) => void (await tx.refund.update({ where: { id }, data: patch })),
+      (await tx.refund.findMany({
+        where: { bookingId },
+        orderBy: { createdAt: 'asc' },
+      })) as RefundRow[],
+    updateRefund: async (id, patch) =>
+      void (await tx.refund.update({ where: { id }, data: patch })),
     insertCancellation: async (c) => void (await tx.cancellationRequest.create({ data: c })),
     findCancellation: async (id) =>
       (await tx.cancellationRequest.findUnique({ where: { id } })) as CancellationRequestRow | null,
@@ -188,7 +195,8 @@ function repo(tx: Tx): Repo {
 
     insertOutbox: async (e) =>
       void (await tx.outboxEvent.create({ data: { ...e, payload: e.payload as Json } })),
-    findOutbox: async (id) => (await tx.outboxEvent.findUnique({ where: { id } })) as OutboxRow | null,
+    findOutbox: async (id) =>
+      (await tx.outboxEvent.findUnique({ where: { id } })) as OutboxRow | null,
     listDueOutbox: async (now, limit) =>
       (await tx.outboxEvent.findMany({
         where: { status: 'PENDING', nextAttemptAt: { lte: now } },

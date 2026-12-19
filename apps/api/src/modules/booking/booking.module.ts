@@ -51,7 +51,10 @@ export class BookingModule {
           inject: [ENV, OutboxProcessor, ExpirySweeper],
           useFactory: (e: Env, processor: OutboxProcessor, sweeper: ExpirySweeper) =>
             e.WORKERS_ENABLED
-              ? new BullOutboxDriver(processor, sweeper, { redisUrl: e.REDIS_URL, pollMs: e.OUTBOX_POLL_MS })
+              ? new BullOutboxDriver(processor, sweeper, {
+                  redisUrl: e.REDIS_URL,
+                  pollMs: e.OUTBOX_POLL_MS,
+                })
               : new SyncOutboxDriver(processor),
         },
       ],

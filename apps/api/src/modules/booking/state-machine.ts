@@ -16,12 +16,7 @@ const e = (to: BookingStatus, staffOnly = false): Edge => ({ to, staffOnly });
 export const TRANSITIONS: Readonly<Record<BookingStatus, readonly Edge[]>> = {
   DRAFT: [e('REPRICING'), e('FAILED')],
   REPRICING: [e('AWAITING_PAYMENT'), e('PRICE_CHANGED'), e('FAILED')],
-  PRICE_CHANGED: [
-    e('AWAITING_PAYMENT'),
-    e('REPRICING'),
-    e('EXPIRED'),
-    e('CANCELLED'),
-  ],
+  PRICE_CHANGED: [e('AWAITING_PAYMENT'), e('REPRICING'), e('EXPIRED'), e('CANCELLED')],
   AWAITING_PAYMENT: [
     e('PAYMENT_AUTHORIZED'),
     // Provizyonsuz akış (CAPTURE_THEN_COMPENSATE): tahsilat sonrası doğrudan sağlayıcı rezervasyonu.

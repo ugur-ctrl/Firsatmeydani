@@ -37,8 +37,7 @@ export interface Caller {
 }
 
 type PriceCheck =
-  | { kind: 'same' | 'changed'; totalMinor: number; providerOfferRef: string }
-  | { kind: 'sold_out' };
+  { kind: 'same' | 'changed'; totalMinor: number; providerOfferRef: string } | { kind: 'sold_out' };
 
 const PAYABLE = new Set(['AWAITING_PAYMENT', 'PAYMENT_FAILED']);
 const PAID_OR_LATER = new Set([
@@ -67,7 +66,11 @@ export class BookingService {
 
   // ---------------------------------------------------------------- createBooking
 
-  create(caller: Caller, key: string, input: CreateBookingInput): Promise<IdempotentResult<BookingView>> {
+  create(
+    caller: Caller,
+    key: string,
+    input: CreateBookingInput,
+  ): Promise<IdempotentResult<BookingView>> {
     const who = caller.principal?.userId ?? null;
     const scope = who ? `user:${who}:createBooking` : 'guest:createBooking';
     const hash = IdempotencyService.hash({ op: 'createBooking', who, body: input });
@@ -130,7 +133,10 @@ export class BookingService {
     booking = await this.store.tx(async (r) => {
       await r.insertBooking(booking);
       await this.transitions.created(r, booking, actor);
-      return this.transitions.transition(r, booking, 'REPRICING', { actor: SYSTEM, reason: 'CREATE' });
+      return this.transitions.transition(r, booking, 'REPRICING', {
+        actor: SYSTEM,
+        reason: 'CREATE',
+      });
     });
 
     const check = await this.checkPrice(booking, offer);
@@ -167,7 +173,8 @@ export class BookingService {
     }
     const now = this.clock.now();
     const fresh =
-      booking.priceVerifiedAt && now.getTime() - booking.priceVerifiedAt.getTime() <= this.config.priceMaxAgeMs;
+      booking.priceVerifiedAt &&
+      now.getTime() - booking.priceVerifiedAt.getTime() <= this.config.priceMaxAgeMs;
     if (!fresh) {
       // Teyit eskimiş: yeniden sorgula; tutar yine değiştiyse kullanıcı yeni tutarı görmeli.
       booking = await this.store.tx(async (r) =>
@@ -177,8 +184,13 @@ export class BookingService {
         }),
       );
       const offer = await this.offers.load(booking.offerId);
-      booking = await this.applyPriceCheck(booking, await this.checkPrice(booking, offer), 'ACCEPT');
-      if (booking.status === 'PRICE_CHANGED') throw priceChangedAgain(booking.totalMinor, booking.currency);
+      booking = await this.applyPriceCheck(
+        booking,
+        await this.checkPrice(booking, offer),
+        'ACCEPT',
+      );
+      if (booking.status === 'PRICE_CHANGED')
+        throw priceChangedAgain(booking.totalMinor, booking.currency);
       return this.view(booking.id);
     }
     const hold = await this.tryHold(booking);
@@ -216,11 +228,19 @@ export class BookingService {
           'VALIDATION_ERROR',
           'İstek doğrulanamadı',
           'Dönüş adresi izinli değil.',
-          { errors: [{ path: 'returnUrl', message: 'Dönüş adresi izinli adresler listesinde değil.' }] },
+          {
+            errors: [
+              { path: 'returnUrl', message: 'Dönüş adresi izinli adresler listesinde değil.' },
+            ],
+          },
         );
       }
-      return this.idempotency.run(`booking:${bookingId}:paymentSession`, key, hash, { status: 201 }, () =>
-        this.doCreateSession(caller, bookingId, returnUrl),
+      return this.idempotency.run(
+        `booking:${bookingId}:paymentSession`,
+        key,
+        hash,
+        { status: 201 },
+        () => this.doCreateSession(caller, bookingId, returnUrl),
       );
     });
   }
@@ -239,16 +259,25 @@ export class BookingService {
       );
     }
     if (PAID_OR_LATER.has(booking.status)) {
-      throw new ProblemException(409, 'BOOKING_ALREADY_PAID', 'Bu rezervasyonun ödemesi alındı', undefined, {
-        bookingStatus: booking.status,
-      });
+      throw new ProblemException(
+        409,
+        'BOOKING_ALREADY_PAID',
+        'Bu rezervasyonun ödemesi alındı',
+        undefined,
+        {
+          bookingStatus: booking.status,
+        },
+      );
     }
     if (!PAYABLE.has(booking.status)) throw invalidState(booking.status);
     if (booking.expiresAt && booking.expiresAt <= now) {
       await this.expire(bookingId);
       throw bookingExpired();
     }
-    if (!booking.priceVerifiedAt || now.getTime() - booking.priceVerifiedAt.getTime() > this.config.priceMaxAgeMs) {
+    if (
+      !booking.priceVerifiedAt ||
+      now.getTime() - booking.priceVerifiedAt.getTime() > this.config.priceMaxAgeMs
+    ) {
       await this.revalidate(booking);
       const after = await this.store.tx((r) => r.findBooking(bookingId));
       throw new ProblemException(
@@ -268,7 +297,10 @@ export class BookingService {
     booking = await this.store.tx(async (r) => {
       let b = (await r.findBooking(bookingId))!;
       if (b.status === 'PAYMENT_FAILED') {
-        b = await this.transitions.transition(r, b, 'AWAITING_PAYMENT', { actor, reason: 'PAYMENT_RETRY' });
+        b = await this.transitions.transition(r, b, 'AWAITING_PAYMENT', {
+          actor,
+          reason: 'PAYMENT_RETRY',
+        });
       } else if (b.status !== 'AWAITING_PAYMENT') {
         throw invalidState(b.status);
       }
@@ -300,11 +332,18 @@ export class BookingService {
         updatedAt: now,
       };
       await r.insertPayment(payment);
-      await writeAudit(r, now, actor, 'PAYMENT_SESSION_CREATED', { type: 'booking', id: bookingId }, {
-        sessionId,
-        amountMinor: b.totalMinor,
-        flow: b.paymentFlow,
-      });
+      await writeAudit(
+        r,
+        now,
+        actor,
+        'PAYMENT_SESSION_CREATED',
+        { type: 'booking', id: bookingId },
+        {
+          sessionId,
+          amountMinor: b.totalMinor,
+          flow: b.paymentFlow,
+        },
+      );
       return b;
     });
     return presentSession(
@@ -370,8 +409,17 @@ export class BookingService {
             'Değişiklik talepleri operasyon ekibince sağlayıcı kurallarına göre incelenir; ücret farkı olabilir.',
         };
         await r.insertCancellation(c);
-        await this.transitions.outbox(r, 'notification.email', bookingId, { template: 'CANCELLATION_RECEIVED' });
-        await writeAudit(r, now, actor, 'CHANGE_REQUESTED', { type: 'booking', id: bookingId }, { cancellationId: id });
+        await this.transitions.outbox(r, 'notification.email', bookingId, {
+          template: 'CANCELLATION_RECEIVED',
+        });
+        await writeAudit(
+          r,
+          now,
+          actor,
+          'CHANGE_REQUESTED',
+          { type: 'booking', id: bookingId },
+          { cancellationId: id },
+        );
         return c;
       }
       if (PAYABLE.has(b.status) || b.status === 'PRICE_CHANGED') {
@@ -383,10 +431,14 @@ export class BookingService {
           policySummary: 'Ödeme alınmadan iptal edildi; ücret yoktur.',
         };
         await r.insertCancellation(c);
-        await this.transitions.transition(r, b, 'CANCELLED', { actor, reason: 'CANCELLED_BEFORE_PAYMENT' });
+        await this.transitions.transition(r, b, 'CANCELLED', {
+          actor,
+          reason: 'CANCELLED_BEFORE_PAYMENT',
+        });
         return c;
       }
-      if (!['CAPTURED', 'FULFILLED'].includes(b.status) || open) throw cancellationNotAllowed(b.status);
+      if (!['CAPTURED', 'FULFILLED'].includes(b.status) || open)
+        throw cancellationNotAllowed(b.status);
       const c: CancellationRequestRow = { ...base, estimatedRefundMinor: estimate.amountMinor };
       await r.insertCancellation(c);
       await this.transitions.transition(r, b, 'CANCELLATION_REQUESTED', {
@@ -394,8 +446,16 @@ export class BookingService {
         reason: input.reason,
         data: { cancellationId: id },
       });
-      await this.transitions.outbox(r, 'booking.provider_cancel', bookingId, { cancellationId: id }, { maxAttempts: 1 });
-      await this.transitions.outbox(r, 'notification.email', bookingId, { template: 'CANCELLATION_RECEIVED' });
+      await this.transitions.outbox(
+        r,
+        'booking.provider_cancel',
+        bookingId,
+        { cancellationId: id },
+        { maxAttempts: 1 },
+      );
+      await this.transitions.outbox(r, 'notification.email', bookingId, {
+        template: 'CANCELLATION_RECEIVED',
+      });
       return c;
     });
     return presentCancellation(row);
@@ -437,7 +497,9 @@ export class BookingService {
     if (!b) throw bookingNotFound();
     const ownerOk = !!caller.principal && b.userId === caller.principal.userId;
     const guestOk =
-      !!caller.guestToken && !!b.guestTokenHash && safeEqual(sha256Hex(caller.guestToken), b.guestTokenHash);
+      !!caller.guestToken &&
+      !!b.guestTokenHash &&
+      safeEqual(sha256Hex(caller.guestToken), b.guestTokenHash);
     if (!ownerOk && !guestOk) throw bookingNotFound();
     return b;
   }
@@ -448,13 +510,19 @@ export class BookingService {
   async expire(bookingId: string): Promise<boolean> {
     return txWithRetry(this.store, async (r) => {
       const b = await r.findBooking(bookingId);
-      if (!b || !['AWAITING_PAYMENT', 'PRICE_CHANGED', 'PAYMENT_FAILED'].includes(b.status)) return false;
+      if (!b || !['AWAITING_PAYMENT', 'PRICE_CHANGED', 'PAYMENT_FAILED'].includes(b.status))
+        return false;
       if (!b.expiresAt || b.expiresAt > this.clock.now()) return false;
-      await this.transitions.transition(r, b, 'EXPIRED', { actor: SYSTEM, reason: 'PAYMENT_WINDOW_ELAPSED' });
+      await this.transitions.transition(r, b, 'EXPIRED', {
+        actor: SYSTEM,
+        reason: 'PAYMENT_WINDOW_ELAPSED',
+      });
       for (const s of await r.listPaymentSessions(bookingId)) {
         if (s.status === 'OPEN') await r.updatePaymentSession(s.id, { status: 'EXPIRED' });
       }
-      await this.transitions.outbox(r, 'notification.email', bookingId, { template: 'BOOKING_EXPIRED' });
+      await this.transitions.outbox(r, 'notification.email', bookingId, {
+        template: 'BOOKING_EXPIRED',
+      });
       return true;
     });
   }
@@ -495,7 +563,11 @@ export class BookingService {
     }
   }
 
-  private async applyPriceCheck(booking: BookingRow, check: PriceCheck, reason: string): Promise<BookingRow> {
+  private async applyPriceCheck(
+    booking: BookingRow,
+    check: PriceCheck,
+    reason: string,
+  ): Promise<BookingRow> {
     const now = this.clock.now();
     if (check.kind === 'sold_out') {
       await txWithRetry(this.store, async (r) =>
@@ -507,7 +579,10 @@ export class BookingService {
       );
       throw soldOut();
     }
-    const hold = check.kind === 'same' ? await this.tryHold({ ...booking, providerOfferRef: check.providerOfferRef }) : null;
+    const hold =
+      check.kind === 'same'
+        ? await this.tryHold({ ...booking, providerOfferRef: check.providerOfferRef })
+        : null;
     return txWithRetry(this.store, async (r) => {
       const b = (await r.findBooking(booking.id))!;
       if (check.kind === 'same') {
@@ -562,7 +637,9 @@ export class BookingService {
   }
 
   private actorOf(caller: Caller): Actor {
-    return caller.principal ? { type: 'USER', id: caller.principal.userId } : { type: 'GUEST', id: null };
+    return caller.principal
+      ? { type: 'USER', id: caller.principal.userId }
+      : { type: 'GUEST', id: null };
   }
 }
 
@@ -598,13 +675,18 @@ export function estimateRefund(
   now: Date,
 ): { amountMinor: number; policy: string } {
   const total = booking.totalMinor;
-  if (!offer) return { amountMinor: 0, policy: 'İade koşulu sağlayıcı yanıtına göre belirlenecek.' };
+  if (!offer)
+    return { amountMinor: 0, policy: 'İade koşulu sağlayıcı yanıtına göre belirlenecek.' };
   const d = offer.display;
-  const share = (part: number) => (d.totalMinor > 0 ? Math.floor((total * part) / d.totalMinor) : 0);
+  const share = (part: number) =>
+    d.totalMinor > 0 ? Math.floor((total * part) / d.totalMinor) : 0;
   if (offer.productType === 'FLIGHT') {
     const penalty = offer.refundRules.refundPenaltyPercent;
     if (offer.refundability === 'NON_REFUNDABLE') {
-      return { amountMinor: share(d.taxesMinor), policy: 'İade edilemez tarife: yalnız vergiler iade edilir.' };
+      return {
+        amountMinor: share(d.taxesMinor),
+        policy: 'İade edilemez tarife: yalnız vergiler iade edilir.',
+      };
     }
     const cut = share(Math.round((d.baseMinor * (penalty ?? 100)) / 100));
     return {
@@ -614,7 +696,10 @@ export function estimateRefund(
   }
   const free = offer.cancellation.freeCancellationUntil;
   if (free && free > now) {
-    return { amountMinor: total, policy: `Ücretsiz iptal süresi içinde (son an: ${free.toISOString()}); tam iade.` };
+    return {
+      amountMinor: total,
+      policy: `Ücretsiz iptal süresi içinde (son an: ${free.toISOString()}); tam iade.`,
+    };
   }
   const pct = offer.cancellation.penaltyPercent;
   return {
@@ -644,9 +729,10 @@ export function presentCancellation(c: CancellationRequestRow) {
     type: c.type,
     status: c.status,
     estimatedRefund:
-      c.estimatedRefundMinor === null ? null : { amountMinor: c.estimatedRefundMinor, currency: c.currency },
+      c.estimatedRefundMinor === null
+        ? null
+        : { amountMinor: c.estimatedRefundMinor, currency: c.currency },
     policySummary: c.policySummary,
     createdAt: c.createdAt.toISOString(),
   };
 }
-

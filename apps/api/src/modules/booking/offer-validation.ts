@@ -37,10 +37,15 @@ export function validateAgainstOffer(input: CreateBookingInput, offer: Canonical
 
 function validateFlight(input: CreateBookingInput, offer: CanonicalFlightOffer): void {
   const errors: Issue[] = [];
-  if (!input.travellers?.length) fail([{ path: 'travellers', message: 'Uçuş için yolcu bilgisi zorunlu.' }]);
-  if (input.guests) errors.push({ path: 'guests', message: 'Uçuş teklifinde misafir alanı kullanılmaz.' });
+  if (!input.travellers?.length)
+    fail([{ path: 'travellers', message: 'Uçuş için yolcu bilgisi zorunlu.' }]);
+  if (input.guests)
+    errors.push({ path: 'guests', message: 'Uçuş teklifinde misafir alanı kullanılmaz.' });
   const counts = { ADT: 0, CHD: 0, INF: 0 };
-  const depDay = localDate(offer.departureAt, offer.segments[0]?.departureTimeZone ?? 'Europe/Istanbul');
+  const depDay = localDate(
+    offer.departureAt,
+    offer.segments[0]?.departureTimeZone ?? 'Europe/Istanbul',
+  );
   const international = offer.segments.some((s) => !isDomestic(s.origin, s.destination));
   input.travellers!.forEach((t, i) => {
     counts[t.type]++;
@@ -48,17 +53,32 @@ function validateFlight(input: CreateBookingInput, offer: CanonicalFlightOffer):
     if (t.birthDate > depDay || age < 0) {
       errors.push({ path: `travellers.${i}.birthDate`, message: 'Doğum tarihi geçersiz.' });
     } else if (t.type === 'ADT' && age < 12) {
-      errors.push({ path: `travellers.${i}.type`, message: 'Yetişkin yolcu uçuş tarihinde 12 yaşından büyük olmalı.' });
+      errors.push({
+        path: `travellers.${i}.type`,
+        message: 'Yetişkin yolcu uçuş tarihinde 12 yaşından büyük olmalı.',
+      });
     } else if (t.type === 'CHD' && (age < 2 || age > 11)) {
-      errors.push({ path: `travellers.${i}.type`, message: 'Çocuk yolcu uçuş tarihinde 2–11 yaşında olmalı.' });
+      errors.push({
+        path: `travellers.${i}.type`,
+        message: 'Çocuk yolcu uçuş tarihinde 2–11 yaşında olmalı.',
+      });
     } else if (t.type === 'INF' && age > 1) {
-      errors.push({ path: `travellers.${i}.type`, message: 'Bebek yolcu uçuş tarihinde 2 yaşından küçük olmalı.' });
+      errors.push({
+        path: `travellers.${i}.type`,
+        message: 'Bebek yolcu uçuş tarihinde 2 yaşından küçük olmalı.',
+      });
     }
     if (international) {
       if (!t.passport) {
-        errors.push({ path: `travellers.${i}.passport`, message: 'Dış hat uçuşta pasaport bilgisi zorunlu.' });
+        errors.push({
+          path: `travellers.${i}.passport`,
+          message: 'Dış hat uçuşta pasaport bilgisi zorunlu.',
+        });
       } else if (t.passport.expiryDate <= depDay) {
-        errors.push({ path: `travellers.${i}.passport.expiryDate`, message: 'Pasaport uçuş tarihinde geçerli olmalı.' });
+        errors.push({
+          path: `travellers.${i}.passport.expiryDate`,
+          message: 'Pasaport uçuş tarihinde geçerli olmalı.',
+        });
       }
     }
   });
@@ -74,13 +94,18 @@ function validateFlight(input: CreateBookingInput, offer: CanonicalFlightOffer):
 
 function validateRoom(input: CreateBookingInput, offer: CanonicalRoomOffer): void {
   const errors: Issue[] = [];
-  if (!input.guests?.length) fail([{ path: 'guests', message: 'Otel için misafir bilgisi zorunlu.' }]);
-  if (input.travellers) errors.push({ path: 'travellers', message: 'Otel teklifinde yolcu alanı kullanılmaz.' });
+  if (!input.guests?.length)
+    fail([{ path: 'guests', message: 'Otel için misafir bilgisi zorunlu.' }]);
+  if (input.travellers)
+    errors.push({ path: 'travellers', message: 'Otel teklifinde yolcu alanı kullanılmaz.' });
   const adults = input.guests!.filter((g) => g.type === 'ADULT').length;
   const children = input.guests!.filter((g) => g.type === 'CHILD');
   const expectedAges = [...offer.occupancy.childAges].sort((a, b) => a - b);
   const givenAges = children.map((c) => c.age ?? -1).sort((a, b) => a - b);
-  if (adults !== offer.occupancy.adults || JSON.stringify(expectedAges) !== JSON.stringify(givenAges)) {
+  if (
+    adults !== offer.occupancy.adults ||
+    JSON.stringify(expectedAges) !== JSON.stringify(givenAges)
+  ) {
     errors.push({
       path: 'guests',
       message: `Misafir bileşimi teklifle uyuşmuyor (beklenen: ${offer.occupancy.adults} yetişkin, çocuk yaşları: ${expectedAges.join(', ') || 'yok'}).`,
@@ -99,7 +124,10 @@ function shortDate(isoDay: string): string {
 /** Kısa Türkçe özet, ör. "IST → AYT, 7 Oca 2027, 1 yetişkin". PII içermez. */
 export function bookingSummary(offer: CanonicalOffer, hotelName?: string): string {
   if (offer.productType === 'FLIGHT') {
-    const day = localDate(offer.departureAt, offer.segments[0]?.departureTimeZone ?? 'Europe/Istanbul');
+    const day = localDate(
+      offer.departureAt,
+      offer.segments[0]?.departureTimeZone ?? 'Europe/Istanbul',
+    );
     const p = offer.passengers;
     const pax = [
       `${p.adults} yetişkin`,

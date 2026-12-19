@@ -76,16 +76,24 @@ export class BookingSaga {
     const payments = await r.listPayments(booking.id);
     const hasPrimary = payments.some((p) => p.primary && p.id !== payment.id);
     const inTime = !booking.expiresAt || occurredAt <= booking.expiresAt;
-    const payable = ['AWAITING_PAYMENT', 'PAYMENT_FAILED'].includes(booking.status) && inTime && !hasPrimary;
+    const payable =
+      ['AWAITING_PAYMENT', 'PAYMENT_FAILED'].includes(booking.status) && inTime && !hasPrimary;
     if (!payable) {
       await this.transitions.outbox(r, 'payment.compensate', booking.id, {
         paymentId: payment.id,
         reason: hasPrimary ? 'DUPLICATE_PAYMENT' : 'BOOKING_NOT_PAYABLE',
       });
-      await writeAudit(r, this.clock.now(), SYSTEM, 'PAYMENT_REJECTED_FOR_BOOKING', {
-        type: 'booking',
-        id: booking.id,
-      }, { paymentId: payment.id, bookingStatus: booking.status, duplicate: hasPrimary, inTime });
+      await writeAudit(
+        r,
+        this.clock.now(),
+        SYSTEM,
+        'PAYMENT_REJECTED_FOR_BOOKING',
+        {
+          type: 'booking',
+          id: booking.id,
+        },
+        { paymentId: payment.id, bookingStatus: booking.status, duplicate: hasPrimary, inTime },
+      );
       return;
     }
     await r.updatePayment(payment.id, { primary: true });
@@ -117,10 +125,12 @@ export class BookingSaga {
     if (refunds.some((x) => x.status === 'PENDING')) return;
     const paymentStatus = primary?.status ?? b.paymentStatus;
     if (b.status !== 'VOID_OR_REFUND_PENDING') {
-      if (paymentStatus !== b.paymentStatus) await r.updateBooking(b.id, b.version, { paymentStatus });
+      if (paymentStatus !== b.paymentStatus)
+        await r.updateBooking(b.id, b.version, { paymentStatus });
       return;
     }
-    if (primary && !['VOIDED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'FAILED'].includes(primary.status)) return;
+    if (primary && !['VOIDED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'FAILED'].includes(primary.status))
+      return;
     const refunded = primary ? primary.refundedMinor : 0;
     await this.transitions.transition(r, b, 'REFUNDED', {
       actor: SYSTEM,
@@ -129,7 +139,10 @@ export class BookingSaga {
     });
     const cancelled = (await r.listCancellations(bookingId)).find((c) => c.status === 'APPROVED');
     if (cancelled) {
-      await r.updateCancellation(cancelled.id, { status: 'COMPLETED', updatedAt: this.clock.now() });
+      await r.updateCancellation(cancelled.id, {
+        status: 'COMPLETED',
+        updatedAt: this.clock.now(),
+      });
     }
     await this.queueEmail(r, bookingId, cancelled ? 'BOOKING_CANCELLED' : 'REFUND_ISSUED', {
       amountMinor: primary?.status === 'VOIDED' ? (primary?.amountMinor ?? 0) : refunded,
@@ -141,20 +154,34 @@ export class BookingSaga {
     const b = await r.findBooking(bookingId);
     if (!b || TERMINAL.has(b.status) || b.status === 'REQUIRES_MANUAL_REVIEW') return;
     if (!canTransition(b.status, 'REQUIRES_MANUAL_REVIEW', SYSTEM)) {
-      await writeAudit(r, this.clock.now(), SYSTEM, 'MANUAL_REVIEW_NEEDED', { type: 'booking', id: bookingId }, {
-        reason,
-        status: b.status,
-        ...data,
-      });
+      await writeAudit(
+        r,
+        this.clock.now(),
+        SYSTEM,
+        'MANUAL_REVIEW_NEEDED',
+        { type: 'booking', id: bookingId },
+        {
+          reason,
+          status: b.status,
+          ...data,
+        },
+      );
       return;
     }
-    await this.transitions.transition(r, b, 'REQUIRES_MANUAL_REVIEW', { actor: SYSTEM, reason, data });
+    await this.transitions.transition(r, b, 'REQUIRES_MANUAL_REVIEW', {
+      actor: SYSTEM,
+      reason,
+      data,
+    });
     await this.queueEmail(r, bookingId, 'UNDER_REVIEW');
   }
 
   /** Sağlayıcı reddetti: BOOKING_FAILED → VOID_OR_REFUND_PENDING + telafi. */
   private async failAndCompensate(r: Repo, booking: BookingRow, reason: string): Promise<void> {
-    let b = await this.transitions.transition(r, booking, 'BOOKING_FAILED', { actor: SYSTEM, reason });
+    let b = await this.transitions.transition(r, booking, 'BOOKING_FAILED', {
+      actor: SYSTEM,
+      reason,
+    });
     const primary = (await r.listPayments(b.id)).find((p) => p.primary);
     if (!primary) {
       await this.escalate(r, b.id, 'NO_PRIMARY_PAYMENT');
@@ -198,13 +225,24 @@ export class BookingSaga {
       });
       await this.transitions.outbox(r, 'booking.fulfill', b.id, {});
     } else if (primary) {
-      await this.transitions.outbox(r, 'payment.capture', b.id, { paymentId: primary.id }, { maxAttempts: 6 });
+      await this.transitions.outbox(
+        r,
+        'payment.capture',
+        b.id,
+        { paymentId: primary.id },
+        { maxAttempts: 6 },
+      );
     } else {
       await this.escalate(r, b.id, 'NO_PRIMARY_PAYMENT');
     }
   }
 
-  private queueEmail(r: Repo, bookingId: string, template: TemplateId, extra: { amountMinor?: number } = {}) {
+  private queueEmail(
+    r: Repo,
+    bookingId: string,
+    template: TemplateId,
+    extra: { amountMinor?: number } = {},
+  ) {
     return this.transitions.outbox(r, 'notification.email', bookingId, { template, ...extra });
   }
 
@@ -222,17 +260,29 @@ export class BookingSaga {
       }
       if (b.providerBookingRef) return null;
       const now = this.clock.now();
-      const updated = await r.updateBooking(b.id, b.version, { bookAttemptedAt: now, updatedAt: now });
-      await writeAudit(r, now, SYSTEM, 'PROVIDER_BOOK_STARTED', { type: 'booking', id }, {
-        providerId: b.providerId,
-        holdId: b.holdId,
+      const updated = await r.updateBooking(b.id, b.version, {
+        bookAttemptedAt: now,
+        updatedAt: now,
       });
+      await writeAudit(
+        r,
+        now,
+        SYSTEM,
+        'PROVIDER_BOOK_STARTED',
+        { type: 'booking', id },
+        {
+          providerId: b.providerId,
+          holdId: b.holdId,
+        },
+      );
       return updated;
     });
     if (!start) return;
     const adapter = this.registry.get(start.providerId);
     if (!adapter) {
-      await txWithRetry(this.store, async (r) => this.failAndCompensate(r, (await r.findBooking(id))!, 'PROVIDER_NOT_FOUND'));
+      await txWithRetry(this.store, async (r) =>
+        this.failAndCompensate(r, (await r.findBooking(id))!, 'PROVIDER_NOT_FOUND'),
+      );
       return;
     }
     let result;
@@ -265,21 +315,42 @@ export class BookingSaga {
     await txWithRetry(this.store, async (r) => {
       const b = (await r.findBooking(id))!;
       if (b.status !== 'BOOKING_PENDING') return;
-      if (result.kind === 'unsupported') return this.failAndCompensate(r, b, 'PROVIDER_BOOK_UNSUPPORTED');
+      if (result.kind === 'unsupported')
+        return this.failAndCompensate(r, b, 'PROVIDER_BOOK_UNSUPPORTED');
       const pb = result.value;
       if (pb.status === 'CONFIRMED' && pb.providerReference) {
-        return this.confirm(r, b, { providerReference: pb.providerReference, totalMinor: pb.totalMinor, currency: pb.currency });
+        return this.confirm(r, b, {
+          providerReference: pb.providerReference,
+          totalMinor: pb.totalMinor,
+          currency: pb.currency,
+        });
       }
       if ((pb.status === 'PENDING' || pb.status === 'CONFIRMED') && pb.providerReference) {
         // Geç gelen onay: PNR/voucher kesinleşmeden CONFIRMED yok; periyodik kontrol planlanır.
-        await r.updateBooking(b.id, b.version, { providerBookingRef: pb.providerReference, pollCount: 0 });
-        await writeAudit(r, this.clock.now(), SYSTEM, 'PROVIDER_BOOKING_PENDING', { type: 'booking', id }, {
+        await r.updateBooking(b.id, b.version, {
           providerBookingRef: pb.providerReference,
+          pollCount: 0,
         });
-        await this.transitions.outbox(r, 'booking.provider_poll', id, {}, {
-          delayMs: this.config.pollIntervalMs,
-          maxAttempts: 10,
-        });
+        await writeAudit(
+          r,
+          this.clock.now(),
+          SYSTEM,
+          'PROVIDER_BOOKING_PENDING',
+          { type: 'booking', id },
+          {
+            providerBookingRef: pb.providerReference,
+          },
+        );
+        await this.transitions.outbox(
+          r,
+          'booking.provider_poll',
+          id,
+          {},
+          {
+            delayMs: this.config.pollIntervalMs,
+            maxAttempts: 10,
+          },
+        );
         return;
       }
       if (pb.status === 'PENDING' || pb.status === 'CONFIRMED') {
@@ -310,7 +381,11 @@ export class BookingSaga {
       }
       const pb = res.value;
       if (pb.status === 'CONFIRMED' && pb.providerReference) {
-        await this.confirm(r, cur, { providerReference: pb.providerReference, totalMinor: pb.totalMinor, currency: pb.currency });
+        await this.confirm(r, cur, {
+          providerReference: pb.providerReference,
+          totalMinor: pb.totalMinor,
+          currency: pb.currency,
+        });
         return;
       }
       if (pb.status === 'FAILED' || pb.status === 'CANCELLED') {
@@ -339,7 +414,11 @@ export class BookingSaga {
     if (ctx.p.status === 'AUTHORIZED') {
       let outcome;
       try {
-        outcome = await this.gateway.capture(ctx.p.pspReference!, ctx.p.amountMinor, `pay:${paymentId}:capture`);
+        outcome = await this.gateway.capture(
+          ctx.p.pspReference!,
+          ctx.p.amountMinor,
+          `pay:${paymentId}:capture`,
+        );
       } catch (err) {
         if (err instanceof GatewayUnavailableError) throw new RetryableError(err.message);
         throw err;
@@ -374,7 +453,10 @@ export class BookingSaga {
       const b = await r.findBooking(event.aggregateId);
       if (!b || b.status !== 'CAPTURED') return;
       await this.notifications.record(r, b, 'E_TICKET_ISSUED');
-      await this.transitions.transition(r, b, 'FULFILLED', { actor: SYSTEM, reason: 'E_TICKET_SENT' });
+      await this.transitions.transition(r, b, 'FULFILLED', {
+        actor: SYSTEM,
+        reason: 'E_TICKET_SENT',
+      });
     });
   }
 
@@ -394,10 +476,17 @@ export class BookingSaga {
             return;
           }
           await r.updatePayment(p.id, { status: 'VOIDED' });
-          await writeAudit(r, this.clock.now(), SYSTEM, 'PAYMENT_VOIDED', { type: 'booking', id: p.bookingId }, {
-            paymentId,
-            reason,
-          });
+          await writeAudit(
+            r,
+            this.clock.now(),
+            SYSTEM,
+            'PAYMENT_VOIDED',
+            { type: 'booking', id: p.bookingId },
+            {
+              paymentId,
+              reason,
+            },
+          );
           await this.settle(r, p.bookingId);
         });
         return;
@@ -406,7 +495,9 @@ export class BookingSaga {
         const remaining = p.capturedMinor - p.refundedMinor;
         const amount = Math.min(remaining, Number(event.payload.amountMinor ?? remaining));
         if (amount <= 0) return;
-        const existing = (await this.store.tx((r) => r.listRefunds(p.bookingId))).find((x) => x.id === refundId);
+        const existing = (await this.store.tx((r) => r.listRefunds(p.bookingId))).find(
+          (x) => x.id === refundId,
+        );
         if (existing && existing.status !== 'PENDING') return;
         if (!existing) {
           await this.store.tx(async (r) => {
@@ -469,11 +560,18 @@ export class BookingSaga {
       refundedMinor,
       status: refundedMinor >= p.capturedMinor ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
     });
-    await writeAudit(r, now, SYSTEM, 'REFUND_SUCCEEDED', { type: 'booking', id: bookingId }, {
-      refundId,
-      paymentId: p.id,
-      amountMinor: refund.amountMinor,
-    });
+    await writeAudit(
+      r,
+      now,
+      SYSTEM,
+      'REFUND_SUCCEEDED',
+      { type: 'booking', id: bookingId },
+      {
+        refundId,
+        paymentId: p.id,
+        amountMinor: refund.amountMinor,
+      },
+    );
     await this.settle(r, bookingId);
   }
 
@@ -491,7 +589,10 @@ export class BookingSaga {
       res = await adapter.cancel(ref, `bk:${id}:cancel:${cancellationId}`);
     } catch (err) {
       await txWithRetry(this.store, async (r) => {
-        await r.updateCancellation(cancellationId, { status: 'IN_REVIEW', updatedAt: this.clock.now() });
+        await r.updateCancellation(cancellationId, {
+          status: 'IN_REVIEW',
+          updatedAt: this.clock.now(),
+        });
         await this.escalate(r, id, 'PROVIDER_CANCEL_FAILED', {
           error: err instanceof ProviderError ? err.code : 'UNKNOWN',
         });
@@ -510,11 +611,16 @@ export class BookingSaga {
       }
       if (res.value.status === 'REJECTED') {
         await r.updateCancellation(c.id, { status: 'REJECTED', updatedAt: now });
-        await this.transitions.transition(r, cur, c.previousStatus === 'CAPTURED' ? 'CAPTURED' : 'FULFILLED', {
-          actor: SYSTEM,
-          reason: 'PROVIDER_CANCEL_REJECTED',
-          note: 'Sağlayıcı iptal talebini kabul etmedi; rezervasyonunuz geçerli.',
-        });
+        await this.transitions.transition(
+          r,
+          cur,
+          c.previousStatus === 'CAPTURED' ? 'CAPTURED' : 'FULFILLED',
+          {
+            actor: SYSTEM,
+            reason: 'PROVIDER_CANCEL_REJECTED',
+            note: 'Sağlayıcı iptal talebini kabul etmedi; rezervasyonunuz geçerli.',
+          },
+        );
         return;
       }
       // İade tutarı: sağlayıcının iade edilebilir oranı, tahsil edilen TL tutara uygulanır (kur farkı yok).
@@ -525,14 +631,25 @@ export class BookingSaga {
         providerTotal > 0
           ? Math.min(paid, Math.floor((cur.totalMinor * res.value.refundableMinor) / providerTotal))
           : 0;
-      await writeAudit(r, now, SYSTEM, 'PROVIDER_CANCELLED', { type: 'booking', id }, {
-        cancellationId,
-        providerRefundableMinor: res.value.refundableMinor,
-        providerCurrency: res.value.currency,
-        refundMinor,
-      });
+      await writeAudit(
+        r,
+        now,
+        SYSTEM,
+        'PROVIDER_CANCELLED',
+        { type: 'booking', id },
+        {
+          cancellationId,
+          providerRefundableMinor: res.value.refundableMinor,
+          providerCurrency: res.value.currency,
+          refundMinor,
+        },
+      );
       if (refundMinor > 0 && primary) {
-        await r.updateCancellation(c.id, { status: 'APPROVED', estimatedRefundMinor: refundMinor, updatedAt: now });
+        await r.updateCancellation(c.id, {
+          status: 'APPROVED',
+          estimatedRefundMinor: refundMinor,
+          updatedAt: now,
+        });
         await this.transitions.transition(r, cur, 'VOID_OR_REFUND_PENDING', {
           actor: SYSTEM,
           reason: 'CANCELLATION_REFUND',
@@ -545,8 +662,15 @@ export class BookingSaga {
         });
         return;
       }
-      await r.updateCancellation(c.id, { status: 'COMPLETED', estimatedRefundMinor: 0, updatedAt: now });
-      await this.transitions.transition(r, cur, 'CANCELLED', { actor: SYSTEM, reason: 'CANCELLED_NO_REFUND' });
+      await r.updateCancellation(c.id, {
+        status: 'COMPLETED',
+        estimatedRefundMinor: 0,
+        updatedAt: now,
+      });
+      await this.transitions.transition(r, cur, 'CANCELLED', {
+        actor: SYSTEM,
+        reason: 'CANCELLED_NO_REFUND',
+      });
       await this.queueEmail(r, id, 'BOOKING_CANCELLED', { amountMinor: 0 });
     });
   }
@@ -565,12 +689,19 @@ export class BookingSaga {
   /** Dead-letter: deneme hakkı biten olay manuel incelemeye düşer. */
   async onDeadLetter(event: OutboxRow, error: string): Promise<void> {
     await txWithRetry(this.store, async (r) => {
-      await writeAudit(r, this.clock.now(), SYSTEM, 'OUTBOX_DEAD_LETTER', { type: 'outbox', id: event.id }, {
-        topic: event.topic,
-        aggregateId: event.aggregateId,
-        attempts: event.attempts,
-        error: error.slice(0, 200),
-      });
+      await writeAudit(
+        r,
+        this.clock.now(),
+        SYSTEM,
+        'OUTBOX_DEAD_LETTER',
+        { type: 'outbox', id: event.id },
+        {
+          topic: event.topic,
+          aggregateId: event.aggregateId,
+          attempts: event.attempts,
+          error: error.slice(0, 200),
+        },
+      );
       if (event.topic !== 'notification.email') {
         await this.escalate(r, event.aggregateId, 'OUTBOX_DEAD_LETTER', { topic: event.topic });
       }

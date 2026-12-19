@@ -44,7 +44,10 @@ export class NotificationService {
       channel: 'EMAIL',
       template,
       subject: msg.subject,
-      bodyCipher: this.pii.encryptJson({ to: pii.contact.email, body: msg.body }, `notification:${id}`),
+      bodyCipher: this.pii.encryptJson(
+        { to: pii.contact.email, body: msg.body },
+        `notification:${id}`,
+      ),
       recipientMasked: maskEmail(pii.contact.email),
       mock: true,
       createdAt: this.clock.now(),

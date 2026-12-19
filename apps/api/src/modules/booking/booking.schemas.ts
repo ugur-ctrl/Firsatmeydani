@@ -21,7 +21,10 @@ export const travellerSchema = z.strictObject({
   lastName: name,
   birthDate: isoDate,
   gender: z.enum(['F', 'M', 'X']).optional(),
-  nationality: z.string().regex(/^[A-Z]{2}$/).optional(),
+  nationality: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
   nationalId: z
     .string()
     .regex(/^[1-9][0-9]{10}$/)

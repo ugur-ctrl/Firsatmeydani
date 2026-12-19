@@ -34,7 +34,11 @@ export class BookingController {
     @Body(new ZodValidationPipe(createBookingSchema)) body: CreateBookingInput,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.bookings.create(caller(principal, undefined), IdempotencyService.requireKey(key), body);
+    const result = await this.bookings.create(
+      caller(principal, undefined),
+      IdempotencyService.requireKey(key),
+      body,
+    );
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
@@ -66,7 +70,8 @@ export class BookingController {
     @Headers('x-guest-access-token') guestToken: string | undefined,
     @Headers('idempotency-key') key: string | undefined,
     @Param('bookingId') bookingId: string,
-    @Body(new ZodValidationPipe(acceptPriceSchema)) body: { acceptedTotal: { amountMinor: number; currency: string } },
+    @Body(new ZodValidationPipe(acceptPriceSchema))
+    body: { acceptedTotal: { amountMinor: number; currency: string } },
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.bookings.acceptPrice(

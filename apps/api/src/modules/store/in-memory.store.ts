@@ -200,7 +200,8 @@ export class InMemoryStore implements Store {
         [...t().payments.values()].filter((p) => p.bookingId === bookingId).map(clone),
       updatePayment: async (id, patch) => {
         const p = t().payments.get(id);
-        if (p) t().payments.set(id, { ...p, ...clone(patch), updatedAt: patch.updatedAt ?? new Date() });
+        if (p)
+          t().payments.set(id, { ...p, ...clone(patch), updatedAt: patch.updatedAt ?? new Date() });
       },
       insertRefund: async (r) => void t().refunds.set(r.id, clone(r)),
       findRefundByPsp: async (psp) =>

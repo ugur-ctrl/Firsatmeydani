@@ -8,7 +8,13 @@ import { STORE } from './store';
 @Global()
 @Module({
   imports: [CatalogModule],
-  providers: [{ provide: STORE, inject: [PrismaService], useFactory: (db: PrismaService) => new PrismaStore(db) }],
+  providers: [
+    {
+      provide: STORE,
+      inject: [PrismaService],
+      useFactory: (db: PrismaService) => new PrismaStore(db),
+    },
+  ],
   exports: [STORE],
 })
 export class StoreModule {}

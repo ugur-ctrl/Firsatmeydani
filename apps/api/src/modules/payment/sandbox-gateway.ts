@@ -6,8 +6,7 @@ export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');
 
 export type GatewayOutcome = { status: 'SUCCEEDED' } | { status: 'FAILED'; code: string };
 export type RefundOutcome =
-  | { status: 'SUCCEEDED' | 'PENDING'; refundReference: string }
-  | { status: 'FAILED'; code: string };
+  { status: 'SUCCEEDED' | 'PENDING'; refundReference: string } | { status: 'FAILED'; code: string };
 
 /** Geçici PSP hatası (ağ, 5xx): işlem yeniden denenebilir (idempotency anahtarıyla). */
 export class GatewayUnavailableError extends Error {
@@ -26,7 +25,11 @@ export interface PaymentGateway {
   /** Kuruluşun provizyon desteği: rezervasyon akış dalını belirler. */
   readonly flow: PaymentFlow;
   newPspReference(): string;
-  capture(pspReference: string, amountMinor: number, idempotencyKey: string): Promise<GatewayOutcome>;
+  capture(
+    pspReference: string,
+    amountMinor: number,
+    idempotencyKey: string,
+  ): Promise<GatewayOutcome>;
   void(pspReference: string, idempotencyKey: string): Promise<GatewayOutcome>;
   refund(pspReference: string, amountMinor: number, idempotencyKey: string): Promise<RefundOutcome>;
 }
@@ -94,7 +97,12 @@ export class SandboxPaymentGateway implements PaymentGateway {
   ): Promise<GatewayOutcome | RefundOutcome> {
     const cached = this.results.get(`${op}:${key}`);
     if (cached) return cached;
-    this.calls.push({ op, pspReference, key, ...(amountMinor !== undefined ? { amountMinor } : {}) });
+    this.calls.push({
+      op,
+      pspReference,
+      key,
+      ...(amountMinor !== undefined ? { amountMinor } : {}),
+    });
     if (this.behavior[op] === 'ERROR') throw new GatewayUnavailableError(op);
     const result = produce();
     this.results.set(`${op}:${key}`, result);

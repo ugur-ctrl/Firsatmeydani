@@ -33,7 +33,12 @@ interface UserPii {
 }
 
 const invalidCredentials = () =>
-  new ProblemException(401, 'INVALID_CREDENTIALS', 'Giriş başarısız', 'E-posta veya parola hatalı.');
+  new ProblemException(
+    401,
+    'INVALID_CREDENTIALS',
+    'Giriş başarısız',
+    'E-posta veya parola hatalı.',
+  );
 
 const invalidRefresh = (code = 'INVALID_REFRESH_TOKEN') =>
   new ProblemException(
@@ -55,7 +60,10 @@ export class AuthService {
   async register(input: RegisterInput): Promise<AuthTokens> {
     const now = this.clock.now();
     const id = newId('usr');
-    const pii: UserPii = { fullName: input.fullName, ...(input.phone ? { phone: input.phone } : {}) };
+    const pii: UserPii = {
+      fullName: input.fullName,
+      ...(input.phone ? { phone: input.phone } : {}),
+    };
     const user: UserRow = {
       id,
       email: input.email.trim().toLowerCase(),
@@ -121,36 +129,47 @@ export class AuthService {
   async refresh(refreshToken: string): Promise<AuthTokens> {
     const hash = sha256Hex(refreshToken);
     const now = this.clock.now();
-    const outcome = await this.store.tx(async (r) => {
-      const row = await r.findRefreshTokenByHash(hash);
-      if (!row) return { kind: 'invalid' as const };
-      if (row.usedAt || row.revokedAt) {
-        await r.revokeRefreshFamily(row.familyId, now);
-        await writeAudit(r, now, { type: 'USER', id: row.userId }, 'REFRESH_TOKEN_REUSE_DETECTED', {
-          type: 'user',
-          id: row.userId,
-        }, { familyId: row.familyId });
-        return { kind: 'reused' as const };
-      }
-      if (row.expiresAt <= now) return { kind: 'invalid' as const };
-      const user = await r.findUserById(row.userId);
-      if (!user) return { kind: 'invalid' as const };
-      const tokens = await this.issue(r, user, row.familyId, async (newTokenId) => {
-        if (!(await r.markRefreshTokenUsed(row.id, now, newTokenId))) {
-          // Eşzamanlı ikinci kullanım: yeniden kullanım gibi ele al.
-          throw new ReuseRace(row.familyId, row.userId);
+    const outcome = await this.store
+      .tx(async (r) => {
+        const row = await r.findRefreshTokenByHash(hash);
+        if (!row) return { kind: 'invalid' as const };
+        if (row.usedAt || row.revokedAt) {
+          await r.revokeRefreshFamily(row.familyId, now);
+          await writeAudit(
+            r,
+            now,
+            { type: 'USER', id: row.userId },
+            'REFRESH_TOKEN_REUSE_DETECTED',
+            {
+              type: 'user',
+              id: row.userId,
+            },
+            { familyId: row.familyId },
+          );
+          return { kind: 'reused' as const };
         }
+        if (row.expiresAt <= now) return { kind: 'invalid' as const };
+        const user = await r.findUserById(row.userId);
+        if (!user) return { kind: 'invalid' as const };
+        const tokens = await this.issue(r, user, row.familyId, async (newTokenId) => {
+          if (!(await r.markRefreshTokenUsed(row.id, now, newTokenId))) {
+            // Eşzamanlı ikinci kullanım: yeniden kullanım gibi ele al.
+            throw new ReuseRace(row.familyId, row.userId);
+          }
+        });
+        return { kind: 'ok' as const, tokens };
+      })
+      .catch(async (err) => {
+        if (err instanceof ReuseRace) {
+          await this.store.tx((r) => r.revokeRefreshFamily(err.familyId, now));
+          return { kind: 'reused' as const };
+        }
+        throw err;
       });
-      return { kind: 'ok' as const, tokens };
-    }).catch(async (err) => {
-      if (err instanceof ReuseRace) {
-        await this.store.tx((r) => r.revokeRefreshFamily(err.familyId, now));
-        return { kind: 'reused' as const };
-      }
-      throw err;
-    });
     if (outcome.kind === 'ok') return outcome.tokens;
-    throw invalidRefresh(outcome.kind === 'reused' ? 'REFRESH_TOKEN_REUSED' : 'INVALID_REFRESH_TOKEN');
+    throw invalidRefresh(
+      outcome.kind === 'reused' ? 'REFRESH_TOKEN_REUSED' : 'INVALID_REFRESH_TOKEN',
+    );
   }
 
   async logout(userId: string, refreshToken: string): Promise<void> {
@@ -159,14 +178,22 @@ export class AuthService {
       const row = await r.findRefreshTokenByHash(sha256Hex(refreshToken));
       if (!row || row.userId !== userId) return;
       await r.revokeRefreshFamily(row.familyId, now);
-      await writeAudit(r, now, { type: 'USER', id: userId }, 'LOGOUT', { type: 'user', id: userId });
+      await writeAudit(r, now, { type: 'USER', id: userId }, 'LOGOUT', {
+        type: 'user',
+        id: userId,
+      });
     });
   }
 
   async me(userId: string): Promise<UserView> {
     const user = await this.store.tx((r) => r.findUserById(userId));
     if (!user) {
-      throw new ProblemException(401, 'UNAUTHORIZED', 'Kimlik doğrulanamadı', 'Kullanıcı bulunamadı.');
+      throw new ProblemException(
+        401,
+        'UNAUTHORIZED',
+        'Kimlik doğrulanamadı',
+        'Kullanıcı bulunamadı.',
+      );
     }
     return this.view(user);
   }

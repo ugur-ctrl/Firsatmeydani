@@ -101,7 +101,11 @@ export class SandboxCheckoutController {
       occurredAt: now.toISOString(),
     };
     const raw = JSON.stringify(event);
-    const signature = signWebhook(this.env.SANDBOX_WEBHOOK_SECRET, raw, Math.floor(now.getTime() / 1000));
+    const signature = signWebhook(
+      this.env.SANDBOX_WEBHOOK_SECRET,
+      raw,
+      Math.floor(now.getTime() / 1000),
+    );
     await this.webhooks.handle(raw, signature);
     const target = new URL(session.returnUrl);
     target.searchParams.set('bookingId', session.bookingId);
@@ -132,10 +136,7 @@ export class SandboxCheckoutController {
   private html(res: Response, status: number, body: string): void {
     const nonce = randomBytes(16).toString('base64');
     this.csp(res, nonce);
-    res
-      .status(status)
-      .type('text/html; charset=utf-8')
-      .send(`<!doctype html>
+    res.status(status).type('text/html; charset=utf-8').send(`<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sandbox ödeme — Fırsatmeydanı</title>
 <style nonce="${nonce}">

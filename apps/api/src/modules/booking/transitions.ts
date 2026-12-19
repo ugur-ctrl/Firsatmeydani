@@ -86,10 +86,21 @@ export class BookingTransitions {
       note: STATUS_NOTES[booking.status],
       at: booking.createdAt,
     });
-    await writeAudit(r, booking.createdAt, actor, 'BOOKING_CREATED', {
-      type: 'booking',
-      id: booking.id,
-    }, { offerId: booking.offerId, providerId: booking.providerId, paymentFlow: booking.paymentFlow });
+    await writeAudit(
+      r,
+      booking.createdAt,
+      actor,
+      'BOOKING_CREATED',
+      {
+        type: 'booking',
+        id: booking.id,
+      },
+      {
+        offerId: booking.offerId,
+        providerId: booking.providerId,
+        paymentFlow: booking.paymentFlow,
+      },
+    );
   }
 
   async outbox(
