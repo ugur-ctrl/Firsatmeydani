@@ -2,7 +2,7 @@
 
 Türkiye odaklı uçak bileti + otel rezervasyon platformu. Fiyat avantajını **açıklanabilir** biçimde gösterir: gerçek müsaitlik, toplam maliyet şeffaflığı, fiyat geçmişi kanıtı, iptal koşulları.
 
-> **Durum: Aşama 2 / 5 — arama, mock sağlayıcılar, fırsat puanı.**
+> **Durum: Aşama 2 ve 4 / 5 tamam — arama, mock sağlayıcılar, fırsat puanı; rezervasyon, sandbox ödeme, kimlik. Aşama 3 (mobil/web) sürüyor.**
 > Tüm sağlayıcılar **mock**, ödeme yalnız **sandbox**. Hiçbir gerçek tedarikçi, ödeme kuruluşu veya canlı anahtarla bağlantı yoktur.
 
 📊 **[Durum panosu](https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R)**: agent'ların durumu, aşama ilerlemesi, testler ve karar bekleyen konular. Orkestratör her önemli adımda günceller. Sayfa yalnız paylaşılan kişilere açılır.

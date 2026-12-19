@@ -1,0 +1,5 @@
+# Bilinçli geliştirme/test yer tutucuları (gerçek sır değil). Yalnız tek tek parmak iziyle muaf tutulur.
+d9493c02b4e3e5b11a003c41aec791930584eab9:.env.example:generic-api-key:38
+0a09fdca4366a13d4f74c93bbf2652496b2a7e65:apps/api/src/config/env.spec.ts:generic-api-key:50
+0a09fdca4366a13d4f74c93bbf2652496b2a7e65:apps/api/src/config/env.spec.ts:generic-api-key:51
+0a09fdca4366a13d4f74c93bbf2652496b2a7e65:apps/api/src/modules/payment/webhook-signature.spec.ts:generic-api-key:3
