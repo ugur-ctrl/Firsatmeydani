@@ -44,6 +44,8 @@ describe('Türkçe tarih/saat biçimi', () => {
     expect(formatVerifiedAgo('2026-12-18T09:59:40.000Z', now)).toBe('az önce doğrulandı');
     expect(formatVerifiedAgo('2026-12-18T09:55:00.000Z', now)).toBe('5 dk önce doğrulandı');
     expect(formatVerifiedAgo('2026-12-18T07:00:00.000Z', now)).toBe('3 sa önce doğrulandı');
-    expect(formatVerifiedAgo('2026-12-16T07:00:00.000Z', now)).toBe('16 Ara 2026 10:00 tarihinde doğrulandı');
+    expect(formatVerifiedAgo('2026-12-16T07:00:00.000Z', now)).toBe(
+      '16 Ara 2026 10:00 tarihinde doğrulandı',
+    );
   });
 });

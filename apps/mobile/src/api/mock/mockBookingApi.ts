@@ -129,7 +129,7 @@ function validation(errors: { path: string; message: string }[]) {
   return problem(422, 'VALIDATION_ERROR', 'İstek doğrulanamadı', { errors });
 }
 
-const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 const OFFER_ID_RE = /^(fo|ro)_[0-9a-f]{32}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -241,7 +241,8 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
     const d = await db();
     const rec = d.bookings.find((r) => r.booking.id === bookingId);
     const user = await currentUser(false);
-    if (!user && !guestToken) throw problem(401, 'UNAUTHORIZED', 'Oturum veya misafir jetonu gerekli');
+    if (!user && !guestToken)
+      throw problem(401, 'UNAUTHORIZED', 'Oturum veya misafir jetonu gerekli');
     const allowed =
       rec &&
       ((user && rec.ownerUserId === user.id) || (guestToken && rec.guestToken === guestToken));
@@ -262,11 +263,19 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
 
     async register(body) {
       const errors: { path: string; message: string }[] = [];
-      if (!EMAIL_RE.test(body.email)) errors.push({ path: 'email', message: 'Geçerli bir e-posta adresi girin.' });
-      if (body.password.length < 10) errors.push({ path: 'password', message: 'Parola en az 10 karakter olmalı.' });
-      if (body.fullName.trim().length < 2) errors.push({ path: 'fullName', message: 'Ad soyad en az 2 karakter olmalı.' });
-      if (body.phone && !PHONE_RE.test(body.phone)) errors.push({ path: 'phone', message: 'Telefon +90… biçiminde olmalı.' });
-      if (body.kvkkConsent !== true) errors.push({ path: 'kvkkConsent', message: 'KVKK aydınlatma metnini onaylamanız gerekiyor.' });
+      if (!EMAIL_RE.test(body.email))
+        errors.push({ path: 'email', message: 'Geçerli bir e-posta adresi girin.' });
+      if (body.password.length < 10)
+        errors.push({ path: 'password', message: 'Parola en az 10 karakter olmalı.' });
+      if (body.fullName.trim().length < 2)
+        errors.push({ path: 'fullName', message: 'Ad soyad en az 2 karakter olmalı.' });
+      if (body.phone && !PHONE_RE.test(body.phone))
+        errors.push({ path: 'phone', message: 'Telefon +90… biçiminde olmalı.' });
+      if (body.kvkkConsent !== true)
+        errors.push({
+          path: 'kvkkConsent',
+          message: 'KVKK aydınlatma metnini onaylamanız gerekiyor.',
+        });
       if (errors.length) throw validation(errors);
       const d = await db();
       const email = body.email.trim().toLowerCase();
@@ -298,7 +307,12 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
       const d = await db();
       const userId = d.refresh[body.refreshToken];
       const user = userId && d.users.find((u) => u.id === userId);
-      if (!user) throw problem(401, 'INVALID_REFRESH_TOKEN', 'Oturum yenilenemedi; lütfen yeniden giriş yapın');
+      if (!user)
+        throw problem(
+          401,
+          'INVALID_REFRESH_TOKEN',
+          'Oturum yenilenemedi; lütfen yeniden giriş yapın',
+        );
       delete d.refresh[body.refreshToken];
       return issueTokens(user);
     },
@@ -347,11 +361,17 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
     async createBooking(body) {
       return idempotent('createBooking', body, async () => {
         const errors: { path: string; message: string }[] = [];
-        if (!OFFER_ID_RE.test(body.offerId)) errors.push({ path: 'offerId', message: 'Teklif kimliği geçersiz.' });
-        if (!EMAIL_RE.test(body.contact.email)) errors.push({ path: 'contact.email', message: 'Geçerli bir e-posta adresi girin.' });
-        if (!PHONE_RE.test(body.contact.phone)) errors.push({ path: 'contact.phone', message: 'Telefon +90… biçiminde olmalı.' });
+        if (!OFFER_ID_RE.test(body.offerId))
+          errors.push({ path: 'offerId', message: 'Teklif kimliği geçersiz.' });
+        if (!EMAIL_RE.test(body.contact.email))
+          errors.push({ path: 'contact.email', message: 'Geçerli bir e-posta adresi girin.' });
+        if (!PHONE_RE.test(body.contact.phone))
+          errors.push({ path: 'contact.phone', message: 'Telefon +90… biçiminde olmalı.' });
         if (body.offerId.startsWith('fo_') && !body.travellers?.length)
-          errors.push({ path: 'travellers', message: 'Uçuş rezervasyonunda yolcu bilgisi zorunlu.' });
+          errors.push({
+            path: 'travellers',
+            message: 'Uçuş rezervasyonunda yolcu bilgisi zorunlu.',
+          });
         if (body.offerId.startsWith('ro_') && !body.guests?.length)
           errors.push({ path: 'guests', message: 'Otel rezervasyonunda konuk bilgisi zorunlu.' });
         if (errors.length) throw validation(errors);
@@ -360,7 +380,12 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         if (detail.productType === 'FLIGHT' && body.travellers) {
           const p = detail.offer.passengers;
           if (body.travellers.length !== p.adults + p.children + p.infants)
-            throw validation([{ path: 'travellers', message: 'Yolcu sayısı teklifteki yolcu sayısıyla aynı olmalı.' }]);
+            throw validation([
+              {
+                path: 'travellers',
+                message: 'Yolcu sayısı teklifteki yolcu sayısıyla aynı olmalı.',
+              },
+            ]);
         }
         const settings = await deps.settings();
         const user = await currentUser(false);
@@ -369,7 +394,8 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         let newTotal: Money | null = null;
         if (settings.priceChange === 'auto') {
           const rp = await deps.catalog.repriceOffer(body.offerId);
-          if (rp.status === 'SOLD_OUT') throw problem(409, 'OFFER_SOLD_OUT', 'Bu teklif için yer kalmadı');
+          if (rp.status === 'SOLD_OUT')
+            throw problem(409, 'OFFER_SOLD_OUT', 'Bu teklif için yer kalmadı');
           if (rp.status === 'PRICE_CHANGED' && rp.currentPrice) newTotal = rp.currentPrice;
         } else if (settings.priceChange === 'force' || settings.priceChange === 'force_twice') {
           newTotal = bump(offerTotal, 6);
@@ -400,7 +426,9 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
             paymentStatus: 'NONE',
             paymentFlow: 'AUTHORIZE_THEN_CAPTURE',
             summary: summarize(detail),
-            timeline: [{ status: 'DRAFT', at: createdAt, note: 'Rezervasyon taslağı oluşturuldu.' }],
+            timeline: [
+              { status: 'DRAFT', at: createdAt, note: 'Rezervasyon taslağı oluşturuldu.' },
+            ],
             expiresAt: iso(t + PAYMENT_WINDOW_MS),
             createdAt,
             updatedAt: createdAt,
@@ -412,13 +440,31 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           penaltyPercent,
           events: [],
         };
-        apply(rec, { status: 'REPRICING', note: 'Fiyat ve yer durumu sağlayıcıda (mock) yeniden teyit ediliyor.' }, t);
+        apply(
+          rec,
+          {
+            status: 'REPRICING',
+            note: 'Fiyat ve yer durumu sağlayıcıda (mock) yeniden teyit ediliyor.',
+          },
+          t,
+        );
         if (newTotal && newTotal.amountMinor !== offerTotal.amountMinor) {
           rec.booking.priceChange = { previousTotal: offerTotal, newTotal, detectedAt: createdAt };
           rec.booking.total = newTotal;
-          apply(rec, { status: 'PRICE_CHANGED', note: 'Sağlayıcı fiyatı değişti; yeni tutarın onayınız gerekiyor.' }, t);
+          apply(
+            rec,
+            {
+              status: 'PRICE_CHANGED',
+              note: 'Sağlayıcı fiyatı değişti; yeni tutarın onayınız gerekiyor.',
+            },
+            t,
+          );
         } else {
-          apply(rec, { status: 'AWAITING_PAYMENT', note: 'Fiyat teyit edildi; ödeme bekleniyor.' }, t);
+          apply(
+            rec,
+            { status: 'AWAITING_PAYMENT', note: 'Fiyat teyit edildi; ödeme bekleniyor.' },
+            t,
+          );
         }
         const d = await db();
         d.bookings.push(rec);
@@ -433,7 +479,11 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         const rec = await findAuthorized(bookingId, guestToken);
         const b = rec.booking;
         if (b.status !== 'PRICE_CHANGED' || !b.priceChange)
-          throw problem(409, 'INVALID_BOOKING_STATE', 'Bu rezervasyonda onay bekleyen fiyat değişikliği yok');
+          throw problem(
+            409,
+            'INVALID_BOOKING_STATE',
+            'Bu rezervasyonda onay bekleyen fiyat değişikliği yok',
+          );
         const settings = await deps.settings();
         if (settings.priceChange === 'force_twice' && rec.acceptAttempts === 0) {
           rec.acceptAttempts += 1;
@@ -443,20 +493,28 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           b.updatedAt = iso();
           await save();
           throw problem(409, 'PRICE_CHANGED_AGAIN', 'Fiyat yeniden değişti', {
-            detail: 'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
+            detail:
+              'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
           });
         }
-        if (body.acceptedTotal.amountMinor !== b.priceChange.newTotal.amountMinor ||
-            body.acceptedTotal.currency !== b.priceChange.newTotal.currency) {
+        if (
+          body.acceptedTotal.amountMinor !== b.priceChange.newTotal.amountMinor ||
+          body.acceptedTotal.currency !== b.priceChange.newTotal.currency
+        ) {
           throw problem(409, 'PRICE_CHANGED_AGAIN', 'Fiyat yeniden değişti', {
-            detail: 'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
+            detail:
+              'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
           });
         }
         rec.acceptAttempts += 1;
         b.total = b.priceChange.newTotal;
         b.priceVerifiedAt = iso();
         b.expiresAt = iso(now() + PAYMENT_WINDOW_MS);
-        apply(rec, { status: 'AWAITING_PAYMENT', note: 'Yeni fiyat onaylandı; ödeme bekleniyor.' }, now());
+        apply(
+          rec,
+          { status: 'AWAITING_PAYMENT', note: 'Yeni fiyat onaylandı; ödeme bekleniyor.' },
+          now(),
+        );
         await save();
         return snapshot(rec);
       });
@@ -482,7 +540,12 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           completed: false,
         };
         d.paymentSessions.push(session);
-        if (b.status === 'PAYMENT_FAILED') apply(rec, { status: 'AWAITING_PAYMENT', note: 'Yeni ödeme denemesi başlatıldı.' }, now());
+        if (b.status === 'PAYMENT_FAILED')
+          apply(
+            rec,
+            { status: 'AWAITING_PAYMENT', note: 'Yeni ödeme denemesi başlatıldı.' },
+            now(),
+          );
         b.paymentStatus = 'PENDING';
         await save();
         return {
@@ -500,18 +563,30 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
       return idempotent(`cancellation:${bookingId}`, body, async () => {
         const rec = await findAuthorized(bookingId, guestToken);
         if (!rec.booking.isConfirmed)
-          throw problem(409, 'INVALID_BOOKING_STATE', 'Yalnız kesinleşmiş rezervasyonlar için talep açılabilir');
+          throw problem(
+            409,
+            'INVALID_BOOKING_STATE',
+            'Yalnız kesinleşmiş rezervasyonlar için talep açılabilir',
+          );
         const total = rec.booking.total;
         let estimatedRefund: Money | null = null;
         let policySummary: string;
         if (rec.refundability === 'NON_REFUNDABLE') {
-          estimatedRefund = body.type === 'CANCEL' ? { amountMinor: 0, currency: total.currency } : null;
-          policySummary = 'İade edilemez tarife/oda: iptalde ücret iadesi yapılmaz; vergiler için talep incelenir.';
+          estimatedRefund =
+            body.type === 'CANCEL' ? { amountMinor: 0, currency: total.currency } : null;
+          policySummary =
+            'İade edilemez tarife/oda: iptalde ücret iadesi yapılmaz; vergiler için talep incelenir.';
         } else {
-          const pct = rec.refundability === 'REFUNDABLE' ? rec.penaltyPercent : Math.max(rec.penaltyPercent, 50);
+          const pct =
+            rec.refundability === 'REFUNDABLE'
+              ? rec.penaltyPercent
+              : Math.max(rec.penaltyPercent, 50);
           estimatedRefund =
             body.type === 'CANCEL'
-              ? { amountMinor: Math.round((total.amountMinor * (100 - pct)) / 100), currency: total.currency }
+              ? {
+                  amountMinor: Math.round((total.amountMinor * (100 - pct)) / 100),
+                  currency: total.currency,
+                }
               : null;
           policySummary =
             pct === 0
@@ -528,10 +603,17 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           createdAt: iso(),
         };
         (await db()).cancellations.push(req);
-        apply(rec, {
-          status: 'CANCELLATION_REQUESTED',
-          note: body.type === 'CANCEL' ? 'İptal talebiniz alındı; inceleniyor.' : 'Değişiklik talebiniz alındı; inceleniyor.',
-        }, now());
+        apply(
+          rec,
+          {
+            status: 'CANCELLATION_REQUESTED',
+            note:
+              body.type === 'CANCEL'
+                ? 'İptal talebiniz alındı; inceleniyor.'
+                : 'Değişiklik talebiniz alındı; inceleniyor.',
+          },
+          now(),
+        );
         await save();
         return req;
       });
@@ -541,7 +623,8 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
       const d = await db();
       const session = d.paymentSessions.find((s) => s.id === sessionId);
       const rec = session && d.bookings.find((r) => r.booking.id === session.bookingId);
-      if (!session || !rec) throw problem(404, 'PAYMENT_SESSION_NOT_FOUND', 'Ödeme oturumu bulunamadı');
+      if (!session || !rec)
+        throw problem(404, 'PAYMENT_SESSION_NOT_FOUND', 'Ödeme oturumu bulunamadı');
       return { session, booking: clone(rec.booking) };
     },
 
@@ -549,48 +632,104 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
       const d = await db();
       const session = d.paymentSessions.find((s) => s.id === sessionId);
       const rec = session && d.bookings.find((r) => r.booking.id === session.bookingId);
-      if (!session || !rec) throw problem(404, 'PAYMENT_SESSION_NOT_FOUND', 'Ödeme oturumu bulunamadı');
+      if (!session || !rec)
+        throw problem(404, 'PAYMENT_SESSION_NOT_FOUND', 'Ödeme oturumu bulunamadı');
       if (session.completed) return { returnUrl: session.returnUrl };
       session.completed = true;
       const s = await deps.settings();
       const t = now();
       const ref = `MCK${deps.uuid().replace(/-/g, '').slice(0, 6).toUpperCase()}`;
-      const ev = (offset: number, e: Omit<ScheduledEvent, 'at'>): ScheduledEvent => ({ at: t + offset, ...e });
+      const ev = (offset: number, e: Omit<ScheduledEvent, 'at'>): ScheduledEvent => ({
+        at: t + offset,
+        ...e,
+      });
       switch (outcome) {
         case 'declined':
         case 'three_ds_failed':
-          apply(rec, {
-            status: 'PAYMENT_FAILED',
-            paymentStatus: 'FAILED',
-            note: outcome === 'declined' ? 'Banka ödemeyi reddetti. Kartınızdan tutar çekilmedi.' : '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
-          }, t);
+          apply(
+            rec,
+            {
+              status: 'PAYMENT_FAILED',
+              paymentStatus: 'FAILED',
+              note:
+                outcome === 'declined'
+                  ? 'Banka ödemeyi reddetti. Kartınızdan tutar çekilmedi.'
+                  : '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+            },
+            t,
+          );
           rec.events = [];
           if (rec.ownerUserId)
-            d.notifications.unshift({ id: id('nt'), userId: rec.ownerUserId, channel: 'EMAIL', template: 'PAYMENT_FAILED', subject: 'Ödemeniz tamamlanamadı', bookingId: rec.booking.id, mock: true, createdAt: iso(t) });
+            d.notifications.unshift({
+              id: id('nt'),
+              userId: rec.ownerUserId,
+              channel: 'EMAIL',
+              template: 'PAYMENT_FAILED',
+              subject: 'Ödemeniz tamamlanamadı',
+              bookingId: rec.booking.id,
+              mock: true,
+              createdAt: iso(t),
+            });
           break;
         case 'success':
         case 'success_late_confirm': {
           const confirmAt = outcome === 'success' ? s.stepMs * 2 : s.lateConfirmMs;
-          apply(rec, { status: 'PAYMENT_AUTHORIZED', paymentStatus: 'AUTHORIZED', note: 'Ödeme için provizyon alındı (sandbox).' }, t);
+          apply(
+            rec,
+            {
+              status: 'PAYMENT_AUTHORIZED',
+              paymentStatus: 'AUTHORIZED',
+              note: 'Ödeme için provizyon alındı (sandbox).',
+            },
+            t,
+          );
           rec.events = [
-            ev(s.stepMs, { status: 'BOOKING_PENDING', note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.' }),
-            ev(confirmAt, { status: 'CONFIRMED', providerReference: ref, note: `Sağlayıcı rezervasyonu onayladı. Rezervasyon kodu: ${ref}` }),
+            ev(s.stepMs, {
+              status: 'BOOKING_PENDING',
+              note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.',
+            }),
+            ev(confirmAt, {
+              status: 'CONFIRMED',
+              providerReference: ref,
+              note: `Sağlayıcı rezervasyonu onayladı. Rezervasyon kodu: ${ref}`,
+            }),
             ev(confirmAt + s.stepMs, {
               status: 'CAPTURED',
               paymentStatus: 'CAPTURED',
               note: 'Tahsilat tamamlandı (sandbox).',
-              notify: { template: 'BOOKING_CONFIRMED', subject: `Rezervasyonunuz kesinleşti (${ref})` },
+              notify: {
+                template: 'BOOKING_CONFIRMED',
+                subject: `Rezervasyonunuz kesinleşti (${ref})`,
+              },
             }),
           ];
           break;
         }
         case 'success_booking_failed':
           rec.booking.paymentFlow = 'CAPTURE_THEN_COMPENSATE';
-          apply(rec, { status: 'PAYMENT_AUTHORIZED', paymentStatus: 'CAPTURED', note: 'Ödeme alındı (sandbox).' }, t);
+          apply(
+            rec,
+            {
+              status: 'PAYMENT_AUTHORIZED',
+              paymentStatus: 'CAPTURED',
+              note: 'Ödeme alındı (sandbox).',
+            },
+            t,
+          );
           rec.events = [
-            ev(s.stepMs, { status: 'BOOKING_PENDING', note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.' }),
-            ev(s.stepMs * 2, { status: 'BOOKING_FAILED', note: 'Sağlayıcı rezervasyonu yapamadı.' }),
-            ev(s.stepMs * 3, { status: 'VOID_OR_REFUND_PENDING', paymentStatus: 'REFUND_PENDING', note: 'Ödemeniz iade ediliyor.' }),
+            ev(s.stepMs, {
+              status: 'BOOKING_PENDING',
+              note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.',
+            }),
+            ev(s.stepMs * 2, {
+              status: 'BOOKING_FAILED',
+              note: 'Sağlayıcı rezervasyonu yapamadı.',
+            }),
+            ev(s.stepMs * 3, {
+              status: 'VOID_OR_REFUND_PENDING',
+              paymentStatus: 'REFUND_PENDING',
+              note: 'Ödemeniz iade ediliyor.',
+            }),
             ev(s.stepMs * 4, {
               status: 'REFUNDED',
               paymentStatus: 'REFUNDED',

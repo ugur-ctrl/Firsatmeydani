@@ -1,4 +1,5 @@
 import type { Contact, Guest, PaxType, Traveller } from '@firsatmeydani/api-client';
+import { tr } from '@/i18n/tr';
 import { isValidDay, type Day } from './dates';
 
 /** Sözleşme: ADT 12+, CHD 2–11, INF 0–1 (uçuş tarihindeki yaşa göre). */
@@ -8,11 +9,7 @@ export function paxTypeForAge(age: number): PaxType {
   return 'ADT';
 }
 
-export const PAX_LABEL: Record<PaxType, string> = {
-  ADT: 'Yetişkin (12+ yaş)',
-  CHD: 'Çocuk (2–11 yaş)',
-  INF: 'Bebek (0–1 yaş, kucakta)',
-};
+export const PAX_LABEL: Record<PaxType, string> = tr.pax.label;
 
 /** Tam yıl olarak yaş: doğum günü `on` tarihinde dolmuşsa sayılır. */
 export function ageOn(birthDate: Day, on: Day): number {
@@ -73,44 +70,46 @@ export interface TravellerContext {
 
 function validateName(value: string, label: string, errors: FieldErrors, key: string) {
   const v = value.trim();
-  if (!v) errors[key] = `${label} zorunlu.`;
-  else if (v.length > 60) errors[key] = `${label} en fazla 60 karakter olabilir.`;
-  else if (!NAME_RE.test(v)) errors[key] = `${label} yalnız harf, boşluk, kesme ve tire içerebilir.`;
+  if (!v) errors[key] = tr.validation.required(label);
+  else if (v.length > 60) errors[key] = tr.validation.tooLong(label);
+  else if (!NAME_RE.test(v)) errors[key] = tr.validation.nameChars(label);
 }
 
 /** Yolcu formu doğrulaması (Traveller şeması + yaş ↔ yolcu tipi + dış hatta pasaport). */
 export function validateTraveller(t: TravellerDraft, ctx: TravellerContext): FieldErrors {
   const errors: FieldErrors = {};
-  validateName(t.firstName, 'Ad', errors, 'firstName');
-  validateName(t.lastName, 'Soyad', errors, 'lastName');
+  validateName(t.firstName, tr.bookingForm.firstName, errors, 'firstName');
+  validateName(t.lastName, tr.bookingForm.lastName, errors, 'lastName');
 
-  if (!t.birthDate) errors.birthDate = 'Doğum tarihi zorunlu (GG.AA.YYYY).';
-  else if (!isValidDay(t.birthDate)) errors.birthDate = 'Geçerli bir doğum tarihi girin (GG.AA.YYYY).';
-  else if (t.birthDate > ctx.today) errors.birthDate = 'Doğum tarihi gelecekte olamaz.';
+  if (!t.birthDate) errors.birthDate = tr.validation.birthRequired;
+  else if (!isValidDay(t.birthDate)) errors.birthDate = tr.validation.birthInvalid;
+  else if (t.birthDate > ctx.today) errors.birthDate = tr.validation.birthFuture;
   else {
     const age = ageOn(t.birthDate, ctx.travelDate);
     const expected = paxTypeForAge(age);
     if (expected !== t.type) {
-      errors.birthDate = `Uçuş tarihinde ${age} yaşında olacak; bu yolcu ${PAX_LABEL[expected].toLowerCase()} sayılır, ancak bu alan ${PAX_LABEL[t.type].toLowerCase()} için. Yolcu sayılarını aramada düzeltin.`;
+      errors.birthDate = tr.validation.paxMismatch(
+        age,
+        PAX_LABEL[expected].toLocaleLowerCase('tr-TR'),
+        PAX_LABEL[t.type].toLocaleLowerCase('tr-TR'),
+      );
     }
   }
 
   if (t.nationalId && !isValidTcKimlik(t.nationalId)) {
-    errors.nationalId = 'T.C. kimlik numarası geçersiz.';
+    errors.nationalId = tr.validation.nationalId;
   }
 
   if (ctx.international) {
     const num = (t.passportNumber ?? '').trim();
-    if (!num) errors.passportNumber = 'Dış hat uçuşlarda pasaport numarası zorunlu.';
-    else if (!/^[A-Za-z0-9]{5,20}$/.test(num))
-      errors.passportNumber = 'Pasaport numarası 5–20 harf/rakam olmalı.';
+    if (!num) errors.passportNumber = tr.validation.passportRequired;
+    else if (!/^[A-Za-z0-9]{5,20}$/.test(num)) errors.passportNumber = tr.validation.passportFormat;
     const exp = t.passportExpiry ?? '';
-    if (!exp) errors.passportExpiry = 'Pasaport geçerlilik tarihi zorunlu.';
-    else if (!isValidDay(exp)) errors.passportExpiry = 'Geçerli bir tarih girin (GG.AA.YYYY).';
-    else if (exp < ctx.travelDate)
-      errors.passportExpiry = 'Pasaportun süresi uçuş tarihinden önce doluyor.';
+    if (!exp) errors.passportExpiry = tr.validation.passportExpiryRequired;
+    else if (!isValidDay(exp)) errors.passportExpiry = tr.validation.dateInvalid;
+    else if (exp < ctx.travelDate) errors.passportExpiry = tr.validation.passportExpired;
     const c = (t.passportCountry ?? '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(c)) errors.passportCountry = 'Veren ülke 2 harfli kod olmalı (ör. TR).';
+    if (!/^[A-Z]{2}$/.test(c)) errors.passportCountry = tr.validation.countryCode;
   }
   return errors;
 }
@@ -144,10 +143,10 @@ export interface GuestDraft {
 
 export function validateGuest(g: GuestDraft): FieldErrors {
   const errors: FieldErrors = {};
-  validateName(g.firstName, 'Ad', errors, 'firstName');
-  validateName(g.lastName, 'Soyad', errors, 'lastName');
+  validateName(g.firstName, tr.bookingForm.firstName, errors, 'firstName');
+  validateName(g.lastName, tr.bookingForm.lastName, errors, 'lastName');
   if (g.type === 'CHILD' && (g.age === undefined || g.age < 0 || g.age > 17)) {
-    errors.age = 'Çocuk konuğun yaşı 0–17 arasında olmalı.';
+    errors.age = tr.validation.childAge;
   }
   return errors;
 }
@@ -160,9 +159,8 @@ export function toGuest(g: GuestDraft): Guest {
 
 export function validateContact(c: { email: string; phone: string }): FieldErrors {
   const errors: FieldErrors = {};
-  if (!EMAIL_RE.test(c.email.trim())) errors.email = 'Geçerli bir e-posta adresi girin.';
-  if (!PHONE_RE.test(normalizePhone(c.phone)))
-    errors.phone = 'Geçerli bir cep telefonu girin (ör. 0555 123 45 67).';
+  if (!EMAIL_RE.test(c.email.trim())) errors.email = tr.validation.email;
+  if (!PHONE_RE.test(normalizePhone(c.phone))) errors.phone = tr.validation.phone;
   return errors;
 }
 

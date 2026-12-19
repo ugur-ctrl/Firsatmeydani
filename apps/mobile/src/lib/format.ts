@@ -1,4 +1,5 @@
 import type { Money } from '@firsatmeydani/api-client';
+import { tr } from '@/i18n/tr';
 
 /**
  * Türkiye 2016'dan beri sabit UTC+03:00 (yaz saati yok). Hermes'te IANA saat dilimi desteği cihaza göre
@@ -82,22 +83,18 @@ export function formatInstantTR(iso: string): string {
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} dk`;
-  return m === 0 ? `${h} sa` : `${h} sa ${m} dk`;
+  if (h === 0) return tr.time.minutes(m);
+  return m === 0 ? tr.time.hours(h) : tr.time.hoursMinutes(h, m);
 }
 
 /** Son doğrulama zamanı: "az önce doğrulandı", "4 dk önce doğrulandı", "2 sa önce doğrulandı". */
 export function formatVerifiedAgo(iso: string, now: Date = new Date()): string {
   const diffMs = now.getTime() - Date.parse(iso);
-  if (Number.isNaN(diffMs)) return 'doğrulama zamanı bilinmiyor';
+  if (Number.isNaN(diffMs)) return tr.time.unknown;
   const min = Math.floor(diffMs / 60000);
-  if (min < 1) return 'az önce doğrulandı';
-  if (min < 60) return `${min} dk önce doğrulandı`;
+  if (min < 1) return tr.time.justVerified;
+  if (min < 60) return tr.time.minutesAgo(min);
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} sa önce doğrulandı`;
-  return `${formatInstantTR(iso)} tarihinde doğrulandı`;
-}
-
-export function pluralCount(n: number, word: string): string {
-  return `${n} ${word}`;
+  if (h < 24) return tr.time.hoursAgo(h);
+  return tr.time.verifiedOn(formatInstantTR(iso));
 }

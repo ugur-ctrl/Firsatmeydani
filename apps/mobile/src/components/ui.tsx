@@ -22,6 +22,7 @@ import {
   spacing,
   typography,
 } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 type Variant = keyof typeof typography;
 
@@ -268,7 +269,7 @@ export function Stepper({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} azalt`}
+        accessibilityLabel={tr.common.decrease(label)}
         accessibilityState={{ disabled: value <= min }}
         disabled={value <= min}
         onPress={() => onChange(value - 1)}
@@ -282,14 +283,14 @@ export function Stepper({
       <T
         variant="heading"
         style={styles.stepValue}
-        accessibilityLabel={`${label}: ${value}`}
+        accessibilityLabel={tr.common.valueOf(label, value)}
         accessibilityLiveRegion="polite"
       >
         {value}
       </T>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} artır`}
+        accessibilityLabel={tr.common.increase(label)}
         accessibilityState={{ disabled: value >= max }}
         disabled={value >= max}
         onPress={() => onChange(value + 1)}
@@ -355,7 +356,11 @@ export function Notice({
   }[tone];
   return (
     <View style={[styles.notice, { backgroundColor: bg, borderLeftColor: fg }]} testID={testID}>
-      {typeof children === 'string' ? <T color={fg === colors.primaryPressed ? colors.ink : fg}>{children}</T> : children}
+      {typeof children === 'string' ? (
+        <T color={fg === colors.primaryPressed ? colors.ink : fg}>{children}</T>
+      ) : (
+        children
+      )}
     </View>
   );
 }

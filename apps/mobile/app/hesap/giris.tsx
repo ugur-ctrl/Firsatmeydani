@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ErrorState } from '@/components/states';
 import { Button, Screen, TextField } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 import { useAuth } from '@/state/auth';
 
 export default function LoginScreen() {
@@ -16,11 +17,36 @@ export default function LoginScreen() {
   });
   return (
     <Screen testID="giris">
-      <TextField label="E-posta" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" testID="giris-eposta" />
-      <TextField label="Parola" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" testID="giris-parola" />
+      <TextField
+        label={tr.account.email}
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        testID="giris-eposta"
+      />
+      <TextField
+        label={tr.account.password}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        testID="giris-parola"
+      />
       {login.error ? <ErrorState error={login.error} /> : null}
-      <Button label="Giriş yap" onPress={() => login.mutate()} loading={login.isPending} disabled={!email || !password} testID="giris-gonder" />
-      <Button kind="ghost" label="Hesabınız yok mu? Hesap oluşturun" onPress={() => router.replace('/hesap/kayit')} />
+      <Button
+        label={tr.account.login}
+        onPress={() => login.mutate()}
+        loading={login.isPending}
+        disabled={!email || !password}
+        testID="giris-gonder"
+      />
+      <Button
+        kind="ghost"
+        label={tr.account.toRegister}
+        onPress={() => router.replace('/hesap/kayit')}
+      />
     </Screen>
   );
 }

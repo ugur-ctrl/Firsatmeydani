@@ -2,6 +2,7 @@ import type { Booking } from '@firsatmeydani/api-client';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { formatInstantTR, formatMoney } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 import { BOOKING_STATUS_LABEL } from '@/lib/terms';
 import { MIN_TOUCH, colors, radius, spacing } from '@/theme/tokens';
 import { Badge, Row, T } from './ui';
@@ -11,7 +12,11 @@ export function BookingListItem({ booking }: { booking: Booking }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${booking.summary ?? booking.id}. Durum: ${BOOKING_STATUS_LABEL[booking.status]}. Toplam ${formatMoney(booking.total)}`}
+      accessibilityLabel={tr.bookingStatus.listA11y(
+        booking.summary ?? booking.id,
+        BOOKING_STATUS_LABEL[booking.status],
+        formatMoney(booking.total),
+      )}
       onPress={() => router.push(`/rezervasyon/${booking.id}`)}
       style={{
         minHeight: MIN_TOUCH,
@@ -26,7 +31,11 @@ export function BookingListItem({ booking }: { booking: Booking }) {
       <T variant="bodyStrong">{booking.summary ?? booking.id}</T>
       <Row wrap>
         <Badge
-          label={booking.isConfirmed ? 'Kesin rezervasyon' : BOOKING_STATUS_LABEL[booking.status]}
+          label={
+            booking.isConfirmed
+              ? tr.bookingStatus.confirmedBadge
+              : BOOKING_STATUS_LABEL[booking.status]
+          }
           tone={booking.isConfirmed ? 'success' : 'neutral'}
         />
         <T variant="small" color={colors.inkMuted}>

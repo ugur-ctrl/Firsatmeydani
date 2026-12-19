@@ -8,6 +8,7 @@ import { AIRPORTS, HOTEL_REGIONS, cityOf } from '@/data/airports';
 import { addDays, daysBetween, todayTR, type Day } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
 import { CABIN_LABEL } from '@/lib/terms';
+import { tr } from '@/i18n/tr';
 import { useRecentSearches } from '@/state/hooks';
 import { MIN_TOUCH, colors, radius, spacing } from '@/theme/tokens';
 import { flightParams, hotelParams } from './params';
@@ -36,11 +37,11 @@ export function FlightSearchForm({ now }: { now?: Date }) {
 
   const submit = () => {
     if (origin === destination) {
-      setError('Kalkış ve varış havalimanı aynı olamaz.');
+      setError(tr.search.errSameAirport);
       return;
     }
     if (date < today) {
-      setError('Kalkış tarihi bugünden önce olamaz.');
+      setError(tr.search.errPastDate);
       return;
     }
     setError(null);
@@ -63,7 +64,7 @@ export function FlightSearchForm({ now }: { now?: Date }) {
     <Card>
       <View style={{ gap: spacing.md }} testID="ucus-arama-formu">
         <SelectField
-          label="Nereden"
+          label={tr.search.from}
           valueText={`${cityOf(origin)} (${origin})`}
           open={open === 'origin'}
           onToggle={() => toggle('origin')}
@@ -81,19 +82,24 @@ export function FlightSearchForm({ now }: { now?: Date }) {
         </SelectField>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kalkış ve varışı yer değiştir"
+          accessibilityLabel={tr.search.swapA11y}
           onPress={() => {
             setOrigin(destination);
             setDestination(origin);
           }}
-          style={{ alignSelf: 'flex-end', minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: spacing.md }}
+          style={{
+            alignSelf: 'flex-end',
+            minHeight: MIN_TOUCH,
+            justifyContent: 'center',
+            paddingHorizontal: spacing.md,
+          }}
         >
           <T color={colors.primary} variant="bodyStrong">
-            ⇅ Yer değiştir
+            {tr.search.swap}
           </T>
         </Pressable>
         <SelectField
-          label="Nereye"
+          label={tr.search.to}
           valueText={`${cityOf(destination)} (${destination})`}
           open={open === 'destination'}
           onToggle={() => toggle('destination')}
@@ -115,7 +121,7 @@ export function FlightSearchForm({ now }: { now?: Date }) {
           onPick={(q) => setDate(q.start)}
         />
         <SelectField
-          label="Gidiş tarihi (tek yön)"
+          label={tr.search.departDate}
           valueText={formatDay(date)}
           open={open === 'date'}
           onToggle={() => toggle('date')}
@@ -133,11 +139,11 @@ export function FlightSearchForm({ now }: { now?: Date }) {
         </SelectField>
         <View style={{ gap: spacing.sm }}>
           <T variant="bodyStrong" accessibilityRole="header">
-            Yolcular
+            {tr.search.passengers}
           </T>
           <Stepper
-            label="Yetişkin"
-            hint="12 yaş ve üzeri"
+            label={tr.search.adult}
+            hint={tr.search.adultHint}
             value={adults}
             min={1}
             max={9 - children}
@@ -148,8 +154,8 @@ export function FlightSearchForm({ now }: { now?: Date }) {
             testID="yetiskin"
           />
           <Stepper
-            label="Çocuk"
-            hint="2–11 yaş"
+            label={tr.search.child}
+            hint={tr.search.childHint}
             value={children}
             min={0}
             max={Math.min(8, 9 - adults)}
@@ -157,8 +163,8 @@ export function FlightSearchForm({ now }: { now?: Date }) {
             testID="cocuk"
           />
           <Stepper
-            label="Bebek"
-            hint="0–1 yaş, kucakta; yetişkin sayısını aşamaz"
+            label={tr.search.infant}
+            hint={tr.search.infantHint}
             value={infants}
             min={0}
             max={adults}
@@ -167,7 +173,7 @@ export function FlightSearchForm({ now }: { now?: Date }) {
           />
         </View>
         <Segmented
-          label="Kabin"
+          label={tr.search.cabin}
           value={cabin}
           onChange={setCabin}
           options={(['ECONOMY', 'PREMIUM_ECONOMY', 'BUSINESS'] as Cabin[]).map((c) => ({
@@ -176,7 +182,7 @@ export function FlightSearchForm({ now }: { now?: Date }) {
           }))}
         />
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button label="Uçuş ara" onPress={submit} testID="ucus-ara" />
+        <Button label={tr.search.searchFlights} onPress={submit} testID="ucus-ara" />
       </View>
     </Card>
   );
@@ -199,10 +205,10 @@ export function HotelSearchForm({ now }: { now?: Date }) {
   const nights = daysBetween(checkIn, checkOut);
 
   const submit = () => {
-    if (nights < 1) return setError('Çıkış tarihi girişten sonra olmalı.');
-    if (nights > 30) return setError('En fazla 30 gece arayabilirsiniz.');
+    if (nights < 1) return setError(tr.search.errCheckout);
+    if (nights > 30) return setError(tr.search.errMaxNights);
     const babies = childAges.filter((a) => a <= 1).length;
-    if (babies > adults) return setError('0–1 yaş bebek sayısı yetişkin sayısını aşamaz.');
+    if (babies > adults) return setError(tr.search.errInfants);
     setError(null);
     const r = {
       kind: 'hotel' as const,
@@ -221,7 +227,7 @@ export function HotelSearchForm({ now }: { now?: Date }) {
     <Card>
       <View style={{ gap: spacing.md }} testID="otel-arama-formu">
         <SelectField
-          label="Bölge"
+          label={tr.search.region}
           valueText={HOTEL_REGIONS.find((r) => r.code === region)?.name ?? region}
           open={open === 'region'}
           onToggle={() => toggle('region')}
@@ -248,7 +254,7 @@ export function HotelSearchForm({ now }: { now?: Date }) {
         <Row wrap style={{ alignItems: 'flex-start' }}>
           <View style={{ flexGrow: 1, flexBasis: 200 }}>
             <SelectField
-              label="Giriş"
+              label={tr.search.checkIn}
               valueText={formatDay(checkIn)}
               open={open === 'in'}
               onToggle={() => toggle('in')}
@@ -269,8 +275,8 @@ export function HotelSearchForm({ now }: { now?: Date }) {
           </View>
           <View style={{ flexGrow: 1, flexBasis: 200 }}>
             <SelectField
-              label="Çıkış"
-              valueText={`${formatDay(checkOut)} · ${nights} gece`}
+              label={tr.search.checkOut}
+              valueText={tr.search.checkOutValue(formatDay(checkOut), nights)}
               open={open === 'out'}
               onToggle={() => toggle('out')}
               testID="cikis-sec"
@@ -291,12 +297,19 @@ export function HotelSearchForm({ now }: { now?: Date }) {
         </Row>
         <View style={{ gap: spacing.sm }}>
           <T variant="bodyStrong" accessibilityRole="header">
-            Konaklayanlar (1 oda)
+            {tr.search.guests}
           </T>
-          <Stepper label="Yetişkin" value={adults} min={1} max={4} onChange={setAdults} testID="otel-yetiskin" />
           <Stepper
-            label="Çocuk"
-            hint="0–17 yaş"
+            label={tr.search.adult}
+            value={adults}
+            min={1}
+            max={4}
+            onChange={setAdults}
+            testID="otel-yetiskin"
+          />
+          <Stepper
+            label={tr.search.hotelChild}
+            hint={tr.search.hotelChildHint}
             value={childAges.length}
             min={0}
             max={4}
@@ -306,9 +319,17 @@ export function HotelSearchForm({ now }: { now?: Date }) {
             testID="otel-cocuk"
           />
           {childAges.map((age, i) => (
-            <View key={i} style={{ paddingLeft: spacing.lg, borderLeftWidth: 2, borderLeftColor: colors.border, borderRadius: radius.sm }}>
+            <View
+              key={i}
+              style={{
+                paddingLeft: spacing.lg,
+                borderLeftWidth: 2,
+                borderLeftColor: colors.border,
+                borderRadius: radius.sm,
+              }}
+            >
               <Stepper
-                label={`${i + 1}. çocuğun yaşı`}
+                label={tr.search.childAge(i + 1)}
                 value={age}
                 min={0}
                 max={17}
@@ -319,7 +340,7 @@ export function HotelSearchForm({ now }: { now?: Date }) {
           ))}
         </View>
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button label="Otel ara" onPress={submit} testID="otel-ara" />
+        <Button label={tr.search.searchHotels} onPress={submit} testID="otel-ara" />
       </View>
     </Card>
   );

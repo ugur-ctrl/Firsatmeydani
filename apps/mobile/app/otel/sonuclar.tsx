@@ -17,6 +17,7 @@ import {
   type HotelFilters,
 } from '@/features/filters/filters';
 import { hotelRequestFromParams, type HotelParams } from '@/features/search/params';
+import { tr } from '@/i18n/tr';
 import { daysBetween } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
 import { useFavorites } from '@/state/hooks';
@@ -34,36 +35,41 @@ export default function HotelResultsScreen() {
     queryFn: ({ signal }) => api.searchHotels(req, signal),
     staleTime: 60_000,
   });
-  const groups = q.data?.hotels ?? [];
+  const groups = useMemo(() => q.data?.hotels ?? [], [q.data]);
   const filtered = useMemo(() => applyHotelFilters(groups, filters), [groups, filters]);
   const nights = daysBetween(req.checkIn, req.checkOut);
   const kids = req.occupancy.childAges ?? [];
   const active = activeHotelFilterCount(filters);
+  const title = tr.results.hotelsTitle(cityOf(req.regionCode));
   return (
     <Screen testID="otel-sonuclari">
-      <Stack.Screen options={{ title: `${cityOf(req.regionCode)} otelleri` }} />
+      <Stack.Screen options={{ title }} />
       <T variant="title" accessibilityRole="header">
-        {cityOf(req.regionCode)} otelleri
+        {title}
       </T>
       <T>
-        {formatDay(req.checkIn, { short: true })} – {formatDay(req.checkOut)} · {nights} gece ·{' '}
-        {req.occupancy.adults} yetişkin{kids.length ? `, ${kids.length} çocuk (${kids.join(', ')} yaş)` : ''}
+        {[
+          `${formatDay(req.checkIn, { short: true })} – ${formatDay(req.checkOut)}`,
+          tr.common.nights(nights),
+          tr.common.adults(req.occupancy.adults) +
+            (kids.length ? tr.results.childAgesText(kids) : ''),
+        ].join(' · ')}
       </T>
       {q.data ? <SearchMetaNotice meta={q.data.meta} /> : null}
-      {q.isLoading ? <SkeletonList label="Oteller aranıyor" /> : null}
+      {q.isLoading ? <SkeletonList label={tr.results.loadingHotels} /> : null}
       {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
       {q.data && groups.length === 0 ? (
         <EmptyState
-          title="Bu tarihlerde müsait oda bulunamadı"
-          message="Farklı tarih veya konaklayan sayısı deneyebilirsiniz."
-          action={{ label: 'Aramayı değiştir', onPress: () => router.back() }}
+          title={tr.results.noHotels}
+          message={tr.results.noHotelsHint}
+          action={{ label: tr.common.changeSearch, onPress: () => router.back() }}
         />
       ) : null}
       {groups.length > 0 ? (
         <>
           <Button
             kind="secondary"
-            label={`${showFilters ? 'Filtreleri gizle' : 'Filtreler'}${active ? ` (${active})` : ''}`}
+            label={tr.results.filtersButton(showFilters, active)}
             onPress={() => setShowFilters(!showFilters)}
             testID="filtre-ac"
           />
@@ -76,13 +82,13 @@ export default function HotelResultsScreen() {
             />
           ) : null}
           <T variant="small" accessibilityLiveRegion="polite">
-            {filtered.length} / {groups.length} tesis gösteriliyor · fiyatlar konaklamanın toplamıdır
+            {tr.results.hotelCount(filtered.length, groups.length)}
           </T>
           {filtered.length === 0 ? (
             <EmptyState
-              title="Filtrelere uyan oda yok"
-              message="Bazı filtreleri kaldırmayı deneyin."
-              action={{ label: 'Filtreleri temizle', onPress: () => setFilters(DEFAULT_HOTEL_FILTERS) }}
+              title={tr.results.noFilteredRooms}
+              message={tr.results.noFilteredHint}
+              action={{ label: tr.filters.clear, onPress: () => setFilters(DEFAULT_HOTEL_FILTERS) }}
             />
           ) : null}
           <View style={{ gap: spacing.md }}>
@@ -97,7 +103,11 @@ export default function HotelResultsScreen() {
                     offerId: o.offerId,
                     productType: 'HOTEL',
                     title: g.hotel.name,
-                    subtitle: `${o.room.name} · ${BOARD_LABELS[o.board]} · ${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut, { short: true })}`,
+                    subtitle: [
+                      o.room.name,
+                      BOARD_LABELS[o.board],
+                      `${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut, { short: true })}`,
+                    ].join(' · '),
                     totalAtSave: o.price.total,
                     savedAt: new Date().toISOString(),
                   })

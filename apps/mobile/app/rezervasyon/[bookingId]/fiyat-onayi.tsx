@@ -7,6 +7,7 @@ import { PriceChangeConfirm } from '@/components/booking';
 import { ErrorState, SkeletonList } from '@/components/states';
 import { Button, Notice, Screen } from '@/components/ui';
 import { useBooking } from '@/features/booking/useBooking';
+import { tr } from '@/i18n/tr';
 
 export default function PriceChangeScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
@@ -17,7 +18,11 @@ export default function PriceChangeScreen() {
   const accept = useMutation({
     mutationFn: () => {
       const b = booking.data!;
-      return bookingApi.acceptPriceChange(bookingId, { acceptedTotal: b.priceChange!.newTotal }, booking.guestToken);
+      return bookingApi.acceptPriceChange(
+        bookingId,
+        { acceptedTotal: b.priceChange!.newTotal },
+        booking.guestToken,
+      );
     },
     onSuccess: (b) => {
       qc.setQueryData(['booking', bookingId], b);
@@ -32,19 +37,33 @@ export default function PriceChangeScreen() {
     },
   });
 
-  if (booking.isLoading) return <Screen><SkeletonList count={1} label="Rezervasyon yükleniyor" /></Screen>;
-  if (!booking.data) return <Screen><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
+  if (booking.isLoading)
+    return (
+      <Screen>
+        <SkeletonList count={1} label={tr.bookingStatus.loadingShort} />
+      </Screen>
+    );
+  if (!booking.data)
+    return (
+      <Screen>
+        <ErrorState error={booking.error} onRetry={() => booking.refetch()} />
+      </Screen>
+    );
   const b = booking.data;
   if (b.status !== 'PRICE_CHANGED' || !b.priceChange) {
     return (
       <Screen>
-        <Notice tone="info">Bu rezervasyonda onay bekleyen bir fiyat değişikliği yok.</Notice>
-        <Button label="Rezervasyon durumuna git" onPress={() => router.replace(`/rezervasyon/${bookingId}`)} />
+        <Notice tone="info">{tr.priceChange.none}</Notice>
+        <Button
+          label={tr.priceChange.goStatus}
+          onPress={() => router.replace(`/rezervasyon/${bookingId}`)}
+        />
       </Screen>
     );
   }
   const otherError =
-    accept.error && !(accept.error instanceof ApiError && accept.error.code === 'PRICE_CHANGED_AGAIN')
+    accept.error &&
+    !(accept.error instanceof ApiError && accept.error.code === 'PRICE_CHANGED_AGAIN')
       ? accept.error
       : null;
   return (

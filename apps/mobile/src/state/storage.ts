@@ -116,7 +116,9 @@ export const guestBookings = {
     ]);
   },
   async tokenFor(bookingId: string): Promise<string | null> {
-    return (await guestBookings.list()).find((x) => x.bookingId === bookingId)?.guestAccessToken ?? null;
+    return (
+      (await guestBookings.list()).find((x) => x.bookingId === bookingId)?.guestAccessToken ?? null
+    );
   },
 };
 

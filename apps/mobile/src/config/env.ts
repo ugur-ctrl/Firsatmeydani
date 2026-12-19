@@ -6,7 +6,9 @@ export type BookingApiMode = 'mock' | 'live';
 export function parseBookingApiMode(value: string | undefined): BookingApiMode {
   if (value === undefined || value === '' || value === 'mock') return 'mock';
   if (value === 'live') return 'live';
-  throw new Error(`EXPO_PUBLIC_BOOKING_API yalnız "mock" veya "live" olabilir (gelen: "${value}").`);
+  throw new Error(
+    `EXPO_PUBLIC_BOOKING_API yalnız "mock" veya "live" olabilir (gelen: "${value}").`,
+  );
 }
 
 export const config = {

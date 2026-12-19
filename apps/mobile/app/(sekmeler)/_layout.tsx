@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { MIN_TOUCH, colors } from '@/theme/tokens';
 import { T } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 
 const icon = (glyph: string) =>
   function TabIcon({ color }: { color: unknown }) {
@@ -23,10 +24,24 @@ export default function TabsLayout() {
         headerTitleStyle: { color: colors.ink },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Ara', headerTitle: 'Fırsatmeydanı', tabBarIcon: icon('⌕') }} />
-      <Tabs.Screen name="firsatlar" options={{ title: 'Fırsatlar', headerTitle: 'Doğrulanmış fırsatlar', tabBarIcon: icon('◆') }} />
-      <Tabs.Screen name="favoriler" options={{ title: 'Favoriler', tabBarIcon: icon('♡') }} />
-      <Tabs.Screen name="hesap" options={{ title: 'Hesap', tabBarIcon: icon('●') }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: tr.tabs.search,
+          headerTitle: tr.tabs.searchHeader,
+          tabBarIcon: icon('⌕'),
+        }}
+      />
+      <Tabs.Screen
+        name="firsatlar"
+        options={{
+          title: tr.tabs.deals,
+          headerTitle: tr.tabs.dealsHeader,
+          tabBarIcon: icon('◆'),
+        }}
+      />
+      <Tabs.Screen name="favoriler" options={{ title: tr.tabs.favorites, tabBarIcon: icon('♡') }} />
+      <Tabs.Screen name="hesap" options={{ title: tr.tabs.account, tabBarIcon: icon('●') }} />
     </Tabs>
   );
 }

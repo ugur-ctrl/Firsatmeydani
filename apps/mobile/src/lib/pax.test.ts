@@ -9,7 +9,12 @@ import {
   type TravellerDraft,
 } from './pax';
 
-const base: TravellerDraft = { type: 'ADT', firstName: 'Ayşe', lastName: 'Yılmaz', birthDate: '1990-05-10' };
+const base: TravellerDraft = {
+  type: 'ADT',
+  firstName: 'Ayşe',
+  lastName: 'Yılmaz',
+  birthDate: '1990-05-10',
+};
 const ctx = { travelDate: '2027-01-15', international: false, today: '2026-12-18' };
 
 describe('yaş ↔ yolcu tipi', () => {
@@ -42,13 +47,15 @@ describe('validateTraveller', () => {
     expect(e.birthDate).toMatch(/yetişkin/);
   });
   it('bebek alanına 2 yaşındaki yolcu girilemez; 1 yaşındaki girilebilir', () => {
-    expect(validateTraveller({ ...base, type: 'INF', birthDate: '2024-12-01' }, ctx).birthDate).toMatch(/2 yaşında/);
+    expect(
+      validateTraveller({ ...base, type: 'INF', birthDate: '2024-12-01' }, ctx).birthDate,
+    ).toMatch(/2 yaşında/);
     expect(validateTraveller({ ...base, type: 'INF', birthDate: '2025-06-01' }, ctx)).toEqual({});
   });
   it('gelecekteki doğum tarihi reddedilir', () => {
-    expect(validateTraveller({ ...base, type: 'INF', birthDate: '2026-12-25' }, ctx).birthDate).toBe(
-      'Doğum tarihi gelecekte olamaz.',
-    );
+    expect(
+      validateTraveller({ ...base, type: 'INF', birthDate: '2026-12-25' }, ctx).birthDate,
+    ).toBe('Doğum tarihi gelecekte olamaz.');
   });
   it('dış hatta pasaport zorunlu ve uçuş tarihinde geçerli olmalı', () => {
     const intl = { ...ctx, international: true };
@@ -62,8 +69,15 @@ describe('validateTraveller', () => {
     );
     expect(ok).toEqual({});
     expect(
-      validateTraveller({ ...base, passportNumber: 'U12345678', passportExpiry: '2027-01-01', passportCountry: 'TR' }, intl)
-        .passportExpiry,
+      validateTraveller(
+        {
+          ...base,
+          passportNumber: 'U12345678',
+          passportExpiry: '2027-01-01',
+          passportCountry: 'TR',
+        },
+        intl,
+      ).passportExpiry,
     ).toMatch(/süresi uçuş tarihinden önce/);
   });
   it('iç hatta pasaport istenmez; TCKN verilirse algoritmayla doğrulanır', () => {

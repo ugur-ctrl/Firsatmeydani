@@ -16,6 +16,7 @@ import {
   type FlightFilters,
 } from '@/features/filters/filters';
 import { flightRequestFromParams, type FlightParams } from '@/features/search/params';
+import { tr } from '@/i18n/tr';
 import { formatDay, formatLocalTime } from '@/lib/format';
 import { useFavorites } from '@/state/hooks';
 import { spacing } from '@/theme/tokens';
@@ -32,10 +33,14 @@ export default function FlightResultsScreen() {
     queryFn: ({ signal }) => api.searchFlights(req, signal),
     staleTime: 60_000,
   });
-  const results = q.data?.results ?? [];
+  const results = useMemo(() => q.data?.results ?? [], [q.data]);
   const filtered = useMemo(() => applyFlightFilters(results, filters), [results, filters]);
   const p = req.passengers;
-  const paxText = [`${p.adults} yetişkin`, p.children ? `${p.children} çocuk` : '', p.infants ? `${p.infants} bebek` : '']
+  const paxText = [
+    tr.common.adults(p.adults),
+    p.children ? tr.common.children(p.children) : '',
+    p.infants ? tr.common.infants(p.infants) : '',
+  ]
     .filter(Boolean)
     .join(', ');
   const active = activeFlightFilterCount(filters);
@@ -46,24 +51,22 @@ export default function FlightResultsScreen() {
       <T variant="title" accessibilityRole="header">
         {cityOf(req.origin)} → {cityOf(req.destination)}
       </T>
-      <T>
-        {formatDay(req.departureDate)} · {paxText} · tek yön
-      </T>
+      <T>{[formatDay(req.departureDate), paxText, tr.common.oneWay].join(' · ')}</T>
       {q.data ? <SearchMetaNotice meta={q.data.meta} /> : null}
-      {q.isLoading ? <SkeletonList label="Uçuşlar aranıyor" /> : null}
+      {q.isLoading ? <SkeletonList label={tr.results.loadingFlights} /> : null}
       {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
       {q.data && results.length === 0 ? (
         <EmptyState
-          title="Bu tarihte uçuş bulunamadı"
-          message="Farklı bir tarih veya havalimanı deneyebilirsiniz."
-          action={{ label: 'Aramayı değiştir', onPress: () => router.back() }}
+          title={tr.results.noFlights}
+          message={tr.results.noFlightsHint}
+          action={{ label: tr.common.changeSearch, onPress: () => router.back() }}
         />
       ) : null}
       {results.length > 0 ? (
         <>
           <Button
             kind="secondary"
-            label={`${showFilters ? 'Filtreleri gizle' : 'Filtreler'}${active ? ` (${active})` : ''}`}
+            label={tr.results.filtersButton(showFilters, active)}
             onPress={() => setShowFilters(!showFilters)}
             testID="filtre-ac"
           />
@@ -76,13 +79,16 @@ export default function FlightResultsScreen() {
             />
           ) : null}
           <T variant="small" accessibilityLiveRegion="polite">
-            {filtered.length} / {results.length} uçuş gösteriliyor · en düşük toplam fiyata göre
+            {tr.results.flightCount(filtered.length, results.length)}
           </T>
           {filtered.length === 0 ? (
             <EmptyState
-              title="Filtrelere uyan uçuş yok"
-              message="Bazı filtreleri kaldırmayı deneyin."
-              action={{ label: 'Filtreleri temizle', onPress: () => setFilters(DEFAULT_FLIGHT_FILTERS) }}
+              title={tr.results.noFilteredFlights}
+              message={tr.results.noFilteredHint}
+              action={{
+                label: tr.filters.clear,
+                onPress: () => setFilters(DEFAULT_FLIGHT_FILTERS),
+              }}
             />
           ) : null}
           <View style={{ gap: spacing.md }}>
@@ -97,7 +103,11 @@ export default function FlightResultsScreen() {
                     offerId: r.offerId,
                     productType: 'FLIGHT',
                     title: `${cityOf(r.itinerary.origin)} → ${cityOf(r.itinerary.destination)}`,
-                    subtitle: `${formatDay(r.itinerary.departureLocal)} ${formatLocalTime(r.itinerary.departureLocal)} · ${r.fare.fareFamily} · ${paxText}`,
+                    subtitle: [
+                      `${formatDay(r.itinerary.departureLocal)} ${formatLocalTime(r.itinerary.departureLocal)}`,
+                      r.fare.fareFamily,
+                      paxText,
+                    ].join(' · '),
                     totalAtSave: r.price.total,
                     savedAt: new Date().toISOString(),
                   })

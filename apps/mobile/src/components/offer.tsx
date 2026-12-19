@@ -6,12 +6,10 @@ import type {
   ProviderRef,
 } from '@firsatmeydani/api-client';
 import { View } from 'react-native';
+import { tr } from '@/i18n/tr';
 import { formatDay, formatInstantTR, formatMoney, formatVerifiedAgo } from '@/lib/format';
-import { PAX_LABEL } from '@/lib/pax';
 import { colors, spacing } from '@/theme/tokens';
 import { Badge, Row, T } from './ui';
-
-const PAX_SHORT = { ADT: 'Yetişkin', CHD: 'Çocuk', INF: 'Bebek' } as const;
 
 /**
  * Fiyat kartı: toplam (vergi ve zorunlu ücretler dahil) + kırılım.
@@ -42,7 +40,12 @@ export function PriceBreakdown({
       accessible={compact}
       accessibilityLabel={
         compact
-          ? `Toplam ${total}, vergi ve servis bedeli dahil. Taban ücret ${formatMoney(price.base)}, vergiler ${formatMoney(price.taxes)}, servis ve zorunlu ücretler ${formatMoney(price.fees)}.`
+          ? tr.price.a11ySummary(
+              total,
+              formatMoney(price.base),
+              formatMoney(price.taxes),
+              formatMoney(price.fees),
+            )
           : undefined
       }
     >
@@ -50,37 +53,48 @@ export function PriceBreakdown({
         {total}
       </T>
       <T variant="small" color={colors.inkMuted}>
-        Toplam fiyat · vergi ve servis bedeli dahil
+        {tr.common.totalInclusive}
       </T>
       {compact ? (
         <T variant="small" color={colors.inkMuted} testID={`${testID}-kisa-kirilim`}>
-          Taban {formatMoney(price.base)} · Vergi {formatMoney(price.taxes)} · Servis/ücret{' '}
-          {formatMoney(price.fees)}
+          {tr.price.compactLine(
+            formatMoney(price.base),
+            formatMoney(price.taxes),
+            formatMoney(price.fees),
+          )}
         </T>
       ) : (
         <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-          {line('Taban ücret', price.base, 'taban')}
-          {line('Vergiler', price.taxes, 'vergi')}
-          {line('Servis bedeli ve zorunlu ücretler', price.fees, 'ucret')}
+          {line(tr.price.base, price.base, 'taban')}
+          {line(tr.price.taxes, price.taxes, 'vergi')}
+          {line(tr.price.fees, price.fees, 'ucret')}
           <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="bodyStrong">Toplam</T>
+            <T variant="bodyStrong">{tr.price.total}</T>
             <T variant="bodyStrong">{total}</T>
           </Row>
           {price.perPassenger.length > 0 ? (
             <View style={{ marginTop: spacing.xs, gap: spacing.xxs }}>
               {price.perPassenger.map((p) => (
                 <T key={p.type} variant="small" color={colors.inkMuted}>
-                  {p.count} × {PAX_SHORT[p.type]} ({PAX_LABEL[p.type].replace(/^[^(]*\(|\)$/g, '')}):{' '}
-                  {formatMoney(p.unitTotal)} / kişi = {formatMoney(p.total)}
+                  {tr.price.perPassenger(
+                    p.count,
+                    tr.pax.short[p.type],
+                    tr.pax.ages[p.type],
+                    formatMoney(p.unitTotal),
+                    formatMoney(p.total),
+                  )}
                 </T>
               ))}
             </View>
           ) : null}
           {price.fx ? (
             <T variant="small" color={colors.inkMuted} testID={`${testID}-kur`}>
-              Sağlayıcı fiyatı {formatMoney(price.providerPrice.total)}; TL karşılığı MOCK kur
-              tablosuyla hesaplandı (1 {price.fx.from} = {price.fx.rate} TL, {formatDay(price.fx.asOf)}).
-              Gerçek piyasa kuru değildir.
+              {tr.price.fx(
+                formatMoney(price.providerPrice.total),
+                price.fx.from,
+                price.fx.rate,
+                formatDay(price.fx.asOf),
+              )}
             </T>
           ) : null}
         </View>
@@ -90,7 +104,7 @@ export function PriceBreakdown({
 }
 
 function referenceUnitText(ref: DealReference): string {
-  return ref.unit === 'ADULT_FARE' ? '1 yetişkin bileti' : 'gecelik fiyat';
+  return ref.unit === 'ADULT_FARE' ? tr.deal.unitAdult : tr.deal.unitNightly;
 }
 
 /**
@@ -113,7 +127,7 @@ export function DealBadge({
   testID?: string;
 }) {
   if (deal.verifiedDeal !== true || !deal.reference) {
-    return <Badge label="Güncel teklif" tone="neutral" testID={`${testID}-guncel`} />;
+    return <Badge label={tr.deal.current} tone="neutral" testID={`${testID}-guncel`} />;
   }
   const ref = deal.reference;
   const diff =
@@ -122,24 +136,35 @@ export function DealBadge({
       : null;
   return (
     <View style={{ gap: spacing.xs }} testID={`${testID}-dogrulanmis`}>
-      <Badge label="Doğrulanmış fırsat" tone="deal" />
+      <Badge label={tr.deal.verified} tone="deal" />
       {diff !== null && diff > 0 ? (
         <T variant="bodyStrong" color={colors.deal}>
-          Son 30 günün referans fiyatından {formatMoney({ amountMinor: diff, currency: ref.displayPrice.currency })}{' '}
-          düşük ({referenceUnitText(ref)})
+          {tr.deal.belowReference(
+            formatMoney({ amountMinor: diff, currency: ref.displayPrice.currency }),
+            referenceUnitText(ref),
+          )}
         </T>
       ) : null}
       {compact ? (
         <T variant="small" color={colors.inkMuted}>
-          Referans: {formatMoney(ref.displayPrice)} · {ref.observationCount} gözlem ·{' '}
-          {formatDay(ref.windowStart, { short: true })}–{formatDay(ref.windowEnd, { short: true })}
+          {tr.deal.referenceShort(
+            formatMoney(ref.displayPrice),
+            ref.observationCount,
+            formatDay(ref.windowStart, { short: true }),
+            formatDay(ref.windowEnd, { short: true }),
+          )}
         </T>
       ) : (
         <T variant="small" color={colors.inkMuted} testID={`${testID}-kaynak`}>
-          Referans fiyat {formatMoney(ref.displayPrice)} ({referenceUnitText(ref)}): Fırsatmeydanı iç
-          fiyat gözlemlerinin 30 günlük medyanı — {ref.observationCount} gözlem, {ref.distinctDays}{' '}
-          farklı gün, {formatDay(ref.windowStart)} – {formatDay(ref.windowEnd)}. Son gözlem:{' '}
-          {formatInstantTR(ref.lastObservedAt)}.
+          {tr.deal.referenceLong(
+            formatMoney(ref.displayPrice),
+            referenceUnitText(ref),
+            ref.observationCount,
+            ref.distinctDays,
+            formatDay(ref.windowStart),
+            formatDay(ref.windowEnd),
+            formatInstantTR(ref.lastObservedAt),
+          )}
         </T>
       )}
     </View>
@@ -159,11 +184,11 @@ export function ProviderLine({
   return (
     <Row wrap>
       <T variant="small" color={colors.inkMuted}>
-        Sağlayıcı: {provider.name}
+        {tr.common.providerLabel(provider.name)}
       </T>
-      {provider.mock ? <Badge label="Mock sağlayıcı (test verisi)" tone="mock" /> : null}
+      {provider.mock ? <Badge label={tr.common.mockProvider} tone="mock" /> : null}
       <T variant="small" color={colors.inkMuted} testID="son-dogrulama">
-        · Fiyat {formatVerifiedAgo(lastVerifiedAt, now)}
+        {tr.common.priceVerified(formatVerifiedAgo(lastVerifiedAt, now))}
       </T>
     </Row>
   );

@@ -1,4 +1,5 @@
 import type { Board, FlightResult, HotelGroup, RoomResult } from '@firsatmeydani/api-client';
+import { tr } from '@/i18n/tr';
 import { localHour } from '@/lib/format';
 
 /* ------------------------------- Uçuş ------------------------------- */
@@ -6,10 +7,10 @@ import { localHour } from '@/lib/format';
 export type DepartureBand = 'gece' | 'sabah' | 'ogle' | 'aksam';
 
 export const DEPARTURE_BANDS: { id: DepartureBand; label: string; from: number; to: number }[] = [
-  { id: 'gece', label: 'Gece (00–06)', from: 0, to: 6 },
-  { id: 'sabah', label: 'Sabah (06–12)', from: 6, to: 12 },
-  { id: 'ogle', label: 'Öğleden sonra (12–18)', from: 12, to: 18 },
-  { id: 'aksam', label: 'Akşam (18–24)', from: 18, to: 24 },
+  { id: 'gece', label: tr.filters.bands.gece, from: 0, to: 6 },
+  { id: 'sabah', label: tr.filters.bands.sabah, from: 6, to: 12 },
+  { id: 'ogle', label: tr.filters.bands.ogle, from: 12, to: 18 },
+  { id: 'aksam', label: tr.filters.bands.aksam, from: 18, to: 24 },
 ];
 
 export interface FlightFilters {
@@ -64,18 +65,12 @@ export function activeFlightFilterCount(f: FlightFilters): number {
 export type CancellationFilter = 'FREE' | 'PARTIAL' | 'NON_REFUNDABLE';
 
 export const CANCELLATION_OPTIONS: { id: CancellationFilter; label: string }[] = [
-  { id: 'FREE', label: 'Ücretsiz iptal' },
-  { id: 'PARTIAL', label: 'Kısmi iade' },
-  { id: 'NON_REFUNDABLE', label: 'İade edilemez' },
+  { id: 'FREE', label: tr.filters.cancellationOptions.FREE },
+  { id: 'PARTIAL', label: tr.filters.cancellationOptions.PARTIAL },
+  { id: 'NON_REFUNDABLE', label: tr.filters.cancellationOptions.NON_REFUNDABLE },
 ];
 
-export const BOARD_LABELS: Record<Board, string> = {
-  ROOM_ONLY: 'Yalnız oda',
-  BED_AND_BREAKFAST: 'Oda + kahvaltı',
-  HALF_BOARD: 'Yarım pansiyon',
-  FULL_BOARD: 'Tam pansiyon',
-  ALL_INCLUSIVE: 'Her şey dahil',
-};
+export const BOARD_LABELS: Record<Board, string> = tr.boards;
 
 export interface HotelFilters {
   maxTotalMinor: number | null;

@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineBanner } from '@/components/states';
 import { AuthProvider } from '@/state/auth';
+import { tr } from '@/i18n/tr';
 import { useOnline } from '@/state/network';
 import { colors } from '@/theme/tokens';
 
@@ -38,23 +39,47 @@ export default function RootLayout() {
                 headerTintColor: colors.primary,
                 headerTitleStyle: { color: colors.ink },
                 contentStyle: { backgroundColor: colors.background },
-                headerBackTitle: 'Geri',
+                headerBackTitle: tr.common.back,
               }}
             >
-              <Stack.Screen name="(sekmeler)" options={{ headerShown: false, title: 'Fırsatmeydanı' }} />
-              <Stack.Screen name="ucus/sonuclar" options={{ title: 'Uçuş sonuçları' }} />
-              <Stack.Screen name="otel/sonuclar" options={{ title: 'Otel sonuçları' }} />
-              <Stack.Screen name="teklif/[offerId]" options={{ title: 'Teklif detayı' }} />
-              <Stack.Screen name="rezervasyon/bilgiler/[offerId]" options={{ title: 'Yolcu ve iletişim bilgileri' }} />
-              <Stack.Screen name="rezervasyon/[bookingId]/index" options={{ title: 'Rezervasyon durumu' }} />
-              <Stack.Screen name="rezervasyon/[bookingId]/fiyat-onayi" options={{ title: 'Fiyat değişikliği' }} />
-              <Stack.Screen name="rezervasyon/[bookingId]/odeme" options={{ title: 'Ödeme' }} />
-              <Stack.Screen name="rezervasyon/[bookingId]/iptal" options={{ title: 'İptal veya değişiklik' }} />
-              <Stack.Screen name="odeme/sandbox/[sessionId]" options={{ title: 'Sandbox ödeme (mock)' }} />
-              <Stack.Screen name="hesap/giris" options={{ title: 'Giriş yap' }} />
-              <Stack.Screen name="hesap/kayit" options={{ title: 'Hesap oluştur' }} />
-              <Stack.Screen name="hesap/bildirimler" options={{ title: 'Bildirimler' }} />
-              <Stack.Screen name="hesap/gelistirici" options={{ title: 'Mock senaryoları' }} />
+              <Stack.Screen
+                name="(sekmeler)"
+                options={{ headerShown: false, title: tr.brand.name }}
+              />
+              <Stack.Screen name="ucus/sonuclar" options={{ title: tr.screens.flightResults }} />
+              <Stack.Screen name="otel/sonuclar" options={{ title: tr.screens.hotelResults }} />
+              <Stack.Screen name="teklif/[offerId]" options={{ title: tr.screens.offer }} />
+              <Stack.Screen
+                name="rezervasyon/bilgiler/[offerId]"
+                options={{ title: tr.screens.travellers }}
+              />
+              <Stack.Screen
+                name="rezervasyon/[bookingId]/index"
+                options={{ title: tr.screens.bookingStatus }}
+              />
+              <Stack.Screen
+                name="rezervasyon/[bookingId]/fiyat-onayi"
+                options={{ title: tr.screens.priceChange }}
+              />
+              <Stack.Screen
+                name="rezervasyon/[bookingId]/odeme"
+                options={{ title: tr.screens.payment }}
+              />
+              <Stack.Screen
+                name="rezervasyon/[bookingId]/iptal"
+                options={{ title: tr.screens.cancellation }}
+              />
+              <Stack.Screen
+                name="odeme/sandbox/[sessionId]"
+                options={{ title: tr.screens.sandbox }}
+              />
+              <Stack.Screen name="hesap/giris" options={{ title: tr.screens.login }} />
+              <Stack.Screen name="hesap/kayit" options={{ title: tr.screens.register }} />
+              <Stack.Screen
+                name="hesap/bildirimler"
+                options={{ title: tr.screens.notifications }}
+              />
+              <Stack.Screen name="hesap/gelistirici" options={{ title: tr.screens.developer }} />
             </Stack>
           </OnlineGate>
         </AuthProvider>

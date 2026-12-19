@@ -2,6 +2,7 @@ import type { FlightResult, HotelGroup, Money, RoomResult } from '@firsatmeydani
 import { Pressable, StyleSheet, View } from 'react-native';
 import { cityOf } from '@/data/airports';
 import { BOARD_LABELS } from '@/features/filters/filters';
+import { tr } from '@/i18n/tr';
 import { formatDuration, formatLocalTime, formatMoney } from '@/lib/format';
 import {
   baggageText,
@@ -30,7 +31,7 @@ export function FavoriteButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={active ? `${label} favorilerden çıkar` : `${label} favorilere ekle`}
+      accessibilityLabel={active ? tr.common.favRemove(label) : tr.common.favAdd(label)}
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={s.fav}
@@ -65,7 +66,11 @@ export function FlightCard({
       <Row style={{ alignItems: 'flex-start' }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${title}, ${stopsText(it.stops)}, toplam ${formatMoney(result.price.total)}. Ayrıntılar`}
+          accessibilityLabel={tr.cards.flightA11y(
+            title,
+            stopsText(it.stops),
+            formatMoney(result.price.total),
+          )}
           onPress={onPress}
           style={s.flex}
           testID={`ucus-${result.offerId}`}
@@ -89,14 +94,18 @@ export function FlightCard({
           </T>
         </Pressable>
         {onToggleFavorite ? (
-          <FavoriteButton active={!!favorite} onPress={onToggleFavorite} label="Uçuşu" />
+          <FavoriteButton
+            active={!!favorite}
+            onPress={onToggleFavorite}
+            label={tr.favorites.flightWhat}
+          />
         ) : null}
       </Row>
       <DealBadge deal={result.deal} currentUnit={adultUnit(result)} compact />
       <PriceBreakdown price={result.price} compact testID={`fiyat-${result.offerId}`} />
       <ProviderLine provider={result.provider} lastVerifiedAt={result.lastVerifiedAt} now={now} />
       {result.seatsLeft !== null && result.seatsLeft <= 3 ? (
-        <Badge label={`Bu fiyattan son ${result.seatsLeft} koltuk (sağlayıcı bildirimi)`} tone="warning" />
+        <Badge label={tr.terms.seatsLeft(result.seatsLeft)} tone="warning" />
       ) : null}
     </Card>
   );
@@ -115,15 +124,22 @@ export function RoomOfferRow({
     <View style={s.room}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${offer.room.name}, ${BOARD_LABELS[offer.board]}, toplam ${formatMoney(offer.price.total)}. Ayrıntılar`}
+        accessibilityLabel={tr.cards.roomA11y(
+          offer.room.name,
+          BOARD_LABELS[offer.board],
+          formatMoney(offer.price.total),
+        )}
         onPress={onPress}
         testID={`oda-${offer.offerId}`}
         style={{ gap: spacing.xs }}
       >
         <T variant="bodyStrong">{offer.room.name}</T>
         <T variant="small">
-          {BOARD_LABELS[offer.board]} · {offer.stay.nights} gece · gecelik{' '}
-          {formatMoney(offer.nightly)}
+          {tr.cards.roomLine(
+            BOARD_LABELS[offer.board],
+            offer.stay.nights,
+            formatMoney(offer.nightly),
+          )}
         </T>
         <T variant="small">{hotelCancellationText(offer.cancellation)}</T>
       </Pressable>
@@ -136,7 +152,7 @@ export function RoomOfferRow({
 
 export function Stars({ count }: { count: number }) {
   return (
-    <T accessibilityLabel={`${count} yıldızlı`} color={colors.warningText}>
+    <T accessibilityLabel={tr.common.stars(count)} color={colors.warningText}>
       {'★'.repeat(count)}
       <T color={colors.border}>{'★'.repeat(5 - count)}</T>
     </T>
@@ -170,17 +186,17 @@ export function HotelCard({
             <T variant="small" color={colors.inkMuted}>
               {h.city}
             </T>
-            {h.mock ? <Badge label="Kurgusal tesis (mock)" tone="mock" /> : null}
+            {h.mock ? <Badge label={tr.common.mockHotel} tone="mock" /> : null}
           </Row>
           <T variant="small" color={colors.inkMuted}>
-            En uygun: {formatMoney(group.cheapestTotal)} (toplam, vergiler dahil)
+            {tr.cards.cheapest(formatMoney(group.cheapestTotal))}
           </T>
         </View>
         {onToggleFavorite ? (
           <FavoriteButton
             active={!!isFavorite?.(first.offerId)}
             onPress={() => onToggleFavorite(first)}
-            label="En uygun odayı"
+            label={tr.favorites.roomWhat}
           />
         ) : null}
       </Row>

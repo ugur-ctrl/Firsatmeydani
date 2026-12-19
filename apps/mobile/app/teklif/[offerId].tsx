@@ -1,4 +1,9 @@
-import type { FlightOfferDetail, HotelOfferDetail, OfferDetail, RepriceResponse } from '@firsatmeydani/api-client';
+import type {
+  FlightOfferDetail,
+  HotelOfferDetail,
+  OfferDetail,
+  RepriceResponse,
+} from '@firsatmeydani/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -9,8 +14,15 @@ import { ErrorState, SkeletonList } from '@/components/states';
 import { Badge, Button, Card, Divider, Notice, Row, Screen, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import { BOARD_LABELS } from '@/features/filters/filters';
-import { formatDay, formatDuration, formatLocalTime, formatMoney, formatVerifiedAgo } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 import { userMessage } from '@/lib/errors';
+import {
+  formatDay,
+  formatDuration,
+  formatLocalTime,
+  formatMoney,
+  formatVerifiedAgo,
+} from '@/lib/format';
 import {
   CABIN_LABEL,
   baggageText,
@@ -26,6 +38,13 @@ function FlightDetail({ d }: { d: FlightOfferDetail }) {
   const o = d.offer;
   const it = o.itinerary;
   const p = o.passengers;
+  const pax = [
+    tr.common.adults(p.adults),
+    p.children ? tr.common.children(p.children) : '',
+    p.infants ? tr.common.infants(p.infants) : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <>
       <Card>
@@ -33,26 +52,40 @@ function FlightDetail({ d }: { d: FlightOfferDetail }) {
           {cityOf(it.origin)} → {cityOf(it.destination)}
         </T>
         <T>
-          {formatDay(it.departureLocal)} · {stopsText(it.stops)} · toplam {formatDuration(it.durationMinutes)}
+          {tr.offer.itinerary(
+            formatDay(it.departureLocal),
+            stopsText(it.stops),
+            formatDuration(it.durationMinutes),
+          )}
         </T>
         {it.segments.map((s, i) => (
           <View key={`${s.flightNumber}-${i}`} style={{ gap: spacing.xxs, marginTop: spacing.sm }}>
             <T variant="bodyStrong">
-              {formatLocalTime(s.departureLocal)} {s.origin} → {formatLocalTime(s.arrivalLocal)} {s.destination}
-              {s.arrivalLocal.slice(0, 10) !== s.departureLocal.slice(0, 10) ? ' (+1 gün)' : ''}
+              {formatLocalTime(s.departureLocal)} {s.origin} → {formatLocalTime(s.arrivalLocal)}{' '}
+              {s.destination}
+              {s.arrivalLocal.slice(0, 10) !== s.departureLocal.slice(0, 10)
+                ? tr.offer.nextDay
+                : ''}
             </T>
             <T variant="small" color={colors.inkMuted}>
-              {s.carrierName} · {s.flightNumber} · {formatDuration(s.durationMinutes)} · saatler yerel
+              {tr.offer.segmentLine(
+                s.carrierName,
+                s.flightNumber,
+                formatDuration(s.durationMinutes),
+              )}
             </T>
             {i < it.segments.length - 1 ? (
-              <Badge label={`Aktarma: ${cityOf(s.destination)} (${s.destination})`} tone="warning" />
+              <Badge
+                label={tr.offer.connection(cityOf(s.destination), s.destination)}
+                tone="warning"
+              />
             ) : null}
           </View>
         ))}
       </Card>
       <Card>
         <T variant="heading" accessibilityRole="header">
-          Tarife ve koşullar
+          {tr.offer.fareTitle}
         </T>
         <T>
           {CABIN_LABEL[o.fare.cabin]} · {o.fare.fareFamily}
@@ -61,8 +94,7 @@ function FlightDetail({ d }: { d: FlightOfferDetail }) {
         <T testID="iade-kosulu">{flightRefundText(o.fare)}</T>
         <T>{flightChangeText(o.fare)}</T>
         <T variant="small" color={colors.inkMuted}>
-          Yolcular: {p.adults} yetişkin{p.children ? `, ${p.children} çocuk` : ''}
-          {p.infants ? `, ${p.infants} bebek` : ''}
+          {tr.offer.passengersLine(pax)}
         </T>
       </Card>
     </>
@@ -71,11 +103,12 @@ function FlightDetail({ d }: { d: FlightOfferDetail }) {
 
 function HotelDetail({ d }: { d: HotelOfferDetail }) {
   const o = d.offer;
+  const kids = o.occupancy.childAges;
   return (
     <>
       <Card>
         <T variant="title" accessibilityRole="header">
-          {d.hotel?.name ?? 'Otel'}
+          {d.hotel?.name ?? tr.offer.hotelFallback}
         </T>
         {d.hotel ? (
           <Row wrap>
@@ -83,25 +116,28 @@ function HotelDetail({ d }: { d: HotelOfferDetail }) {
             <T variant="small" color={colors.inkMuted}>
               {d.hotel.city}
             </T>
-            {d.hotel.mock ? <Badge label="Kurgusal tesis (mock)" tone="mock" /> : null}
+            {d.hotel.mock ? <Badge label={tr.common.mockHotel} tone="mock" /> : null}
           </Row>
         ) : null}
         <T variant="bodyStrong">{o.room.name}</T>
         <T>
-          {BOARD_LABELS[o.board]} · {formatDay(o.stay.checkIn, { short: true })} – {formatDay(o.stay.checkOut)} ·{' '}
-          {o.stay.nights} gece · gecelik {formatMoney(o.nightly)}
+          {[
+            BOARD_LABELS[o.board],
+            `${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut)}`,
+            tr.offer.stayLine(o.stay.nights, formatMoney(o.nightly)),
+          ].join(' · ')}
         </T>
         <T variant="small" color={colors.inkMuted}>
-          {o.occupancy.adults} yetişkin
-          {o.occupancy.childAges.length ? `, ${o.occupancy.childAges.length} çocuk (${o.occupancy.childAges.join(', ')} yaş)` : ''}
+          {tr.common.adults(o.occupancy.adults)}
+          {kids.length ? tr.results.childAgesText(kids) : ''}
         </T>
         {d.hotel?.amenities.length ? (
-          <T variant="small">Olanaklar: {d.hotel.amenities.join(', ')}</T>
+          <T variant="small">{tr.offer.amenities(d.hotel.amenities.join(', '))}</T>
         ) : null}
       </Card>
       <Card>
         <T variant="heading" accessibilityRole="header">
-          İptal koşulu
+          {tr.offer.cancellationTitle}
         </T>
         <T testID="iade-kosulu">{hotelCancellationText(o.cancellation)}</T>
       </Card>
@@ -113,23 +149,24 @@ function RepriceResult({ r }: { r: RepriceResponse }) {
   if (r.status === 'CONFIRMED')
     return (
       <Notice tone="success" testID="reprice-sonuc">
-        Fiyat sağlayıcıda az önce teyit edildi; değişiklik yok.
+        {tr.offer.repriceConfirmed}
       </Notice>
     );
   if (r.status === 'SOLD_OUT')
     return (
       <Notice tone="danger" testID="reprice-sonuc">
-        Bu teklif için yer kalmadı. Lütfen başka bir seçenek seçin.
+        {tr.offer.repriceSoldOut}
       </Notice>
     );
   return (
     <Notice tone="warning" testID="reprice-sonuc">
       <T color={colors.warningText} variant="bodyStrong">
-        Fiyat değişti: {formatMoney(r.previousPrice)} → {r.currentPrice ? formatMoney(r.currentPrice) : '—'}
+        {tr.offer.repriceChanged(
+          formatMoney(r.previousPrice),
+          r.currentPrice ? formatMoney(r.currentPrice) : '—',
+        )}
       </T>
-      <T color={colors.warningText}>
-        Devam ederseniz rezervasyon adımında yeni tutarı ayrıca onaylamanız istenecek.
-      </T>
+      <T color={colors.warningText}>{tr.offer.repriceChangedHint}</T>
     </Notice>
   );
 }
@@ -147,12 +184,21 @@ export default function OfferScreen() {
     },
   });
 
-  if (q.isLoading) return <Screen><SkeletonList count={2} label="Teklif yükleniyor" /></Screen>;
+  if (q.isLoading)
+    return (
+      <Screen>
+        <SkeletonList count={2} label={tr.offer.loading} />
+      </Screen>
+    );
   if (q.error || !q.data)
     return (
       <Screen>
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
-        <Button kind="secondary" label="Aramaya dön" onPress={() => router.replace('/')} />
+        <Button
+          kind="secondary"
+          label={tr.common.backToSearch}
+          onPress={() => router.replace('/')}
+        />
       </Screen>
     );
   const d = q.data;
@@ -161,16 +207,19 @@ export default function OfferScreen() {
   const title =
     d.productType === 'FLIGHT'
       ? `${cityOf(d.offer.itinerary.origin)} → ${cityOf(d.offer.itinerary.destination)}`
-      : (d.hotel?.name ?? 'Otel');
+      : (d.hotel?.name ?? tr.offer.hotelFallback);
   const currentUnit = d.productType === 'FLIGHT' ? adultUnit(d.offer) : d.offer.nightly;
 
   return (
     <Screen testID="teklif-detayi">
       <Row style={{ justifyContent: 'space-between' }}>
-        <Badge label={d.productType === 'FLIGHT' ? 'Uçuş teklifi' : 'Otel teklifi'} tone="info" />
+        <Badge
+          label={d.productType === 'FLIGHT' ? tr.offer.flightBadge : tr.offer.hotelBadge}
+          tone="info"
+        />
         <FavoriteButton
           active={fav.isFavorite(o.offerId)}
-          label="Teklifi"
+          label={tr.favorites.offerWhat}
           onPress={() =>
             fav.toggle({
               offerId: o.offerId,
@@ -188,14 +237,13 @@ export default function OfferScreen() {
       </Row>
       {d.stale ? (
         <Notice tone="warning" testID="stale-uyari">
-          Bu fiyat 15 dakikadan eski veya süresi doldu. Devam etmeden önce fiyatı doğrulayın; rezervasyon
-          adımında da sağlayıcıda yeniden teyit edilir.
+          {tr.offer.stale}
         </Notice>
       ) : null}
       {d.productType === 'FLIGHT' ? <FlightDetail d={d} /> : <HotelDetail d={d} />}
       <Card>
         <T variant="heading" accessibilityRole="header">
-          Fiyat
+          {tr.offer.priceTitle}
         </T>
         <DealBadge deal={o.deal} currentUnit={currentUnit} />
         <Divider />
@@ -203,7 +251,7 @@ export default function OfferScreen() {
         <ProviderLine provider={o.provider} lastVerifiedAt={o.lastVerifiedAt} />
         <Button
           kind="secondary"
-          label="Fiyatı şimdi doğrula"
+          label={tr.offer.verifyNow}
           onPress={() => reprice.mutate()}
           loading={reprice.isPending}
           testID="fiyat-dogrula"
@@ -214,31 +262,37 @@ export default function OfferScreen() {
       {d.rules ? (
         <Card>
           <T variant="heading" accessibilityRole="header">
-            Kurallar
+            {tr.offer.rulesTitle}
           </T>
           {d.rules.lines.map((l) => (
             <T key={l}>• {l}</T>
           ))}
           <T variant="small" color={colors.inkMuted}>
-            Kaynak: {d.rules.source === 'PROVIDER' ? 'sağlayıcı (mock)' : 'teklif verisinden türetildi (sağlayıcı kural metni sunmuyor)'}
+            {d.rules.source === 'PROVIDER'
+              ? tr.offer.rulesSourceProvider
+              : tr.offer.rulesSourceCanonical}
           </T>
         </Card>
       ) : null}
       {o.alternatives.length ? (
         <Card>
           <T variant="heading" accessibilityRole="header">
-            Aynı ürün, diğer sağlayıcılar
+            {tr.offer.alternativesTitle}
           </T>
           {o.alternatives.map((a) => (
             <T key={a.offerId} variant="small">
-              {a.provider.name}
-              {a.provider.mock ? ' (mock)' : ''}: {formatMoney(a.total)} · {formatVerifiedAgo(a.lastVerifiedAt)}
+              {tr.offer.alternative(
+                a.provider.name,
+                a.provider.mock,
+                formatMoney(a.total),
+                formatVerifiedAgo(a.lastVerifiedAt),
+              )}
             </T>
           ))}
         </Card>
       ) : null}
       <Button
-        label={d.productType === 'FLIGHT' ? 'Yolcu bilgilerine geç' : 'Konuk bilgilerine geç'}
+        label={d.productType === 'FLIGHT' ? tr.offer.continueFlight : tr.offer.continueHotel}
         onPress={() => router.push(`/rezervasyon/bilgiler/${o.offerId}`)}
         disabled={soldOut}
         testID="devam-et"

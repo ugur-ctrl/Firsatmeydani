@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { tr } from '@/i18n/tr';
 import { toUserError } from '@/lib/errors';
 import { colors, radius, spacing } from '@/theme/tokens';
 import { Button, Card, Notice, T } from './ui';
@@ -9,7 +10,13 @@ function Bar({ width, height = 14 }: { width: `${number}%`; height?: number }) {
 }
 
 /** Yükleme iskeleti: içerik yerleşimini taklit eder, ekran okuyucuya tek "yükleniyor" duyurusu verir. */
-export function SkeletonList({ count = 3, label = 'Sonuçlar yükleniyor' }: { count?: number; label?: string }) {
+export function SkeletonList({
+  count = 3,
+  label = tr.states.loadingResults,
+}: {
+  count?: number;
+  label?: string;
+}) {
   const opacity = useRef(new Animated.Value(0.5)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -24,7 +31,8 @@ export function SkeletonList({ count = 3, label = 'Sonuçlar yükleniyor' }: { c
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label} testID="yukleniyor">
       <T variant="small" color={colors.inkMuted} style={{ marginBottom: spacing.sm }}>
-        {label}…
+        {label}
+        {tr.common.loadingSuffix}
       </T>
       <Animated.View style={{ opacity, gap: spacing.md }}>
         {Array.from({ length: count }, (_, i) => (
@@ -76,7 +84,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
           • {d}
         </T>
       ))}
-      {onRetry ? <Button kind="secondary" label="Tekrar dene" onPress={onRetry} /> : null}
+      {onRetry ? <Button kind="secondary" label={tr.common.retry} onPress={onRetry} /> : null}
     </Notice>
   );
 }
@@ -85,7 +93,7 @@ export function OfflineBanner() {
   return (
     <View style={s.offline} accessibilityLiveRegion="assertive" role="alert" testID="cevrimdisi">
       <T variant="bodyStrong" color={colors.inkInverse}>
-        Çevrimdışısınız. Arama ve rezervasyon için internet bağlantısı gerekiyor.
+        {tr.network.offline}
       </T>
     </View>
   );

@@ -6,6 +6,7 @@ import { Button, Card, Row, Screen, Segmented, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import { flightParams, hotelParams } from '@/features/search/params';
 import { FlightSearchForm, HotelSearchForm } from '@/features/search/SearchForms';
+import { tr } from '@/i18n/tr';
 import { todayTR } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
 import { useRecentSearches } from '@/state/hooks';
@@ -15,10 +16,10 @@ import { colors, spacing } from '@/theme/tokens';
 function describe(r: RecentSearch): string {
   if (r.kind === 'flight') {
     const pax = r.adults + r.children + r.infants;
-    return `${cityOf(r.origin)} → ${cityOf(r.destination)} · ${formatDay(r.date, { short: true })} · ${pax} yolcu`;
+    return `${cityOf(r.origin)} → ${cityOf(r.destination)} · ${formatDay(r.date, { short: true })} · ${tr.common.passengers(pax)}`;
   }
   const guests = r.adults + r.childAges.length;
-  return `${cityOf(r.region)} oteli · ${formatDay(r.checkIn, { short: true })} – ${formatDay(r.checkOut, { short: true })} · ${guests} kişi`;
+  return `${tr.search.recentHotel(cityOf(r.region))} · ${formatDay(r.checkIn, { short: true })} – ${formatDay(r.checkOut, { short: true })} · ${tr.common.people(guests)}`;
 }
 
 export default function SearchScreen() {
@@ -31,27 +32,27 @@ export default function SearchScreen() {
       <Brand />
       <ModeNotice />
       <Segmented
-        label="Arama türü"
+        label={tr.search.typeLabel}
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'flight', label: 'Uçuş' },
-          { value: 'hotel', label: 'Otel' },
+          { value: 'flight', label: tr.common.flight },
+          { value: 'hotel', label: tr.common.hotel },
         ]}
       />
       {mode === 'flight' ? <FlightSearchForm /> : <HotelSearchForm />}
       <Card>
         <Row style={{ justifyContent: 'space-between' }} wrap>
           <T variant="heading" accessibilityRole="header">
-            Son aramalar
+            {tr.search.recentTitle}
           </T>
           {recent.list.length ? (
-            <Button kind="ghost" label="Temizle" onPress={recent.clear} />
+            <Button kind="ghost" label={tr.common.clear} onPress={recent.clear} />
           ) : null}
         </Row>
         {recent.list.length === 0 ? (
           <T color={colors.inkMuted} testID="son-arama-bos">
-            Henüz arama yapmadınız. Aramalarınız yalnız bu cihazda saklanır.
+            {tr.search.recentEmpty}
           </T>
         ) : (
           <View style={{ gap: spacing.xs }}>
@@ -62,7 +63,7 @@ export default function SearchScreen() {
                 <Button
                   key={recentSearchKey(r)}
                   kind="secondary"
-                  label={expired ? `${describe(r)} (tarihi geçti)` : describe(r)}
+                  label={expired ? tr.search.recentExpired(describe(r)) : describe(r)}
                   disabled={expired}
                   onPress={() =>
                     r.kind === 'flight'

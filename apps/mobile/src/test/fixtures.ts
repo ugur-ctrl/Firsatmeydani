@@ -68,16 +68,18 @@ export const verifiedDeal: DealInfo = {
 let seq = 0;
 const hex = () => (++seq).toString(16).padStart(32, '0');
 
-export function flight(o: {
-  total?: number;
-  stops?: number;
-  checkedKg?: number;
-  dep?: string;
-  deal?: DealInfo;
-  origin?: string;
-  destination?: string;
-  passengers?: FlightResult['passengers'];
-} = {}): FlightResult {
+export function flight(
+  o: {
+    total?: number;
+    stops?: number;
+    checkedKg?: number;
+    dep?: string;
+    deal?: DealInfo;
+    origin?: string;
+    destination?: string;
+    passengers?: FlightResult['passengers'];
+  } = {},
+): FlightResult {
   const dep = o.dep ?? '2027-01-15T08:30:00+03:00';
   const origin = o.origin ?? 'IST';
   const destination = o.destination ?? 'AYT';
@@ -134,15 +136,17 @@ export function flight(o: {
   };
 }
 
-export function room(o: {
-  total?: number;
-  board?: RoomResult['board'];
-  refundability?: RoomResult['cancellation']['refundability'];
-  freeUntil?: string | null;
-  penalty?: number;
-  childAges?: number[];
-  adults?: number;
-} = {}): RoomResult {
+export function room(
+  o: {
+    total?: number;
+    board?: RoomResult['board'];
+    refundability?: RoomResult['cancellation']['refundability'];
+    freeUntil?: string | null;
+    penalty?: number;
+    childAges?: number[];
+    adults?: number;
+  } = {},
+): RoomResult {
   const freeUntil = o.freeUntil === undefined ? '2027-01-17T20:59:00.000Z' : o.freeUntil;
   return {
     offerId: `ro_${hex()}`,

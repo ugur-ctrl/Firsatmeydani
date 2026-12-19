@@ -65,9 +65,3 @@ export const CONTENT_MAX_WIDTH = 960;
 
 /** Dinamik yazı boyutu üst sınırı (taşmayı önlemek için çok büyük ölçekte sınırlanır). */
 export const MAX_FONT_SCALE = 2;
-
-export const brand = {
-  name: 'Fırsatmeydanı',
-  /** Geçici kimlik notu — marka kararı verilene kadar. */
-  tagline: 'Açıklanabilir fiyat, şeffaf koşullar',
-} as const;

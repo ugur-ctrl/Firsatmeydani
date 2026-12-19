@@ -1,6 +1,7 @@
 import type { Booking, Money } from '@firsatmeydani/api-client';
 import { StyleSheet, View } from 'react-native';
 import { formatInstantTR, formatMoney } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 import { BOOKING_STATUS_LABEL } from '@/lib/terms';
 import { colors, radius, spacing } from '@/theme/tokens';
 import { Button, Card, Notice, Row, T } from './ui';
@@ -30,21 +31,18 @@ export function PriceChangeConfirm({
   return (
     <View style={{ gap: spacing.md }} testID="fiyat-degisti">
       <T variant="title" accessibilityRole="header">
-        Fiyat değişti
+        {tr.priceChange.title}
       </T>
       {changedAgain ? (
         <Notice tone="warning" testID="fiyat-yeniden-degisti">
-          Siz onaylarken fiyat bir kez daha değişti. Lütfen aşağıdaki güncel tutarı kontrol edin.
+          {tr.priceChange.changedAgain}
         </Notice>
       ) : null}
-      <T>
-        Sağlayıcı (mock) yeniden fiyatlamada farklı bir tutar bildirdi. Devam etmek için yeni toplamı
-        açıkça onaylamanız gerekiyor; onaylamadan ödeme alınmaz.
-      </T>
+      <T>{tr.priceChange.intro}</T>
       <Row style={s.compare}>
         <Card style={s.half}>
           <T variant="small" color={colors.inkMuted}>
-            Önceki toplam
+            {tr.priceChange.previous}
           </T>
           <T variant="heading" testID="eski-toplam">
             {formatMoney(previousTotal)}
@@ -52,7 +50,7 @@ export function PriceChangeConfirm({
         </Card>
         <Card style={[s.half, s.newCard]}>
           <T variant="small" color={colors.inkMuted}>
-            Yeni toplam
+            {tr.priceChange.next}
           </T>
           <T variant="heading" testID="yeni-toplam">
             {formatMoney(newTotal)}
@@ -60,16 +58,26 @@ export function PriceChangeConfirm({
         </Card>
       </Row>
       <T variant="bodyStrong" testID="fiyat-farki">
-        {diff > 0 ? `Fiyat ${diffText} arttı.` : diff < 0 ? `Fiyat ${diffText} düştü.` : 'Tutar aynı.'}{' '}
-        Vergi ve servis bedeli dahildir.
+        {diff > 0
+          ? tr.priceChange.up(diffText)
+          : diff < 0
+            ? tr.priceChange.down(diffText)
+            : tr.priceChange.same}{' '}
+        {tr.priceChange.inclusive}
       </T>
       <Button
-        label={`Yeni fiyatı onaylıyorum: ${formatMoney(newTotal)}`}
+        label={tr.priceChange.accept(formatMoney(newTotal))}
         onPress={onAccept}
         loading={loading}
         testID="fiyati-onayla"
       />
-      <Button label="Vazgeç" kind="secondary" onPress={onDecline} disabled={loading} testID="vazgec" />
+      <Button
+        label={tr.priceChange.decline}
+        kind="secondary"
+        onPress={onDecline}
+        disabled={loading}
+        testID="vazgec"
+      />
     </View>
   );
 }
@@ -80,30 +88,26 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
     return (
       <Notice tone="success" testID="kesin-rezervasyon">
         <T variant="heading" color={colors.success}>
-          Rezervasyonunuz kesinleşti
+          {tr.bookingStatus.confirmedTitle}
         </T>
-        <T color={colors.success}>
-          Rezervasyon kodu (PNR/voucher): {booking.providerReference}
-        </T>
+        <T color={colors.success}>{tr.bookingStatus.confirmedCode(booking.providerReference)}</T>
       </Notice>
     );
   }
-  const map: Partial<Record<Booking['status'], { tone: 'info' | 'warning' | 'danger'; text: string }>> = {
-    PRICE_CHANGED: { tone: 'warning', text: 'Fiyat değişti. Devam etmek için yeni fiyatı onaylayın.' },
-    AWAITING_PAYMENT: { tone: 'info', text: 'Ödeme bekleniyor. Rezervasyon henüz kesin değil.' },
-    PAYMENT_AUTHORIZED: { tone: 'info', text: 'Ödemeniz alındı. Sağlayıcı onayı bekleniyor; rezervasyon henüz kesin değil.' },
-    BOOKING_PENDING: { tone: 'info', text: 'Sağlayıcı onayı bekleniyor. Rezervasyon henüz kesin değil; onaylanınca burada ve e-postayla bildireceğiz.' },
-    CONFIRMED: { tone: 'info', text: 'Sağlayıcı yanıtı işleniyor. Rezervasyon kodu gelene kadar kesin sayılmaz.' },
-    PAYMENT_FAILED: { tone: 'danger', text: 'Ödeme tamamlanamadı. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.' },
-    BOOKING_FAILED: { tone: 'danger', text: 'Sağlayıcı rezervasyonu yapamadı. Ödemeniz iade edilecek.' },
-    VOID_OR_REFUND_PENDING: { tone: 'warning', text: 'Ödemeniz iade ediliyor.' },
-    REFUNDED: { tone: 'warning', text: 'Rezervasyon yapılamadı; ödemenizin tamamı iade edildi.' },
-    EXPIRED: { tone: 'warning', text: 'Ödeme süresi dolduğu için rezervasyon düştü.' },
-    CANCELLATION_REQUESTED: { tone: 'info', text: 'İptal/değişiklik talebiniz alındı ve inceleniyor.' },
-    CANCELLED: { tone: 'warning', text: 'Rezervasyon iptal edildi.' },
-    REQUIRES_MANUAL_REVIEW: { tone: 'warning', text: 'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil.' },
+  const tone: Partial<Record<Booking['status'], 'info' | 'warning' | 'danger'>> = {
+    PRICE_CHANGED: 'warning',
+    PAYMENT_FAILED: 'danger',
+    BOOKING_FAILED: 'danger',
+    VOID_OR_REFUND_PENDING: 'warning',
+    REFUNDED: 'warning',
+    EXPIRED: 'warning',
+    CANCELLED: 'warning',
+    REQUIRES_MANUAL_REVIEW: 'warning',
   };
-  const m = map[booking.status] ?? { tone: 'info' as const, text: BOOKING_STATUS_LABEL[booking.status] };
+  const m = {
+    tone: tone[booking.status] ?? 'info',
+    text: tr.bookingStatus.headline[booking.status] ?? BOOKING_STATUS_LABEL[booking.status],
+  };
   return (
     <Notice tone={m.tone} testID="rezervasyon-durum-mesaji">
       {m.text}
@@ -113,7 +117,11 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
 
 export function Timeline({ booking }: { booking: Booking }) {
   return (
-    <View accessibilityRole="list" accessibilityLabel="Rezervasyon zaman çizelgesi" testID="zaman-cizelgesi">
+    <View
+      accessibilityRole="list"
+      accessibilityLabel={tr.bookingStatus.timelineA11y}
+      testID="zaman-cizelgesi"
+    >
       {booking.timeline.map((e, i) => {
         const last = i === booking.timeline.length - 1;
         return (

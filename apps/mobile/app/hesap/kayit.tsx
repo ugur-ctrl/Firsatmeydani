@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ErrorState } from '@/components/states';
 import { Button, Chip, Notice, Screen, T, TextField } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 import { normalizePhone } from '@/lib/pax';
 import { useAuth } from '@/state/auth';
 import { colors } from '@/theme/tokens';
@@ -30,18 +31,52 @@ export default function RegisterScreen() {
   });
   return (
     <Screen testID="kayit">
-      <TextField label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
-      <TextField label="E-posta" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <TextField label="Cep telefonu (isteğe bağlı)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-      <TextField label="Parola" hint="En az 10 karakter" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" />
-      <Chip label="KVKK aydınlatma metnini okudum (zorunlu)" selected={kvkk} onPress={() => setKvkk(!kvkk)} />
+      <TextField
+        label={tr.account.fullName}
+        value={fullName}
+        onChangeText={setFullName}
+        autoComplete="name"
+      />
+      <TextField
+        label={tr.account.email}
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <TextField
+        label={tr.account.phoneOptional}
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+      />
+      <TextField
+        label={tr.account.password}
+        hint={tr.account.passwordHint}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+      />
+      <Chip label={tr.account.kvkk} selected={kvkk} onPress={() => setKvkk(!kvkk)} />
       <T variant="small" color={colors.inkMuted}>
-        Aydınlatma metninin son hali hukuki inceleme sonrası yayımlanacaktır.
+        {tr.account.kvkkPending}
       </T>
-      <Chip label="Kampanya e-postaları almak istiyorum (isteğe bağlı)" selected={marketing} onPress={() => setMarketing(!marketing)} />
+      <Chip
+        label={tr.account.marketing}
+        selected={marketing}
+        onPress={() => setMarketing(!marketing)}
+      />
       {register.error ? <ErrorState error={register.error} /> : null}
-      {!kvkk ? <Notice tone="info">Devam etmek için KVKK aydınlatma metnini onaylayın.</Notice> : null}
-      <Button label="Hesap oluştur" onPress={() => register.mutate()} loading={register.isPending} disabled={!kvkk || !email || !password || !fullName} />
+      {!kvkk ? <Notice tone="info">{tr.account.kvkkRequired}</Notice> : null}
+      <Button
+        label={tr.account.register}
+        onPress={() => register.mutate()}
+        loading={register.isPending}
+        disabled={!kvkk || !email || !password || !fullName}
+      />
     </Screen>
   );
 }

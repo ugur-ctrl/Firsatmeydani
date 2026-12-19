@@ -4,6 +4,7 @@ import { bookingApi, bookingApiMode } from '@/api/booking';
 import { BookingList } from '@/components/bookingList';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
+import { tr } from '@/i18n/tr';
 import { useAuth } from '@/state/auth';
 import { guestBookings } from '@/state/storage';
 import { colors } from '@/theme/tokens';
@@ -35,22 +36,31 @@ export default function AccountScreen() {
             </T>
             <T color={colors.inkMuted}>{auth.user.email}</T>
             <Row wrap>
-              <Button kind="secondary" label="Bildirimler" onPress={() => router.push('/hesap/bildirimler')} />
-              <Button kind="ghost" label="Çıkış yap" onPress={() => auth.logout()} />
+              <Button
+                kind="secondary"
+                label={tr.account.notifications}
+                onPress={() => router.push('/hesap/bildirimler')}
+              />
+              <Button kind="ghost" label={tr.account.logout} onPress={() => auth.logout()} />
             </Row>
           </>
         ) : (
           <>
             <T variant="heading" accessibilityRole="header">
-              Hesabınız
+              {tr.account.title}
             </T>
-            <T color={colors.inkMuted}>
-              Giriş yaparak rezervasyon geçmişinizi ve bildirimlerinizi görebilirsiniz. Üye olmadan da
-              rezervasyon yapabilirsiniz; misafir rezervasyonlarınız bu cihazda listelenir.
-            </T>
+            <T color={colors.inkMuted}>{tr.account.intro}</T>
             <Row wrap>
-              <Button label="Giriş yap" onPress={() => router.push('/hesap/giris')} testID="giris-yap" />
-              <Button kind="secondary" label="Hesap oluştur" onPress={() => router.push('/hesap/kayit')} />
+              <Button
+                label={tr.account.login}
+                onPress={() => router.push('/hesap/giris')}
+                testID="giris-yap"
+              />
+              <Button
+                kind="secondary"
+                label={tr.account.register}
+                onPress={() => router.push('/hesap/kayit')}
+              />
             </Row>
           </>
         )}
@@ -59,12 +69,12 @@ export default function AccountScreen() {
       {auth.user ? (
         <Card>
           <T variant="heading" accessibilityRole="header">
-            Rezervasyon geçmişi
+            {tr.account.history}
           </T>
-          {mine.isLoading ? <SkeletonList count={2} label="Rezervasyonlar yükleniyor" /> : null}
+          {mine.isLoading ? <SkeletonList count={2} label={tr.account.historyLoading} /> : null}
           {mine.error ? <ErrorState error={mine.error} onRetry={() => mine.refetch()} /> : null}
           {mine.data && mine.data.items.length === 0 ? (
-            <EmptyState title="Henüz rezervasyonunuz yok" />
+            <EmptyState title={tr.account.historyEmpty} />
           ) : null}
           {mine.data ? <BookingList items={mine.data.items} /> : null}
         </Card>
@@ -72,10 +82,10 @@ export default function AccountScreen() {
 
       <Card>
         <T variant="heading" accessibilityRole="header">
-          Bu cihazdaki misafir rezervasyonları
+          {tr.account.guestTitle}
         </T>
         {guestItems.length === 0 ? (
-          <T color={colors.inkMuted}>Misafir olarak yaptığınız rezervasyon yok.</T>
+          <T color={colors.inkMuted}>{tr.account.guestEmpty}</T>
         ) : (
           <BookingList items={guestItems} />
         )}
@@ -84,12 +94,16 @@ export default function AccountScreen() {
       {bookingApiMode === 'mock' ? (
         <Card>
           <T variant="heading" accessibilityRole="header">
-            Geliştirici: mock senaryoları
+            {tr.account.devTitle}
           </T>
           <T variant="small" color={colors.inkMuted}>
-            Rezervasyon/ödeme uçları şu an cihaz içi mock katmandan geliyor (EXPO_PUBLIC_BOOKING_API=mock).
+            {tr.account.devNote}
           </T>
-          <Button kind="secondary" label="Senaryoları ayarla" onPress={() => router.push('/hesap/gelistirici')} />
+          <Button
+            kind="secondary"
+            label={tr.account.devOpen}
+            onPress={() => router.push('/hesap/gelistirici')}
+          />
         </Card>
       ) : null}
     </Screen>

@@ -7,6 +7,7 @@ import { ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Notice, Screen, T } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { colors, spacing } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 /**
  * MOCK sandbox hosted checkout sayfası. Gerçek ödeme kuruluşu sayfasının yerine geçer; KART ALANI YOKTUR.
@@ -30,33 +31,40 @@ export default function MockSandboxCheckout() {
   if (!mockBookingApi) {
     return (
       <Screen>
-        <Notice tone="danger">Bu sayfa yalnız mock modda kullanılabilir.</Notice>
+        <Notice tone="danger">{tr.sandbox.onlyMock}</Notice>
       </Screen>
     );
   }
-  if (info.isLoading) return <Screen><SkeletonList count={1} label="Ödeme oturumu yükleniyor" /></Screen>;
-  if (!info.data) return <Screen><ErrorState error={info.error} /></Screen>;
+  if (info.isLoading)
+    return (
+      <Screen>
+        <SkeletonList count={1} label={tr.sandbox.loading} />
+      </Screen>
+    );
+  if (!info.data)
+    return (
+      <Screen>
+        <ErrorState error={info.error} />
+      </Screen>
+    );
   const { session, booking } = info.data;
   return (
     <Screen testID="sandbox-odeme">
       <Notice tone="warning">
         <T variant="heading" color={colors.warningText}>
-          SANDBOX ödeme sayfası (mock)
+          {tr.sandbox.title}
         </T>
-        <T color={colors.warningText}>
-          Bu sayfa ödeme kuruluşunun barındırılan ödeme sayfasını taklit eder. Gerçek ödeme alınmaz ve kart
-          bilgisi istenmez. Test etmek istediğiniz sonucu seçin.
-        </T>
+        <T color={colors.warningText}>{tr.sandbox.intro}</T>
       </Notice>
       <Card>
         <T>{booking.summary}</T>
         <T variant="price">{formatMoney(session.amount)}</T>
         <T variant="small" color={colors.inkMuted}>
-          Oturum: {session.id}
+          {tr.sandbox.session(session.id)}
         </T>
       </Card>
       {session.completed ? (
-        <Notice tone="info">Bu ödeme oturumu tamamlandı.</Notice>
+        <Notice tone="info">{tr.sandbox.completed}</Notice>
       ) : (
         <View style={{ gap: spacing.sm }}>
           {CHECKOUT_OUTCOMES.map((o) => (

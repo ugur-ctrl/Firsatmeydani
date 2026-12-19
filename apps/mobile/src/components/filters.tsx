@@ -12,6 +12,7 @@ import {
   type HotelFilters,
 } from '@/features/filters/filters';
 import { formatMoneyWhole } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 import { spacing } from '@/theme/tokens';
 import { Button, Card, Chip, Row, T } from './ui';
 
@@ -38,12 +39,17 @@ function PriceGroup({
   const options = priceThresholds(totals);
   if (!options.length) return null;
   return (
-    <Group title="Toplam fiyat">
-      <Chip label="Tümü" selected={value === null} onPress={() => onChange(null)} testID="fiyat-tumu" />
+    <Group title={tr.filters.price}>
+      <Chip
+        label={tr.common.all}
+        selected={value === null}
+        onPress={() => onChange(null)}
+        testID="fiyat-tumu"
+      />
       {options.map((v) => (
         <Chip
           key={v}
-          label={`${formatMoneyWhole(v)} altı`}
+          label={tr.filters.priceUnder(formatMoneyWhole(v))}
           selected={value === v}
           onPress={() => onChange(value === v ? null : v)}
           testID={`fiyat-ust-${v}`}
@@ -71,35 +77,39 @@ export function FlightFilterPanel({
       <View testID="ucus-filtreleri" style={{ gap: spacing.md }}>
         <Row style={{ justifyContent: 'space-between' }} wrap>
           <T variant="heading" accessibilityRole="header">
-            Filtreler{active ? ` (${active})` : ''}
+            {tr.filters.title(active)}
           </T>
           <T variant="small" accessibilityLiveRegion="polite" testID="sonuc-sayisi">
-            {resultCount} sonuç
+            {tr.filters.resultCount(resultCount)}
           </T>
         </Row>
-        <Group title="Aktarma">
-          <Chip label="Tümü" selected={value.maxStops === null} onPress={() => set({ maxStops: null })} />
+        <Group title={tr.filters.stops}>
           <Chip
-            label="Aktarmasız"
+            label={tr.common.all}
+            selected={value.maxStops === null}
+            onPress={() => set({ maxStops: null })}
+          />
+          <Chip
+            label={tr.filters.direct}
             selected={value.maxStops === 0}
             onPress={() => set({ maxStops: value.maxStops === 0 ? null : 0 })}
             testID="filtre-aktarmasiz"
           />
           <Chip
-            label="En fazla 1 aktarma"
+            label={tr.filters.maxOneStop}
             selected={value.maxStops === 1}
             onPress={() => set({ maxStops: value.maxStops === 1 ? null : 1 })}
           />
         </Group>
-        <Group title="Bagaj">
+        <Group title={tr.filters.baggage}>
           <Chip
-            label="Kayıtlı bagaj dahil"
+            label={tr.filters.checkedIncluded}
             selected={value.checkedBaggageOnly}
             onPress={() => set({ checkedBaggageOnly: !value.checkedBaggageOnly })}
             testID="filtre-bagaj"
           />
         </Group>
-        <Group title="Kalkış saati">
+        <Group title={tr.filters.departure}>
           {DEPARTURE_BANDS.map((b) => (
             <Chip
               key={b.id}
@@ -110,13 +120,22 @@ export function FlightFilterPanel({
             />
           ))}
         </Group>
-        <PriceGroup totals={totals} value={value.maxTotalMinor} onChange={(v) => set({ maxTotalMinor: v })} />
+        <PriceGroup
+          totals={totals}
+          value={value.maxTotalMinor}
+          onChange={(v) => set({ maxTotalMinor: v })}
+        />
         {active ? (
           <Button
             kind="ghost"
-            label="Filtreleri temizle"
+            label={tr.filters.clear}
             onPress={() =>
-              onChange({ maxStops: null, checkedBaggageOnly: false, departureBands: [], maxTotalMinor: null })
+              onChange({
+                maxStops: null,
+                checkedBaggageOnly: false,
+                departureBands: [],
+                maxTotalMinor: null,
+              })
             }
             testID="filtre-temizle"
           />
@@ -126,7 +145,13 @@ export function FlightFilterPanel({
   );
 }
 
-const BOARDS: Board[] = ['ROOM_ONLY', 'BED_AND_BREAKFAST', 'HALF_BOARD', 'FULL_BOARD', 'ALL_INCLUSIVE'];
+const BOARDS: Board[] = [
+  'ROOM_ONLY',
+  'BED_AND_BREAKFAST',
+  'HALF_BOARD',
+  'FULL_BOARD',
+  'ALL_INCLUSIVE',
+];
 
 export function HotelFilterPanel({
   value,
@@ -146,25 +171,29 @@ export function HotelFilterPanel({
       <View testID="otel-filtreleri" style={{ gap: spacing.md }}>
         <Row style={{ justifyContent: 'space-between' }} wrap>
           <T variant="heading" accessibilityRole="header">
-            Filtreler{active ? ` (${active})` : ''}
+            {tr.filters.title(active)}
           </T>
           <T variant="small" accessibilityLiveRegion="polite" testID="sonuc-sayisi">
-            {resultCount} tesis
+            {tr.filters.hotelCount(resultCount)}
           </T>
         </Row>
-        <PriceGroup totals={totals} value={value.maxTotalMinor} onChange={(v) => set({ maxTotalMinor: v })} />
-        <Group title="Yıldız">
+        <PriceGroup
+          totals={totals}
+          value={value.maxTotalMinor}
+          onChange={(v) => set({ maxTotalMinor: v })}
+        />
+        <Group title={tr.filters.stars}>
           {[5, 4, 3, 2, 1].map((n) => (
             <Chip
               key={n}
-              label={`${n} yıldız`}
+              label={tr.common.starChip(n)}
               selected={value.stars.includes(n)}
               onPress={() => set({ stars: toggle(value.stars, n) })}
               testID={`filtre-yildiz-${n}`}
             />
           ))}
         </Group>
-        <Group title="Pansiyon">
+        <Group title={tr.filters.board}>
           {BOARDS.map((b) => (
             <Chip
               key={b}
@@ -175,7 +204,7 @@ export function HotelFilterPanel({
             />
           ))}
         </Group>
-        <Group title="İptal koşulu">
+        <Group title={tr.filters.cancellation}>
           {CANCELLATION_OPTIONS.map((c) => (
             <Chip
               key={c.id}
@@ -189,8 +218,10 @@ export function HotelFilterPanel({
         {active ? (
           <Button
             kind="ghost"
-            label="Filtreleri temizle"
-            onPress={() => onChange({ maxTotalMinor: null, stars: [], boards: [], cancellation: [] })}
+            label={tr.filters.clear}
+            onPress={() =>
+              onChange({ maxTotalMinor: null, stars: [], boards: [], cancellation: [] })
+            }
             testID="filtre-temizle"
           />
         ) : null}

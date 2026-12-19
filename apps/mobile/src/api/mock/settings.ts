@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { tr } from '@/i18n/tr';
 
 /**
  * Mock rezervasyon katmanının senaryo ayarları (yalnız `EXPO_PUBLIC_BOOKING_API=mock`).
@@ -33,7 +34,9 @@ export const MOCK_SETTINGS_KEY = 'fm.mock.settings.v1';
 export async function loadMockSettings(): Promise<MockSettings> {
   try {
     const raw = await AsyncStorage.getItem(MOCK_SETTINGS_KEY);
-    return raw ? { ...DEFAULT_MOCK_SETTINGS, ...(JSON.parse(raw) as Partial<MockSettings>) } : DEFAULT_MOCK_SETTINGS;
+    return raw
+      ? { ...DEFAULT_MOCK_SETTINGS, ...(JSON.parse(raw) as Partial<MockSettings>) }
+      : DEFAULT_MOCK_SETTINGS;
   } catch {
     return DEFAULT_MOCK_SETTINGS;
   }
@@ -45,24 +48,14 @@ export async function saveMockSettings(s: MockSettings): Promise<void> {
 
 /** Sandbox ödeme sayfasındaki sonuç düğmeleri (gerçek sayfadaki "başarılı / reddedildi / 3DS" + sağlayıcı senaryoları). */
 export type CheckoutOutcome =
-  | 'success'
-  | 'success_late_confirm'
-  | 'success_booking_failed'
-  | 'declined'
-  | 'three_ds_failed';
+  'success' | 'success_late_confirm' | 'success_booking_failed' | 'declined' | 'three_ds_failed';
 
-export const CHECKOUT_OUTCOMES: { id: CheckoutOutcome; label: string; hint: string }[] = [
-  { id: 'success', label: 'Ödeme başarılı', hint: 'Sağlayıcı birkaç saniye içinde onaylar.' },
-  {
-    id: 'success_late_confirm',
-    label: 'Ödeme başarılı, sağlayıcı onayı gecikir',
-    hint: 'Rezervasyon bir süre "onay bekleniyor" durumunda kalır.',
-  },
-  {
-    id: 'success_booking_failed',
-    label: 'Ödeme başarılı, sağlayıcı rezervasyonu yapamaz',
-    hint: 'Rezervasyon başarısız olur ve tutar iade edilir.',
-  },
-  { id: 'declined', label: 'Ödeme reddedildi', hint: 'Banka işlemi reddeder.' },
-  { id: 'three_ds_failed', label: '3D Secure doğrulaması başarısız', hint: 'Doğrulama tamamlanamaz.' },
-];
+export const CHECKOUT_OUTCOMES: { id: CheckoutOutcome; label: string; hint: string }[] = (
+  [
+    'success',
+    'success_late_confirm',
+    'success_booking_failed',
+    'declined',
+    'three_ds_failed',
+  ] as const
+).map((id) => ({ id, ...tr.sandbox.outcomes[id] }));

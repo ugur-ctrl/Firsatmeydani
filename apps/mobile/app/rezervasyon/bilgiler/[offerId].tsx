@@ -9,6 +9,7 @@ import { BookingForm } from '@/features/booking/BookingForm';
 import { formatMoney } from '@/lib/format';
 import { useAuth } from '@/state/auth';
 import { guestBookings } from '@/state/storage';
+import { tr } from '@/i18n/tr';
 import { colors } from '@/theme/tokens';
 
 export default function TravellerInfoScreen() {
@@ -38,16 +39,26 @@ export default function TravellerInfoScreen() {
     },
   });
 
-  if (offer.isLoading) return <Screen><SkeletonList count={1} label="Teklif yükleniyor" /></Screen>;
-  if (!offer.data) return <Screen><ErrorState error={offer.error} onRetry={() => offer.refetch()} /></Screen>;
+  if (offer.isLoading)
+    return (
+      <Screen>
+        <SkeletonList count={1} label={tr.offer.loading} />
+      </Screen>
+    );
+  if (!offer.data)
+    return (
+      <Screen>
+        <ErrorState error={offer.error} onRetry={() => offer.refetch()} />
+      </Screen>
+    );
   const d = offer.data;
   return (
     <Screen testID="yolcu-bilgileri">
       <Card>
-        <T variant="bodyStrong">Seçilen teklif: {formatMoney(d.offer.price.total)} (vergi ve servis bedeli dahil)</T>
+        <T variant="bodyStrong">{tr.bookingForm.selected(formatMoney(d.offer.price.total))}</T>
         <T variant="small" color={colors.inkMuted}>
-          Bir sonraki adımda fiyat sağlayıcıda yeniden teyit edilir. Fiyat değişirse yeni tutarı onaylamadan
-          devam edilmez. {auth.user ? '' : 'Üye girişi yapmadan misafir olarak devam ediyorsunuz.'}
+          {tr.bookingForm.nextStepNote}
+          {auth.user ? '' : tr.bookingForm.guestNote}
         </T>
       </Card>
       {create.error ? <ErrorState error={create.error} /> : null}

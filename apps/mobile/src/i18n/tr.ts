@@ -1,0 +1,676 @@
+/**
+ * Türkçe metin kataloğu — uygulamadaki TÜM kullanıcıya görünen metinler burada.
+ *
+ * Sahibi (içerik): tasarim-ux agent'ı. Bileşenlere metin gömülmez; yeni metin önce buraya eklenir.
+ * Parametreli metinler fonksiyondur (tutar/tarih biçimleme çağıran tarafta yapılır, bkz. src/lib/format.ts).
+ *
+ * Hukuki kısıt (değiştirmeden önce docs/arastirma/05_mevzuat.md): fırsat metinlerinde YÜZDE İNDİRİM
+ * ifadesi kullanılmaz; fark yalnız TL ve referans fiyatın kaynağı/tarihiyle anlatılır.
+ *
+ * Not: Mock rezervasyon katmanının (src/api/mock) ürettiği problem/zaman çizelgesi metinleri sunucuyu taklit
+ * eder ve bu katalogda değildir — canlı modda o metinler API'den gelir.
+ */
+import type { Board, BookingStatus, PaxType, PaymentStatus } from '@firsatmeydani/api-client';
+
+export const tr = {
+  brand: {
+    name: 'Fırsatmeydanı',
+    tagline: 'Açıklanabilir fiyat, şeffaf koşullar',
+    mark: 'F',
+  },
+
+  common: {
+    retry: 'Tekrar dene',
+    clear: 'Temizle',
+    cancel: 'Vazgeç',
+    back: 'Geri',
+    goHome: 'Ana sayfaya dön',
+    backToSearch: 'Aramaya dön',
+    changeSearch: 'Aramayı değiştir',
+    doSearch: 'Arama yap',
+    flight: 'Uçuş',
+    hotel: 'Otel',
+    all: 'Tümü',
+    loadingSuffix: '…',
+    mockProvider: 'Mock sağlayıcı (test verisi)',
+    mockHotel: 'Kurgusal tesis (mock)',
+    providerLabel: (name: string) => `Sağlayıcı: ${name}`,
+    providerWithMock: (name: string, mock: boolean) => `Sağlayıcı: ${name}${mock ? ' (mock)' : ''}`,
+    priceVerified: (ago: string) => `· Fiyat ${ago}`,
+    totalInclusive: 'Toplam fiyat · vergi ve servis bedeli dahil',
+    totalShort: 'Toplam · vergi ve servis bedeli dahil',
+    favAdd: (what: string) => `${what} favorilere ekle`,
+    favRemove: (what: string) => `${what} favorilerden çıkar`,
+    stars: (n: number) => `${n} yıldızlı`,
+    starChip: (n: number) => `${n} yıldız`,
+    adults: (n: number) => `${n} yetişkin`,
+    children: (n: number) => `${n} çocuk`,
+    infants: (n: number) => `${n} bebek`,
+    passengers: (n: number) => `${n} yolcu`,
+    people: (n: number) => `${n} kişi`,
+    nights: (n: number) => `${n} gece`,
+    oneWay: 'tek yön',
+    decrease: (label: string) => `${label} azalt`,
+    increase: (label: string) => `${label} artır`,
+    valueOf: (label: string, value: number) => `${label}: ${value}`,
+  },
+
+  time: {
+    justVerified: 'az önce doğrulandı',
+    minutesAgo: (n: number) => `${n} dk önce doğrulandı`,
+    hoursAgo: (n: number) => `${n} sa önce doğrulandı`,
+    verifiedOn: (when: string) => `${when} tarihinde doğrulandı`,
+    unknown: 'doğrulama zamanı bilinmiyor',
+    minutes: (m: number) => `${m} dk`,
+    hours: (h: number) => `${h} sa`,
+    hoursMinutes: (h: number, m: number) => `${h} sa ${m} dk`,
+    months: [
+      'Ocak',
+      'Şubat',
+      'Mart',
+      'Nisan',
+      'Mayıs',
+      'Haziran',
+      'Temmuz',
+      'Ağustos',
+      'Eylül',
+      'Ekim',
+      'Kasım',
+      'Aralık',
+    ],
+    weekdaysShort: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
+    quick: {
+      bugun: 'Bugün',
+      yarin: 'Yarın',
+      haftasonu: 'Bu hafta sonu',
+      '7gun': '+7 gün',
+      '14gun': '+14 gün',
+      '30gun': '+30 gün',
+    } as Record<string, string>,
+    quickHint: (today: string) => `Hızlı seçim (Türkiye saatiyle, bugün ${today})`,
+    prevMonth: 'Önceki ay',
+    nextMonth: 'Sonraki ay',
+  },
+
+  tabs: {
+    search: 'Ara',
+    searchHeader: 'Fırsatmeydanı',
+    deals: 'Fırsatlar',
+    dealsHeader: 'Doğrulanmış fırsatlar',
+    favorites: 'Favoriler',
+    account: 'Hesap',
+  },
+
+  screens: {
+    flightResults: 'Uçuş sonuçları',
+    hotelResults: 'Otel sonuçları',
+    offer: 'Teklif detayı',
+    travellers: 'Yolcu ve iletişim bilgileri',
+    bookingStatus: 'Rezervasyon durumu',
+    priceChange: 'Fiyat değişikliği',
+    payment: 'Ödeme',
+    cancellation: 'İptal veya değişiklik',
+    sandbox: 'Sandbox ödeme (mock)',
+    login: 'Giriş yap',
+    register: 'Hesap oluştur',
+    notifications: 'Bildirimler',
+    developer: 'Mock senaryoları',
+  },
+
+  mode: {
+    notice:
+      'Test sürümü: uçuş ve otel sonuçları kurgusal (mock) sağlayıcılardan gelir, ödeme yalnız sandbox ortamındadır. Gerçek bilet veya oda satışı yapılmaz.',
+    bookingMock: ' Rezervasyon adımları cihaz içi mock katmanla çalışır.',
+  },
+
+  network: {
+    offline: 'Çevrimdışısınız. Arama ve rezervasyon için internet bağlantısı gerekiyor.',
+  },
+
+  states: {
+    loadingResults: 'Sonuçlar yükleniyor',
+    unexpected: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
+  },
+
+  search: {
+    typeLabel: 'Arama türü',
+    from: 'Nereden',
+    to: 'Nereye',
+    swap: '⇅ Yer değiştir',
+    swapA11y: 'Kalkış ve varışı yer değiştir',
+    departDate: 'Gidiş tarihi (tek yön)',
+    passengers: 'Yolcular',
+    adult: 'Yetişkin',
+    adultHint: '12 yaş ve üzeri',
+    child: 'Çocuk',
+    childHint: '2–11 yaş',
+    infant: 'Bebek',
+    infantHint: '0–1 yaş, kucakta; yetişkin sayısını aşamaz',
+    cabin: 'Kabin',
+    searchFlights: 'Uçuş ara',
+    region: 'Bölge',
+    checkIn: 'Giriş',
+    checkOut: 'Çıkış',
+    checkOutValue: (date: string, nights: number) => `${date} · ${nights} gece`,
+    guests: 'Konaklayanlar (1 oda)',
+    hotelChild: 'Çocuk',
+    hotelChildHint: '0–17 yaş',
+    childAge: (i: number) => `${i}. çocuğun yaşı`,
+    searchHotels: 'Otel ara',
+    errSameAirport: 'Kalkış ve varış havalimanı aynı olamaz.',
+    errPastDate: 'Kalkış tarihi bugünden önce olamaz.',
+    errCheckout: 'Çıkış tarihi girişten sonra olmalı.',
+    errMaxNights: 'En fazla 30 gece arayabilirsiniz.',
+    errInfants: '0–1 yaş bebek sayısı yetişkin sayısını aşamaz.',
+    recentTitle: 'Son aramalar',
+    recentEmpty: 'Henüz arama yapmadınız. Aramalarınız yalnız bu cihazda saklanır.',
+    recentExpired: (d: string) => `${d} (tarihi geçti)`,
+    recentHotel: (city: string) => `${city} oteli`,
+    selectOpen: 'Seçenekleri açar',
+    selectClose: 'Seçenekleri kapatır',
+  },
+
+  results: {
+    loadingFlights: 'Uçuşlar aranıyor',
+    loadingHotels: 'Oteller aranıyor',
+    noFlights: 'Bu tarihte uçuş bulunamadı',
+    noFlightsHint: 'Farklı bir tarih veya havalimanı deneyebilirsiniz.',
+    noHotels: 'Bu tarihlerde müsait oda bulunamadı',
+    noHotelsHint: 'Farklı tarih veya konaklayan sayısı deneyebilirsiniz.',
+    filtersButton: (open: boolean, active: number) =>
+      `${open ? 'Filtreleri gizle' : 'Filtreler'}${active ? ` (${active})` : ''}`,
+    flightCount: (shown: number, total: number) =>
+      `${shown} / ${total} uçuş gösteriliyor · en düşük toplam fiyata göre`,
+    hotelCount: (shown: number, total: number) =>
+      `${shown} / ${total} tesis gösteriliyor · fiyatlar konaklamanın toplamıdır`,
+    noFilteredFlights: 'Filtrelere uyan uçuş yok',
+    noFilteredRooms: 'Filtrelere uyan oda yok',
+    noFilteredHint: 'Bazı filtreleri kaldırmayı deneyin.',
+    hotelsTitle: (city: string) => `${city} otelleri`,
+    childAgesText: (ages: number[]) => `, ${ages.length} çocuk (${ages.join(', ')} yaş)`,
+    staleHidden: (minutes: number, count: number) =>
+      ` Fiyatı ${minutes} dakikadan eski ${count} teklif gösterilmedi.`,
+    providersFailed: (list: string) =>
+      `Bazı sağlayıcılardan yanıt alınamadı: ${list}. Sonuçlar eksik olabilir.`,
+    providerStatus: {
+      TIMEOUT: 'zaman aşımı',
+      CIRCUIT_OPEN: 'geçici olarak devre dışı',
+      RATE_LIMITED: 'istek sınırı',
+      ERROR: 'hata',
+    } as Record<string, string>,
+  },
+
+  filters: {
+    title: (active: number) => `Filtreler${active ? ` (${active})` : ''}`,
+    resultCount: (n: number) => `${n} sonuç`,
+    hotelCount: (n: number) => `${n} tesis`,
+    stops: 'Aktarma',
+    direct: 'Aktarmasız',
+    maxOneStop: 'En fazla 1 aktarma',
+    baggage: 'Bagaj',
+    checkedIncluded: 'Kayıtlı bagaj dahil',
+    departure: 'Kalkış saati',
+    bands: {
+      gece: 'Gece (00–06)',
+      sabah: 'Sabah (06–12)',
+      ogle: 'Öğleden sonra (12–18)',
+      aksam: 'Akşam (18–24)',
+    },
+    price: 'Toplam fiyat',
+    priceUnder: (amount: string) => `${amount} altı`,
+    stars: 'Yıldız',
+    board: 'Pansiyon',
+    cancellation: 'İptal koşulu',
+    cancellationOptions: {
+      FREE: 'Ücretsiz iptal',
+      PARTIAL: 'Kısmi iade',
+      NON_REFUNDABLE: 'İade edilemez',
+    },
+    clear: 'Filtreleri temizle',
+  },
+
+  boards: {
+    ROOM_ONLY: 'Yalnız oda',
+    BED_AND_BREAKFAST: 'Oda + kahvaltı',
+    HALF_BOARD: 'Yarım pansiyon',
+    FULL_BOARD: 'Tam pansiyon',
+    ALL_INCLUSIVE: 'Her şey dahil',
+  } satisfies Record<Board, string>,
+
+  cabins: {
+    ECONOMY: 'Ekonomi',
+    PREMIUM_ECONOMY: 'Premium ekonomi',
+    BUSINESS: 'Business',
+  } as Record<string, string>,
+
+  pax: {
+    label: {
+      ADT: 'Yetişkin (12+ yaş)',
+      CHD: 'Çocuk (2–11 yaş)',
+      INF: 'Bebek (0–1 yaş, kucakta)',
+    } satisfies Record<PaxType, string>,
+    short: { ADT: 'Yetişkin', CHD: 'Çocuk', INF: 'Bebek' } satisfies Record<PaxType, string>,
+    ages: { ADT: '12+ yaş', CHD: '2–11 yaş', INF: '0–1 yaş' } satisfies Record<PaxType, string>,
+  },
+
+  terms: {
+    refundable: (pct: number | null) =>
+      pct ? `İade edilebilir (tutarın %${pct} kadarı kesilir)` : 'İade edilebilir (kesintisiz)',
+    partial: (pct: number | null) => `Kısmi iade (tutarın %${pct ?? '?'} kadarı kesilir)`,
+    nonRefundable: 'İade edilemez',
+    notChangeable: 'Değişiklik yapılamaz',
+    changeable: (pct: number | null) =>
+      pct
+        ? `Değişiklik yapılabilir (tutarın %${pct} kadarı kesilir, fark ücreti ayrıca)`
+        : 'Değişiklik yapılabilir (kesintisiz, fark ücreti ayrıca)',
+    checked: (pieces: number, kg: number) =>
+      `Kayıtlı bagaj ${pieces > 1 ? `${pieces} × ` : ''}${kg} kg`,
+    noChecked: 'Kayıtlı bagaj yok',
+    cabinBag: (pieces: number, kg: number) => `Kabin ${pieces > 1 ? `${pieces} × ` : ''}${kg} kg`,
+    hotelNonRefundable: 'İade edilemez (iptalde ücret iadesi yok)',
+    freeUntil: (until: string, pct: number) =>
+      pct
+        ? `${until} (TR saati) tarihine kadar ücretsiz iptal; sonrasında tutarın %${pct} kadarı kesilir`
+        : `${until} (TR saati) tarihine kadar ücretsiz iptal`,
+    penalty: (pct: number) => `İptalde tutarın %${pct} kadarı kesilir`,
+    freeCancel: 'Ücretsiz iptal',
+    direct: 'Aktarmasız',
+    stops: (n: number) => `${n} aktarma`,
+    seatsLeft: (n: number) => `Bu fiyattan son ${n} koltuk (sağlayıcı bildirimi)`,
+  },
+
+  price: {
+    a11ySummary: (total: string, base: string, taxes: string, fees: string) =>
+      `Toplam ${total}, vergi ve servis bedeli dahil. Taban ücret ${base}, vergiler ${taxes}, servis ve zorunlu ücretler ${fees}.`,
+    compactLine: (base: string, taxes: string, fees: string) =>
+      `Taban ${base} · Vergi ${taxes} · Servis/ücret ${fees}`,
+    base: 'Taban ücret',
+    taxes: 'Vergiler',
+    fees: 'Servis bedeli ve zorunlu ücretler',
+    total: 'Toplam',
+    perPassenger: (count: number, type: string, ages: string, unit: string, total: string) =>
+      `${count} × ${type} (${ages}): ${unit} / kişi = ${total}`,
+    fx: (providerTotal: string, from: string, rate: string, asOf: string) =>
+      `Sağlayıcı fiyatı ${providerTotal}; TL karşılığı MOCK kur tablosuyla hesaplandı (1 ${from} = ${rate} TL, ${asOf}). Gerçek piyasa kuru değildir.`,
+  },
+
+  deal: {
+    verified: 'Doğrulanmış fırsat',
+    current: 'Güncel teklif',
+    belowReference: (amount: string, unit: string) =>
+      `Son 30 günün referans fiyatından ${amount} düşük (${unit})`,
+    unitAdult: '1 yetişkin bileti',
+    unitNightly: 'gecelik fiyat',
+    referenceShort: (price: string, count: number, from: string, to: string) =>
+      `Referans: ${price} · ${count} gözlem · ${from}–${to}`,
+    referenceLong: (
+      price: string,
+      unit: string,
+      count: number,
+      days: number,
+      from: string,
+      to: string,
+      last: string,
+    ) =>
+      `Referans fiyat ${price} (${unit}): Fırsatmeydanı iç fiyat gözlemlerinin 30 günlük medyanı — ${count} gözlem, ${days} farklı gün, ${from} – ${to}. Son gözlem: ${last}.`,
+    showcaseIntro:
+      "Burada yalnız son 15 dakikada sağlayıcıda teyit edilmiş ve son 30 günün referans fiyatının belirgin biçimde altında kalan teklifler yer alır. Referans fiyat, Fırsatmeydanı'nın kendi fiyat gözlemlerinin medyanıdır; kaynağı ve tarihi her fırsatta yazar.",
+    loading: 'Fırsatlar yükleniyor',
+    empty: 'Şu anda doğrulanmış fırsat yok',
+    emptyHint:
+      'Fırsat etiketi yalnız yeterli fiyat geçmişi olan ve son 15 dakikada teyit edilen tekliflere verilir. Bir süre sonra tekrar bakın veya arama yapın.',
+    cardNote:
+      'Toplam fiyat · vergi ve servis bedeli dahil. Kırılım, iade ve iptal koşulları teklif detayında.',
+    cardA11y: (title: string, total: string) => `${title}. Toplam ${total}. Teklif ayrıntıları`,
+  },
+
+  favorites: {
+    intro:
+      'Favoriler yalnız bu cihazda saklanır. Gösterilen tutar kaydettiğiniz andaki fiyattır; güncel fiyat ve yer durumu teklif açıldığında yeniden doğrulanır.',
+    empty: 'Henüz favoriniz yok',
+    emptyHint:
+      'Sonuç listesinde veya teklif detayında kalp simgesine dokunarak teklifleri buraya ekleyebilirsiniz.',
+    savedPrice: (total: string, when: string) =>
+      `Kaydedildiğinde: ${total} (vergiler dahil) · ${when}`,
+    open: 'Güncel fiyatı gör',
+    remove: 'Favorilerden çıkar',
+    flightWhat: 'Uçuşu',
+    roomWhat: 'En uygun odayı',
+    offerWhat: 'Teklifi',
+  },
+
+  cards: {
+    flightA11y: (title: string, stops: string, total: string) =>
+      `${title}, ${stops}, toplam ${total}. Ayrıntılar`,
+    roomA11y: (room: string, board: string, total: string) =>
+      `${room}, ${board}, toplam ${total}. Ayrıntılar`,
+    roomLine: (board: string, nights: number, nightly: string) =>
+      `${board} · ${nights} gece · gecelik ${nightly}`,
+    cheapest: (total: string) => `En uygun: ${total} (toplam, vergiler dahil)`,
+  },
+
+  offer: {
+    loading: 'Teklif yükleniyor',
+    flightBadge: 'Uçuş teklifi',
+    hotelBadge: 'Otel teklifi',
+    stale:
+      'Bu fiyat 15 dakikadan eski veya süresi doldu. Devam etmeden önce fiyatı doğrulayın; rezervasyon adımında da sağlayıcıda yeniden teyit edilir.',
+    itinerary: (date: string, stops: string, duration: string) =>
+      `${date} · ${stops} · toplam ${duration}`,
+    nextDay: ' (+1 gün)',
+    segmentLine: (carrier: string, flightNo: string, duration: string) =>
+      `${carrier} · ${flightNo} · ${duration} · saatler yerel`,
+    connection: (city: string, code: string) => `Aktarma: ${city} (${code})`,
+    fareTitle: 'Tarife ve koşullar',
+    passengersLine: (text: string) => `Yolcular: ${text}`,
+    amenities: (list: string) => `Olanaklar: ${list}`,
+    stayLine: (nights: number, nightly: string) => `${nights} gece · gecelik ${nightly}`,
+    cancellationTitle: 'İptal koşulu',
+    priceTitle: 'Fiyat',
+    verifyNow: 'Fiyatı şimdi doğrula',
+    repriceConfirmed: 'Fiyat sağlayıcıda az önce teyit edildi; değişiklik yok.',
+    repriceSoldOut: 'Bu teklif için yer kalmadı. Lütfen başka bir seçenek seçin.',
+    repriceChanged: (from: string, to: string) => `Fiyat değişti: ${from} → ${to}`,
+    repriceChangedHint:
+      'Devam ederseniz rezervasyon adımında yeni tutarı ayrıca onaylamanız istenecek.',
+    rulesTitle: 'Kurallar',
+    rulesSourceProvider: 'Kaynak: sağlayıcı (mock)',
+    rulesSourceCanonical: 'Kaynak: teklif verisinden türetildi (sağlayıcı kural metni sunmuyor)',
+    alternativesTitle: 'Aynı ürün, diğer sağlayıcılar',
+    alternative: (name: string, mock: boolean, total: string, ago: string) =>
+      `${name}${mock ? ' (mock)' : ''}: ${total} · ${ago}`,
+    continueFlight: 'Yolcu bilgilerine geç',
+    continueHotel: 'Konuk bilgilerine geç',
+    hotelFallback: 'Otel',
+  },
+
+  bookingForm: {
+    selected: (total: string) => `Seçilen teklif: ${total} (vergi ve servis bedeli dahil)`,
+    nextStepNote:
+      'Bir sonraki adımda fiyat sağlayıcıda yeniden teyit edilir. Fiyat değişirse yeni tutarı onaylamadan devam edilmez.',
+    guestNote: ' Üye girişi yapmadan misafir olarak devam ediyorsunuz.',
+    intlNotice:
+      'Dış hat uçuşu: her yolcu için pasaport bilgisi zorunludur. Adlar pasaporttaki gibi yazılmalıdır.',
+    domesticNotice:
+      'İç hat uçuşu: adları kimlikteki gibi yazın. T.C. kimlik numarası isteğe bağlıdır.',
+    travellerTitle: (i: number, label: string) => `${i}. yolcu · ${label}`,
+    guestTitle: (i: number, label: string) => `${i}. konuk · ${label}`,
+    guestAdult: 'Yetişkin',
+    guestChild: (age: number | undefined) => `Çocuk (${age} yaş)`,
+    firstName: 'Ad',
+    lastName: 'Soyad',
+    birthDate: 'Doğum tarihi',
+    dateHint: 'GG.AA.YYYY',
+    gender: 'Cinsiyet (isteğe bağlı)',
+    genders: { F: 'Kadın', M: 'Erkek', X: 'Belirtmek istemiyorum' },
+    passportNumber: 'Pasaport numarası',
+    passportExpiry: 'Pasaport geçerlilik tarihi',
+    passportCountry: 'Pasaportu veren ülke',
+    passportCountryHint: '2 harfli kod, ör. TR',
+    nationalId: 'T.C. kimlik numarası (isteğe bağlı)',
+    contactTitle: 'İletişim bilgileri',
+    contactNote:
+      'Rezervasyon durumu ve belgeler bu adrese gönderilir (test sürümünde e-posta gerçekten gönderilmez).',
+    email: 'E-posta',
+    phone: 'Cep telefonu',
+    phoneHint: 'ör. 0555 123 45 67',
+    errorSummary: (n: number) =>
+      `${n} bölümde düzeltilmesi gereken bilgi var. Kırmızı işaretli alanları kontrol edin.`,
+    submit: 'Fiyatı teyit et ve devam et',
+    submitHint: 'Sağlayıcıda güncel fiyat teyit edilir; fiyat değiştiyse onayınız istenir',
+  },
+
+  validation: {
+    required: (label: string) => `${label} zorunlu.`,
+    tooLong: (label: string) => `${label} en fazla 60 karakter olabilir.`,
+    nameChars: (label: string) => `${label} yalnız harf, boşluk, kesme ve tire içerebilir.`,
+    birthRequired: 'Doğum tarihi zorunlu (GG.AA.YYYY).',
+    birthInvalid: 'Geçerli bir doğum tarihi girin (GG.AA.YYYY).',
+    birthFuture: 'Doğum tarihi gelecekte olamaz.',
+    paxMismatch: (age: number, expected: string, slot: string) =>
+      `Uçuş tarihinde ${age} yaşında olacak; bu yolcu ${expected} sayılır, ancak bu alan ${slot} için. Yolcu sayılarını aramada düzeltin.`,
+    nationalId: 'T.C. kimlik numarası geçersiz.',
+    passportRequired: 'Dış hat uçuşlarda pasaport numarası zorunlu.',
+    passportFormat: 'Pasaport numarası 5–20 harf/rakam olmalı.',
+    passportExpiryRequired: 'Pasaport geçerlilik tarihi zorunlu.',
+    dateInvalid: 'Geçerli bir tarih girin (GG.AA.YYYY).',
+    passportExpired: 'Pasaportun süresi uçuş tarihinden önce doluyor.',
+    countryCode: 'Veren ülke 2 harfli kod olmalı (ör. TR).',
+    childAge: 'Çocuk konuğun yaşı 0–17 arasında olmalı.',
+    email: 'Geçerli bir e-posta adresi girin.',
+    phone: 'Geçerli bir cep telefonu girin (ör. 0555 123 45 67).',
+  },
+
+  priceChange: {
+    title: 'Fiyat değişti',
+    changedAgain:
+      'Siz onaylarken fiyat bir kez daha değişti. Lütfen aşağıdaki güncel tutarı kontrol edin.',
+    intro:
+      'Sağlayıcı (mock) yeniden fiyatlamada farklı bir tutar bildirdi. Devam etmek için yeni toplamı açıkça onaylamanız gerekiyor; onaylamadan ödeme alınmaz.',
+    previous: 'Önceki toplam',
+    next: 'Yeni toplam',
+    up: (diff: string) => `Fiyat ${diff} arttı.`,
+    down: (diff: string) => `Fiyat ${diff} düştü.`,
+    same: 'Tutar aynı.',
+    inclusive: 'Vergi ve servis bedeli dahildir.',
+    accept: (total: string) => `Yeni fiyatı onaylıyorum: ${total}`,
+    decline: 'Vazgeç',
+    none: 'Bu rezervasyonda onay bekleyen bir fiyat değişikliği yok.',
+    goStatus: 'Rezervasyon durumuna git',
+  },
+
+  bookingStatus: {
+    labels: {
+      DRAFT: 'Taslak',
+      REPRICING: 'Fiyat teyit ediliyor',
+      PRICE_CHANGED: 'Fiyat değişti — onayınız bekleniyor',
+      AWAITING_PAYMENT: 'Ödeme bekleniyor',
+      PAYMENT_AUTHORIZED: 'Ödeme alındı (provizyon)',
+      BOOKING_PENDING: 'Sağlayıcı onayı bekleniyor',
+      CONFIRMED: 'Sağlayıcı onayladı',
+      CAPTURED: 'Tahsilat tamamlandı',
+      FULFILLED: 'Bilet/voucher düzenlendi',
+      PAYMENT_FAILED: 'Ödeme başarısız',
+      BOOKING_FAILED: 'Rezervasyon yapılamadı',
+      VOID_OR_REFUND_PENDING: 'İade/iptal işleniyor',
+      REFUNDED: 'İade edildi',
+      REQUIRES_MANUAL_REVIEW: 'Manuel inceleme',
+      FAILED: 'Başarısız',
+      EXPIRED: 'Süresi doldu',
+      CANCELLATION_REQUESTED: 'İptal/değişiklik talebi alındı',
+      CANCELLED: 'İptal edildi',
+    } satisfies Record<BookingStatus, string>,
+    payment: {
+      NONE: 'Ödeme yapılmadı',
+      PENDING: 'Ödeme sayfası açıldı',
+      AUTHORIZED: 'Provizyon alındı',
+      CAPTURED: 'Tahsil edildi',
+      VOIDED: 'Provizyon iptal edildi',
+      REFUND_PENDING: 'İade işleniyor',
+      REFUNDED: 'İade edildi',
+      PARTIALLY_REFUNDED: 'Kısmen iade edildi',
+      FAILED: 'Başarısız',
+    } satisfies Record<PaymentStatus, string>,
+    /** Durum ekranının üst mesajı. "Kesinleşti" YALNIZ isConfirmed === true iken (confirmedTitle). */
+    headline: {
+      PRICE_CHANGED: 'Fiyat değişti. Devam etmek için yeni fiyatı onaylayın.',
+      AWAITING_PAYMENT: 'Ödeme bekleniyor. Rezervasyon henüz kesin değil.',
+      PAYMENT_AUTHORIZED:
+        'Ödemeniz alındı. Sağlayıcı onayı bekleniyor; rezervasyon henüz kesin değil.',
+      BOOKING_PENDING:
+        'Sağlayıcı onayı bekleniyor. Rezervasyon henüz kesin değil; onaylanınca burada ve e-postayla bildireceğiz.',
+      CONFIRMED: 'Sağlayıcı yanıtı işleniyor. Rezervasyon kodu gelene kadar kesin sayılmaz.',
+      PAYMENT_FAILED: 'Ödeme tamamlanamadı. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.',
+      BOOKING_FAILED: 'Sağlayıcı rezervasyonu yapamadı. Ödemeniz iade edilecek.',
+      VOID_OR_REFUND_PENDING: 'Ödemeniz iade ediliyor.',
+      REFUNDED: 'Rezervasyon yapılamadı; ödemenizin tamamı iade edildi.',
+      EXPIRED: 'Ödeme süresi dolduğu için rezervasyon düştü.',
+      CANCELLATION_REQUESTED: 'İptal/değişiklik talebiniz alındı ve inceleniyor.',
+      CANCELLED: 'Rezervasyon iptal edildi.',
+      REQUIRES_MANUAL_REVIEW: 'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil.',
+    } as Partial<Record<BookingStatus, string>>,
+    confirmedTitle: 'Rezervasyonunuz kesinleşti',
+    confirmedCode: (ref: string | null | undefined) => `Rezervasyon kodu (PNR/voucher): ${ref}`,
+    confirmedBadge: 'Kesin rezervasyon',
+    loading: 'Rezervasyon durumu yükleniyor',
+    loadingShort: 'Rezervasyon yükleniyor',
+    returned: 'Ödeme sayfasından döndünüz; sonuç birkaç saniye içinde burada görünecek.',
+    fallbackTitle: 'Rezervasyon',
+    paymentLine: (label: string) => `Ödeme: ${label}`,
+    idLine: (id: string, created: string) => `Rezervasyon no: ${id} · oluşturma ${created}`,
+    polling: 'Durum otomatik olarak güncelleniyor…',
+    reviewPrice: 'Yeni fiyatı incele ve onayla',
+    pay: 'Ödemeye geç',
+    payRetry: 'Ödemeyi tekrar dene',
+    cancelRequest: 'İptal veya değişiklik talebi',
+    timeline: 'Zaman çizelgesi',
+    timelineA11y: 'Rezervasyon zaman çizelgesi',
+    listA11y: (summary: string, status: string, total: string) =>
+      `${summary}. Durum: ${status}. Toplam ${total}`,
+  },
+
+  payment: {
+    summary: 'Ödeme özeti',
+    verifiedAt: (when: string) => ` · fiyat ${when} itibarıyla teyitli`,
+    deadline: (when: string) => `Ödeme için son an: ${when} (TR saati)`,
+    hostedNotice:
+      'Ödeme, ödeme kuruluşunun güvenli sayfasında yapılır; kart bilgileriniz bu uygulamaya girilmez ve Fırsatmeydanı sunucularından geçmez. Bu test sürümünde yalnız sandbox (deneme) ödeme sayfası açılır, gerçek tahsilat yapılmaz.',
+    go: (total: string) => `Güvenli ödeme sayfasına git (${total})`,
+    goStatus: 'Rezervasyon durumuna git',
+  },
+
+  sandbox: {
+    onlyMock: 'Bu sayfa yalnız mock modda kullanılabilir.',
+    loading: 'Ödeme oturumu yükleniyor',
+    title: 'SANDBOX ödeme sayfası (mock)',
+    intro:
+      'Bu sayfa ödeme kuruluşunun barındırılan ödeme sayfasını taklit eder. Gerçek ödeme alınmaz ve kart bilgisi istenmez. Test etmek istediğiniz sonucu seçin.',
+    session: (id: string) => `Oturum: ${id}`,
+    completed: 'Bu ödeme oturumu tamamlandı.',
+    outcomes: {
+      success: { label: 'Ödeme başarılı', hint: 'Sağlayıcı birkaç saniye içinde onaylar.' },
+      success_late_confirm: {
+        label: 'Ödeme başarılı, sağlayıcı onayı gecikir',
+        hint: 'Rezervasyon bir süre "onay bekleniyor" durumunda kalır.',
+      },
+      success_booking_failed: {
+        label: 'Ödeme başarılı, sağlayıcı rezervasyonu yapamaz',
+        hint: 'Rezervasyon başarısız olur ve tutar iade edilir.',
+      },
+      declined: { label: 'Ödeme reddedildi', hint: 'Banka işlemi reddeder.' },
+      three_ds_failed: {
+        label: '3D Secure doğrulaması başarısız',
+        hint: 'Doğrulama tamamlanamaz.',
+      },
+    },
+  },
+
+  cancellation: {
+    reasons: {
+      PLAN_CHANGED: 'Planım değişti',
+      HEALTH: 'Sağlık nedeni',
+      PRICE: 'Fiyat',
+      PROVIDER_CHANGE: 'Sağlayıcı kaynaklı değişiklik',
+      OTHER: 'Diğer',
+    },
+    received: 'Talebiniz alındı',
+    receivedBody: (id: string, isCancel: boolean) =>
+      `Talep no: ${id}. ${isCancel ? 'İptal' : 'Değişiklik'} talebiniz incelenecek ve sonuç e-postayla bildirilecek. Talep alınması iptalin gerçekleştiği anlamına gelmez.`,
+    estimate: (amount: string) => `Tahmini iade: ${amount} (kesin tutar inceleme sonrası)`,
+    back: 'Rezervasyon durumuna dön',
+    totalLine: (total: string, ref: string) => `Toplam: ${total} · Rezervasyon kodu: ${ref}`,
+    onlyConfirmed:
+      'Yalnız kesinleşmiş rezervasyonlar için iptal veya değişiklik talebi açılabilir.',
+    type: 'Talep türü',
+    cancel: 'İptal',
+    change: 'Değişiklik',
+    reason: 'Neden',
+    reasonRequired: 'Lütfen bir neden seçin.',
+    note: 'Açıklama (isteğe bağlı)',
+    changeHint: 'İstediğiniz yeni tarih/saat gibi ayrıntıları yazın.',
+    refundNote:
+      'İade tutarı tarife ve iptal koşuluna göre belirlenir; talep sonrası tahmini tutar gösterilir.',
+    submitCancel: 'İptal talebi gönder',
+    submitChange: 'Değişiklik talebi gönder',
+  },
+
+  account: {
+    title: 'Hesabınız',
+    intro:
+      'Giriş yaparak rezervasyon geçmişinizi ve bildirimlerinizi görebilirsiniz. Üye olmadan da rezervasyon yapabilirsiniz; misafir rezervasyonlarınız bu cihazda listelenir.',
+    login: 'Giriş yap',
+    register: 'Hesap oluştur',
+    logout: 'Çıkış yap',
+    notifications: 'Bildirimler',
+    history: 'Rezervasyon geçmişi',
+    historyLoading: 'Rezervasyonlar yükleniyor',
+    historyEmpty: 'Henüz rezervasyonunuz yok',
+    guestTitle: 'Bu cihazdaki misafir rezervasyonları',
+    guestEmpty: 'Misafir olarak yaptığınız rezervasyon yok.',
+    devTitle: 'Geliştirici: mock senaryoları',
+    devNote:
+      'Rezervasyon/ödeme uçları şu an cihaz içi mock katmandan geliyor (EXPO_PUBLIC_BOOKING_API=mock).',
+    devOpen: 'Senaryoları ayarla',
+    email: 'E-posta',
+    password: 'Parola',
+    passwordHint: 'En az 10 karakter',
+    fullName: 'Ad soyad',
+    phoneOptional: 'Cep telefonu (isteğe bağlı)',
+    toRegister: 'Hesabınız yok mu? Hesap oluşturun',
+    kvkk: 'KVKK aydınlatma metnini okudum (zorunlu)',
+    kvkkPending: 'Aydınlatma metninin son hali hukuki inceleme sonrası yayımlanacaktır.',
+    kvkkRequired: 'Devam etmek için KVKK aydınlatma metnini onaylayın.',
+    marketing: 'Kampanya e-postaları almak istiyorum (isteğe bağlı)',
+    notificationsLogin: 'Bildirimler için giriş yapın',
+    notificationsNote:
+      'Test sürümünde e-postalar gerçekten gönderilmez; yalnız kaydedilir ve burada listelenir.',
+    notificationsLoading: 'Bildirimler yükleniyor',
+    notificationsEmpty: 'Henüz bildiriminiz yok',
+    notificationMeta: (when: string) => `${when} · E-posta`,
+    notSent: 'Gönderilmedi (mock)',
+    openBooking: 'Rezervasyonu aç',
+  },
+
+  developer: {
+    liveMode: "Uygulama canlı rezervasyon API'siyle çalışıyor (EXPO_PUBLIC_BOOKING_API=live).",
+    intro:
+      'Bu ekran yalnız mock modda görünür. Rezervasyon, ödeme ve kimlik adımları cihaz içi mock katmandan gelir; ödeme sonucu sandbox ödeme sayfasındaki düğmeyle seçilir.',
+    priceScenario: 'Fiyat değişimi senaryosu',
+    scenarios: {
+      auto: { label: 'Gerçek reprice sonucu', detail: 'API POST /offers/{id}/reprice ne derse' },
+      none: { label: 'Fiyat değişmez', detail: 'Her zaman AWAITING_PAYMENT' },
+      force: { label: 'Fiyat değişir', detail: 'Her rezervasyonda PRICE_CHANGED (+%6)' },
+      force_twice: { label: 'Fiyat iki kez değişir', detail: 'İlk onayda 409 PRICE_CHANGED_AGAIN' },
+    },
+    saved: 'Kaydedildi.',
+    reset: 'Mock verisini sıfırla (rezervasyonlar, kullanıcılar)',
+  },
+
+  /** Sunucu Türkçe başlık göndermediğinde kullanılan yedek hata metinleri. */
+  errors: {
+    byCode: {
+      NETWORK_ERROR: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+      ALL_PROVIDERS_FAILED:
+        'Şu anda hiçbir sağlayıcıdan yanıt alınamadı. Birkaç dakika sonra tekrar deneyin.',
+      OFFER_NOT_FOUND: 'Bu teklif artık bulunamıyor. Lütfen yeniden arama yapın.',
+      OFFER_SOLD_OUT: 'Bu teklif için yer kalmadı. Lütfen başka bir seçenek seçin.',
+      PRICE_CHANGED_AGAIN:
+        'Fiyat yeniden değişti. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
+      PRICE_REVALIDATION_REQUIRED:
+        'Fiyat teyidinin süresi doldu. Güncel fiyatın teyidi için rezervasyonu yeniden başlatın.',
+      IDEMPOTENCY_KEY_REUSED: 'Aynı işlem farklı bilgilerle tekrarlandı. Lütfen sayfayı yenileyin.',
+      UNAUTHORIZED: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',
+    } as Record<string, string>,
+    byStatus: {
+      401: 'Bu işlem için giriş yapmanız gerekiyor.',
+      404: 'Aradığınız kayıt bulunamadı.',
+      409: 'İşlem şu anki durumla çakışıyor. Lütfen sayfayı yenileyin.',
+      422: 'Girilen bilgiler doğrulanamadı.',
+      429: 'Çok fazla istek gönderildi. Lütfen biraz bekleyip tekrar deneyin.',
+      503: 'Hizmet geçici olarak kullanılamıyor. Lütfen tekrar deneyin.',
+    } as Record<number, string>,
+    unexpected: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
+  },
+} as const;
+
+export type Catalog = typeof tr;

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n/tr';
 import { TR_OFFSET_MS } from './format';
 
 /** YYYY-MM-DD takvim günü (Türkiye saatine göre). */
@@ -61,12 +62,22 @@ export function quickDates(now: Date = new Date()): QuickDate[] {
   else weekendStart = addDays(today, 5 - wd);
   const weekendEnd = wd === 0 ? addDays(today, 1) : addDays(weekendStart, 2);
   return [
-    { id: 'bugun', label: 'Bugün', start: today, end: addDays(today, 1) },
-    { id: 'yarin', label: 'Yarın', start: addDays(today, 1), end: addDays(today, 2) },
-    { id: 'haftasonu', label: 'Bu hafta sonu', start: weekendStart, end: weekendEnd },
-    { id: '7gun', label: '+7 gün', start: addDays(today, 7), end: addDays(today, 9) },
-    { id: '14gun', label: '+14 gün', start: addDays(today, 14), end: addDays(today, 16) },
-    { id: '30gun', label: '+30 gün', start: addDays(today, 30), end: addDays(today, 33) },
+    { id: 'bugun', label: tr.time.quick.bugun!, start: today, end: addDays(today, 1) },
+    { id: 'yarin', label: tr.time.quick.yarin!, start: addDays(today, 1), end: addDays(today, 2) },
+    { id: 'haftasonu', label: tr.time.quick.haftasonu!, start: weekendStart, end: weekendEnd },
+    { id: '7gun', label: tr.time.quick['7gun']!, start: addDays(today, 7), end: addDays(today, 9) },
+    {
+      id: '14gun',
+      label: tr.time.quick['14gun']!,
+      start: addDays(today, 14),
+      end: addDays(today, 16),
+    },
+    {
+      id: '30gun',
+      label: tr.time.quick['30gun']!,
+      start: addDays(today, 30),
+      end: addDays(today, 33),
+    },
   ];
 }
 
@@ -81,18 +92,5 @@ export function monthGrid(year: number, month0: number): (Day | null)[] {
   return cells;
 }
 
-export const MONTHS_TR = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
-];
-export const WEEKDAYS_TR_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+export const MONTHS_TR = tr.time.months;
+export const WEEKDAYS_TR_SHORT = tr.time.weekdaysShort;

@@ -23,7 +23,10 @@ export function checkoutReturnUrl(bookingId: string): string {
  *  - live + web: tarayıcı checkoutUrl'e yönlenir, dönüşte /rezervasyon/<id> açılır
  *  - live + iOS/Android: expo-web-browser oturumu; dönüşte durum ekranına geçilir
  */
-export async function openCheckout(session: PaymentSession, router: ReturnType<typeof useRouter>): Promise<void> {
+export async function openCheckout(
+  session: PaymentSession,
+  router: ReturnType<typeof useRouter>,
+): Promise<void> {
   if (bookingApiMode === 'mock') {
     router.push(`/odeme/sandbox/${session.id}`);
     return;

@@ -1,91 +1,53 @@
-import type { BookingStatus, FlightResult, PaymentStatus, RoomResult } from '@firsatmeydani/api-client';
+import type {
+  BookingStatus,
+  FlightResult,
+  PaymentStatus,
+  RoomResult,
+} from '@firsatmeydani/api-client';
+import { tr } from '@/i18n/tr';
 import { formatDay, formatLocalTime } from './format';
 
 export function flightRefundText(fare: FlightResult['fare']): string {
   switch (fare.refundability) {
     case 'REFUNDABLE':
-      return fare.refundPenaltyPercent
-        ? `İade edilebilir (tutarın %${fare.refundPenaltyPercent} kadarı kesilir)`
-        : 'İade edilebilir (kesintisiz)';
+      return tr.terms.refundable(fare.refundPenaltyPercent);
     case 'PARTIALLY_REFUNDABLE':
-      return `Kısmi iade (tutarın %${fare.refundPenaltyPercent ?? '?'} kadarı kesilir)`;
+      return tr.terms.partial(fare.refundPenaltyPercent);
     case 'NON_REFUNDABLE':
-      return 'İade edilemez';
+      return tr.terms.nonRefundable;
   }
 }
 
 export function flightChangeText(fare: FlightResult['fare']): string {
-  if (!fare.changeable) return 'Değişiklik yapılamaz';
-  return fare.changePenaltyPercent
-    ? `Değişiklik yapılabilir (tutarın %${fare.changePenaltyPercent} kadarı kesilir, fark ücreti ayrıca)`
-    : 'Değişiklik yapılabilir (kesintisiz, fark ücreti ayrıca)';
+  return fare.changeable ? tr.terms.changeable(fare.changePenaltyPercent) : tr.terms.notChangeable;
 }
 
 export function baggageText(fare: FlightResult['fare']): string {
   const c = fare.baggage.checked;
   const checked =
     c && (c.pieces > 0 || c.weightKg > 0)
-      ? `Kayıtlı bagaj ${c.pieces > 1 ? `${c.pieces} × ` : ''}${c.weightKg} kg`
-      : 'Kayıtlı bagaj yok';
+      ? tr.terms.checked(c.pieces, c.weightKg)
+      : tr.terms.noChecked;
   const cab = fare.baggage.cabin;
-  return `${checked} · Kabin ${cab.pieces > 1 ? `${cab.pieces} × ` : ''}${cab.weightKg} kg`;
+  return `${checked} · ${tr.terms.cabinBag(cab.pieces, cab.weightKg)}`;
 }
 
 export function hotelCancellationText(c: RoomResult['cancellation']): string {
-  if (c.refundability === 'NON_REFUNDABLE') return 'İade edilemez (iptalde ücret iadesi yok)';
+  if (c.refundability === 'NON_REFUNDABLE') return tr.terms.hotelNonRefundable;
   if (c.freeCancellationUntilLocal) {
     const until = `${formatDay(c.freeCancellationUntilLocal)} ${formatLocalTime(c.freeCancellationUntilLocal)}`;
-    return c.penaltyPercent
-      ? `${until} (TR saati) tarihine kadar ücretsiz iptal; sonrasında tutarın %${c.penaltyPercent} kadarı kesilir`
-      : `${until} (TR saati) tarihine kadar ücretsiz iptal`;
+    return tr.terms.freeUntil(until, c.penaltyPercent);
   }
-  return c.penaltyPercent
-    ? `İptalde tutarın %${c.penaltyPercent} kadarı kesilir`
-    : 'Ücretsiz iptal';
+  return c.penaltyPercent ? tr.terms.penalty(c.penaltyPercent) : tr.terms.freeCancel;
 }
 
 export function stopsText(stops: number): string {
-  return stops === 0 ? 'Aktarmasız' : `${stops} aktarma`;
+  return stops === 0 ? tr.terms.direct : tr.terms.stops(stops);
 }
 
-export const CABIN_LABEL: Record<string, string> = {
-  ECONOMY: 'Ekonomi',
-  PREMIUM_ECONOMY: 'Premium ekonomi',
-  BUSINESS: 'Business',
-};
-
-export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
-  DRAFT: 'Taslak',
-  REPRICING: 'Fiyat teyit ediliyor',
-  PRICE_CHANGED: 'Fiyat değişti — onayınız bekleniyor',
-  AWAITING_PAYMENT: 'Ödeme bekleniyor',
-  PAYMENT_AUTHORIZED: 'Ödeme alındı (provizyon)',
-  BOOKING_PENDING: 'Sağlayıcı onayı bekleniyor',
-  CONFIRMED: 'Sağlayıcı onayladı',
-  CAPTURED: 'Tahsilat tamamlandı',
-  FULFILLED: 'Bilet/voucher düzenlendi',
-  PAYMENT_FAILED: 'Ödeme başarısız',
-  BOOKING_FAILED: 'Rezervasyon yapılamadı',
-  VOID_OR_REFUND_PENDING: 'İade/iptal işleniyor',
-  REFUNDED: 'İade edildi',
-  REQUIRES_MANUAL_REVIEW: 'Manuel inceleme',
-  FAILED: 'Başarısız',
-  EXPIRED: 'Süresi doldu',
-  CANCELLATION_REQUESTED: 'İptal/değişiklik talebi alındı',
-  CANCELLED: 'İptal edildi',
-};
-
-export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
-  NONE: 'Ödeme yapılmadı',
-  PENDING: 'Ödeme sayfası açıldı',
-  AUTHORIZED: 'Provizyon alındı',
-  CAPTURED: 'Tahsil edildi',
-  VOIDED: 'Provizyon iptal edildi',
-  REFUND_PENDING: 'İade işleniyor',
-  REFUNDED: 'İade edildi',
-  PARTIALLY_REFUNDED: 'Kısmen iade edildi',
-  FAILED: 'Başarısız',
-};
+export const CABIN_LABEL: Record<string, string> = tr.cabins;
+export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = tr.bookingStatus.labels;
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = tr.bookingStatus.payment;
 
 /** Ara durumlar: ekran bu durumlarda rezervasyonu düzenli aralıkla yeniden sorgular. */
 export const POLLING_STATUSES: BookingStatus[] = [

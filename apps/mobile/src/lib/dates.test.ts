@@ -1,7 +1,7 @@
 import { addDays, daysBetween, isValidDay, monthGrid, quickDates, todayTR, weekday } from './dates';
 
 describe('Türkiye saatine göre tarih', () => {
-  it('UTC 21:30 Türkiye\'de ertesi gündür', () => {
+  it("UTC 21:30 Türkiye'de ertesi gündür", () => {
     expect(todayTR(new Date('2026-12-18T20:59:00Z'))).toBe('2026-12-18');
     expect(todayTR(new Date('2026-12-18T21:00:00Z'))).toBe('2026-12-19');
   });
@@ -13,7 +13,9 @@ describe('Türkiye saatine göre tarih', () => {
     expect(weekday('2026-12-18')).toBe(5);
   });
   it('hızlı tarihler (Çarşamba): hafta sonu = Cuma girişli 2 gece', () => {
-    const q = Object.fromEntries(quickDates(new Date('2026-12-16T09:00:00Z')).map((x) => [x.id, x]));
+    const q = Object.fromEntries(
+      quickDates(new Date('2026-12-16T09:00:00Z')).map((x) => [x.id, x]),
+    );
     expect(q.bugun!.start).toBe('2026-12-16');
     expect(q.yarin!.start).toBe('2026-12-17');
     expect(q.haftasonu!.start).toBe('2026-12-18');
@@ -23,7 +25,9 @@ describe('Türkiye saatine göre tarih', () => {
   });
   it('hızlı tarihler (Pazar gecesi TR): hafta sonu bugündür, çıkış Pazartesi', () => {
     // 2026-12-19T22:30Z = 20 Ara Pazar 01:30 TR
-    const q = Object.fromEntries(quickDates(new Date('2026-12-19T22:30:00Z')).map((x) => [x.id, x]));
+    const q = Object.fromEntries(
+      quickDates(new Date('2026-12-19T22:30:00Z')).map((x) => [x.id, x]),
+    );
     expect(q.bugun!.start).toBe('2026-12-20');
     expect(q.haftasonu!.start).toBe('2026-12-20');
     expect(q.haftasonu!.end).toBe('2026-12-21');

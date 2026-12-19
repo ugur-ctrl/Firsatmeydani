@@ -10,6 +10,7 @@ import {
   type QuickDate,
 } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
+import { tr } from '@/i18n/tr';
 import { MIN_TOUCH, colors, radius, spacing } from '@/theme/tokens';
 import { Chip, Row, T } from './ui';
 
@@ -35,7 +36,7 @@ export function SelectField({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${valueText}`}
-        accessibilityHint={open ? 'Seçenekleri kapatır' : 'Seçenekleri açar'}
+        accessibilityHint={open ? tr.search.selectClose : tr.search.selectOpen}
         accessibilityState={{ expanded: open }}
         onPress={onToggle}
         style={s.select}
@@ -107,7 +108,10 @@ export function Calendar({
   testIDPrefix?: string;
 }) {
   const initial = value ?? min;
-  const [ym, setYm] = useState({ y: Number(initial.slice(0, 4)), m: Number(initial.slice(5, 7)) - 1 });
+  const [ym, setYm] = useState({
+    y: Number(initial.slice(0, 4)),
+    m: Number(initial.slice(5, 7)) - 1,
+  });
   const cells = monthGrid(ym.y, ym.m);
   const move = (delta: number) => {
     const m = ym.m + delta;
@@ -119,7 +123,7 @@ export function Calendar({
       <Row style={{ justifyContent: 'space-between' }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Önceki ay"
+          accessibilityLabel={tr.time.prevMonth}
           disabled={monthKey <= min.slice(0, 7)}
           onPress={() => move(-1)}
           style={[s.navBtn, monthKey <= min.slice(0, 7) && { opacity: 0.4 }]}
@@ -133,7 +137,7 @@ export function Calendar({
         </T>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sonraki ay"
+          accessibilityLabel={tr.time.nextMonth}
           disabled={monthKey >= max.slice(0, 7)}
           onPress={() => move(1)}
           style={[s.navBtn, monthKey >= max.slice(0, 7) && { opacity: 0.4 }]}
@@ -193,7 +197,7 @@ export function QuickDateChips({
   return (
     <View style={{ gap: spacing.xs }}>
       <T variant="small" color={colors.inkMuted}>
-        Hızlı seçim (Türkiye saatiyle, bugün {formatDay(todayTR(now))})
+        {tr.time.quickHint(formatDay(todayTR(now)))}
       </T>
       <Row wrap>
         {quickDates(now).map((q) => (

@@ -24,7 +24,11 @@ export function useFavorites() {
 
 export function useRecentSearches() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['recentSearches'], queryFn: recentSearches.list, staleTime: Infinity });
+  const q = useQuery({
+    queryKey: ['recentSearches'],
+    queryFn: recentSearches.list,
+    staleTime: Infinity,
+  });
   const add = useMutation({
     mutationFn: (s: RecentSearch) => recentSearches.add(s),
     onSuccess: (list) => qc.setQueryData(['recentSearches'], list),
@@ -33,5 +37,9 @@ export function useRecentSearches() {
     mutationFn: () => recentSearches.clear(),
     onSuccess: () => qc.setQueryData(['recentSearches'], []),
   });
-  return { list: q.data ?? [], add: (s: RecentSearch) => add.mutate(s), clear: () => clear.mutate() };
+  return {
+    list: q.data ?? [],
+    add: (s: RecentSearch) => add.mutate(s),
+    clear: () => clear.mutate(),
+  };
 }

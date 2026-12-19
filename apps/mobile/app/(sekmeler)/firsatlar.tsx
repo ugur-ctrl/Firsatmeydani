@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
 import { Badge, Card, Chip, Row, Screen, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import { BOARD_LABELS } from '@/features/filters/filters';
+import { tr } from '@/i18n/tr';
 import { formatDay, formatLocalTime, formatMoney, formatVerifiedAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme/tokens';
 
@@ -16,33 +17,52 @@ function DealCard({ deal, onPress }: { deal: DealItem; onPress: () => void }) {
   const s = deal.summary;
   const detail =
     deal.productType === 'FLIGHT'
-      ? `${cityOf(s.origin ?? '')} → ${cityOf(s.destination ?? '')} · ${s.departureLocal ? `${formatDay(s.departureLocal)} ${formatLocalTime(s.departureLocal)}` : ''} · ${s.carrierName ?? ''}${s.fareFamily ? ` (${s.fareFamily})` : ''}`
-      : `${s.hotelName ?? ''} · ${s.city ?? ''} · ${s.checkIn ? formatDay(s.checkIn, { short: true }) : ''} – ${s.checkOut ? formatDay(s.checkOut, { short: true }) : ''}${s.board ? ` · ${BOARD_LABELS[s.board]}` : ''}`;
+      ? [
+          `${cityOf(s.origin ?? '')} → ${cityOf(s.destination ?? '')}`,
+          s.departureLocal
+            ? `${formatDay(s.departureLocal)} ${formatLocalTime(s.departureLocal)}`
+            : '',
+          `${s.carrierName ?? ''}${s.fareFamily ? ` (${s.fareFamily})` : ''}`,
+        ]
+      : [
+          s.hotelName ?? '',
+          s.city ?? '',
+          s.checkIn && s.checkOut
+            ? `${formatDay(s.checkIn, { short: true })} – ${formatDay(s.checkOut, { short: true })}`
+            : '',
+          s.board ? BOARD_LABELS[s.board] : '',
+        ];
   return (
     <Card>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${s.title}. Toplam ${formatMoney(deal.price)}. Teklif ayrıntıları`}
+        accessibilityLabel={tr.deal.cardA11y(s.title, formatMoney(deal.price))}
         onPress={onPress}
         style={{ gap: spacing.xs }}
         testID={`firsat-${deal.dealId}`}
       >
-        <Badge label={deal.productType === 'FLIGHT' ? 'Uçuş' : 'Otel'} tone="info" />
+        <Badge
+          label={deal.productType === 'FLIGHT' ? tr.common.flight : tr.common.hotel}
+          tone="info"
+        />
         <T variant="heading">{s.title}</T>
-        <T variant="small">{detail}</T>
+        <T variant="small">{detail.filter(Boolean).join(' · ')}</T>
       </Pressable>
-      <DealBadge deal={{ verifiedDeal: deal.verifiedDeal, reference: deal.reference }} currentUnit={deal.unitPrice} />
+      <DealBadge
+        deal={{ verifiedDeal: deal.verifiedDeal, reference: deal.reference }}
+        currentUnit={deal.unitPrice}
+      />
       <T variant="price">{formatMoney(deal.price)}</T>
       <T variant="small" color={colors.inkMuted}>
-        Toplam fiyat · vergi ve servis bedeli dahil. Kırılım, iade ve iptal koşulları teklif detayında.
+        {tr.deal.cardNote}
       </T>
       <Row wrap>
         <T variant="small" color={colors.inkMuted}>
-          Sağlayıcı: {s.providerId}
+          {tr.common.providerLabel(s.providerId)}
         </T>
-        <Badge label="Mock sağlayıcı (test verisi)" tone="mock" />
+        <Badge label={tr.common.mockProvider} tone="mock" />
         <T variant="small" color={colors.inkMuted}>
-          · Fiyat {formatVerifiedAgo(deal.verifiedAt)}
+          {tr.common.priceVerified(formatVerifiedAgo(deal.verifiedAt))}
         </T>
       </Row>
     </Card>
@@ -59,23 +79,31 @@ export default function DealsScreen() {
   });
   return (
     <Screen testID="firsat-vitrini">
-      <T>
-        Burada yalnız son 15 dakikada sağlayıcıda teyit edilmiş ve son 30 günün referans fiyatının belirgin
-        biçimde altında kalan teklifler yer alır. Referans fiyat, Fırsatmeydanı'nın kendi fiyat
-        gözlemlerinin medyanıdır; kaynağı ve tarihi her fırsatta yazar.
-      </T>
+      <T>{tr.deal.showcaseIntro}</T>
       <Row wrap>
-        <Chip label="Tümü" selected={type === undefined} onPress={() => setType(undefined)} />
-        <Chip label="Uçuş" selected={type === 'FLIGHT'} onPress={() => setType('FLIGHT')} />
-        <Chip label="Otel" selected={type === 'HOTEL'} onPress={() => setType('HOTEL')} />
+        <Chip
+          label={tr.common.all}
+          selected={type === undefined}
+          onPress={() => setType(undefined)}
+        />
+        <Chip
+          label={tr.common.flight}
+          selected={type === 'FLIGHT'}
+          onPress={() => setType('FLIGHT')}
+        />
+        <Chip
+          label={tr.common.hotel}
+          selected={type === 'HOTEL'}
+          onPress={() => setType('HOTEL')}
+        />
       </Row>
-      {q.isLoading ? <SkeletonList label="Fırsatlar yükleniyor" /> : null}
+      {q.isLoading ? <SkeletonList label={tr.deal.loading} /> : null}
       {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
       {q.data && q.data.deals.length === 0 ? (
         <EmptyState
-          title="Şu anda doğrulanmış fırsat yok"
-          message="Fırsat etiketi yalnız yeterli fiyat geçmişi olan ve son 15 dakikada teyit edilen tekliflere verilir. Bir süre sonra tekrar bakın veya arama yapın."
-          action={{ label: 'Arama yap', onPress: () => router.push('/') }}
+          title={tr.deal.empty}
+          message={tr.deal.emptyHint}
+          action={{ label: tr.common.doSearch, onPress: () => router.push('/') }}
         />
       ) : null}
       <View style={{ gap: spacing.md }}>

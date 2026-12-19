@@ -8,6 +8,7 @@ import { checkoutReturnUrl, openCheckout } from '@/features/booking/checkout';
 import { useBooking } from '@/features/booking/useBooking';
 import { formatInstantTR, formatMoney } from '@/lib/format';
 import { colors } from '@/theme/tokens';
+import { tr } from '@/i18n/tr';
 
 export default function PaymentScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
@@ -25,45 +26,54 @@ export default function PaymentScreen() {
     },
   });
 
-  if (booking.isLoading) return <Screen><SkeletonList count={1} label="Rezervasyon yükleniyor" /></Screen>;
-  if (!booking.data) return <Screen><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
+  if (booking.isLoading)
+    return (
+      <Screen>
+        <SkeletonList count={1} label={tr.bookingStatus.loadingShort} />
+      </Screen>
+    );
+  if (!booking.data)
+    return (
+      <Screen>
+        <ErrorState error={booking.error} onRetry={() => booking.refetch()} />
+      </Screen>
+    );
   const b = booking.data;
   const payable = b.status === 'AWAITING_PAYMENT' || b.status === 'PAYMENT_FAILED';
   return (
     <Screen testID="odeme">
       <Card>
         <T variant="heading" accessibilityRole="header">
-          Ödeme özeti
+          {tr.payment.summary}
         </T>
         <T>{b.summary}</T>
         <T variant="price" testID="odenecek-tutar">
           {formatMoney(b.total)}
         </T>
         <T variant="small" color={colors.inkMuted}>
-          Toplam tutar · vergi ve servis bedeli dahil
-          {b.priceVerifiedAt ? ` · fiyat ${formatInstantTR(b.priceVerifiedAt)} itibarıyla teyitli` : ''}
+          {tr.common.totalShort}
+          {b.priceVerifiedAt ? tr.payment.verifiedAt(formatInstantTR(b.priceVerifiedAt)) : ''}
         </T>
-        <Badge label={`Sağlayıcı: ${b.provider.name}${b.provider.mock ? ' (mock)' : ''}`} tone="mock" />
+        <Badge label={tr.common.providerWithMock(b.provider.name, b.provider.mock)} tone="mock" />
         {b.expiresAt && payable ? (
-          <T variant="small">Ödeme için son an: {formatInstantTR(b.expiresAt)} (TR saati)</T>
+          <T variant="small">{tr.payment.deadline(formatInstantTR(b.expiresAt))}</T>
         ) : null}
       </Card>
       {!payable ? <BookingHeadline booking={b} /> : null}
-      <Notice tone="info">
-        Ödeme, ödeme kuruluşunun güvenli sayfasında yapılır; kart bilgileriniz bu uygulamaya girilmez ve
-        Fırsatmeydanı sunucularından geçmez. Bu test sürümünde yalnız sandbox (deneme) ödeme sayfası açılır,
-        gerçek tahsilat yapılmaz.
-      </Notice>
+      <Notice tone="info">{tr.payment.hostedNotice}</Notice>
       {pay.error ? <ErrorState error={pay.error} /> : null}
       {payable ? (
         <Button
-          label={`Güvenli ödeme sayfasına git (${formatMoney(b.total)})`}
+          label={tr.payment.go(formatMoney(b.total))}
           onPress={() => pay.mutate()}
           loading={pay.isPending}
           testID="odeme-sayfasina-git"
         />
       ) : (
-        <Button label="Rezervasyon durumuna git" onPress={() => router.replace(`/rezervasyon/${bookingId}`)} />
+        <Button
+          label={tr.payment.goStatus}
+          onPress={() => router.replace(`/rezervasyon/${bookingId}`)}
+        />
       )}
     </Screen>
   );
