@@ -52,6 +52,10 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:-firsat_dev_only}@redis:6379
       PROVIDER_MODE: mock
       PAYMENT_MODE: sandbox
+      # İmaj NODE_ENV=production ile gelir; production sır ister ve yer tutucuları reddeder.
+      # Bu servis yalnız yerel deneme içindir: geliştirme yer tutucularıyla açılır.
+      NODE_ENV: development
+      PUBLIC_BASE_URL: http://localhost:${API_PORT:-3000}
     ports:
       - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:
