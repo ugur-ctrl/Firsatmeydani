@@ -4,1891 +4,1848 @@
  */
 
 export interface paths {
-  '/health/live': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/health/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Süreç ayakta mı */
+        get: operations["getLiveness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Süreç ayakta mı */
-    get: operations['getLiveness'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/health/ready': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bağımlılıklar (PostgreSQL, Redis) hazır mı */
+        get: operations["getReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Bağımlılıklar (PostgreSQL, Redis) hazır mı */
-    get: operations['getReadiness'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/search/flights': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/search/flights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tek yön uçuş arama
+         * @description Yetkili (mock) sağlayıcılara paralel ve zaman aşımlı istek gönderir, yanıtları kanonik
+         *     şemaya çevirir, aynı uçuş + tarife + bagaj + iade şartındaki teklifleri tek sonuçta birleştirir
+         *     (diğer sağlayıcılar `alternatives`), stale sonuçları gizler ve sıralar. Bir sağlayıcının
+         *     hatası aramayı bozmaz; durumu `meta.providers` içinde döner.
+         */
+        post: operations["searchFlights"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Tek yön uçuş arama
-     * @description Yetkili (mock) sağlayıcılara paralel ve zaman aşımlı istek gönderir, yanıtları kanonik
-     *     şemaya çevirir, aynı uçuş + tarife + bagaj + iade şartındaki teklifleri tek sonuçta birleştirir
-     *     (diğer sağlayıcılar `alternatives`), stale sonuçları gizler ve sıralar. Bir sağlayıcının
-     *     hatası aramayı bozmaz; durumu `meta.providers` içinde döner.
-     */
-    post: operations['searchFlights'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/search/hotels': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/search/hotels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Otel arama (bölge + tarih + konaklayanlar)
+         * @description Aynı tesis + oda + pansiyon + iptal koşulu (ve aynı tarih/konaklayan bileşimi) teklifleri tek
+         *     sonuçta birleştirir; farklı koşullar ayrı teklif olarak kalır. Sonuçlar tesis bazında gruplanır.
+         */
+        post: operations["searchHotels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Otel arama (bölge + tarih + konaklayanlar)
-     * @description Aynı tesis + oda + pansiyon + iptal koşulu (ve aynı tarih/konaklayan bileşimi) teklifleri tek
-     *     sonuçta birleştirir; farklı koşullar ayrı teklif olarak kalır. Sonuçlar tesis bazında gruplanır.
-     */
-    post: operations['searchHotels'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/offers/{offerId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Teklif detayı ve kurallar
+         * @description Aramada dönen teklifin son kaydedilmiş hali. `stale: true` ise fiyat 15 dakikadan eski veya
+         *     süresi dolmuştur; satın alma öncesi `POST /offers/{offerId}/reprice` zorunludur.
+         */
+        get: operations["getOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Teklif detayı ve kurallar
-     * @description Aramada dönen teklifin son kaydedilmiş hali. `stale: true` ise fiyat 15 dakikadan eski veya
-     *     süresi dolmuştur; satın alma öncesi `POST /offers/{offerId}/reprice` zorunludur.
-     */
-    get: operations['getOffer'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/offers/{offerId}/reprice': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/offers/{offerId}/reprice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Teklifi sağlayıcıda yeniden fiyatla (fiyat ve stok teyidi)
+         * @description Sonuç `CONFIRMED` (fiyat aynı), `PRICE_CHANGED` (yeni fiyat; kullanıcı yeniden onaylamalı) veya
+         *     `SOLD_OUT` (stok tükendi). Rezervasyon akışı (Aşama 4) ödeme öncesi bu ucu kullanır.
+         */
+        post: operations["repriceOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Teklifi sağlayıcıda yeniden fiyatla (fiyat ve stok teyidi)
-     * @description Sonuç `CONFIRMED` (fiyat aynı), `PRICE_CHANGED` (yeni fiyat; kullanıcı yeniden onaylamalı) veya
-     *     `SOLD_OUT` (stok tükendi). Rezervasyon akışı (Aşama 4) ödeme öncesi bu ucu kullanır.
-     */
-    post: operations['repriceOffer'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/deals': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doğrulanmış fırsat vitrini
+         * @description Yalnız son 15 dakikada teyit edilmiş, süresi dolmamış ve tüm etiket koşullarını sağlayan
+         *     teklifler. Her fırsat referans fiyatın kaynağını, yöntemini ve gözlem penceresini taşır.
+         */
+        get: operations["listDeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Doğrulanmış fırsat vitrini
-     * @description Yalnız son 15 dakikada teyit edilmiş, süresi dolmamış ve tüm etiket koşullarını sağlayan
-     *     teklifler. Her fırsat referans fiyatın kaynağını, yöntemini ve gözlem penceresini taşır.
-     */
-    get: operations['listDeals'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/providers/health': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/providers/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sağlayıcı sağlığı, devre kesici durumu ve yetenekleri */
+        get: operations["getProvidersHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Sağlayıcı sağlığı, devre kesici durumu ve yetenekleri */
-    get: operations['getProvidersHealth'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/register': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** E-posta ve parola ile kayıt */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** E-posta ve parola ile kayıt */
-    post: operations['register'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/login': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Oturum aç */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Oturum aç */
-    post: operations['login'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/refresh': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Erişim jetonunu yenile (refresh token döndürülür, eskisi geçersiz olur) */
+        post: operations["refreshToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Erişim jetonunu yenile (refresh token döndürülür, eskisi geçersiz olur) */
-    post: operations['refreshToken'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/logout': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh token'ı iptal et */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** Refresh token'ı iptal et */
-    post: operations['logout'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/me': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oturumdaki kullanıcı */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Oturumdaki kullanıcı */
-    get: operations['getMe'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/me/notifications': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kullanıcıya gönderilen bildirimler (e-posta mock kaydı) */
+        get: operations["listMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Kullanıcıya gönderilen bildirimler (e-posta mock kaydı) */
-    get: operations['listMyNotifications'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/bookings': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kullanıcının rezervasyonları (yeniden eskiye) */
+        get: operations["listMyBookings"];
+        put?: never;
+        /**
+         * Tekliften rezervasyon başlat (önce canlı fiyat teyidi yapılır)
+         * @description Sunucu teklifi sağlayıcıdan yeniden fiyatlar. Fiyat aynıysa `AWAITING_PAYMENT`,
+         *     değiştiyse `PRICE_CHANGED` döner (`priceChange` dolu) ve kullanıcının açık onayı (`/accept-price`) gerekir.
+         *     Oturum yoksa misafir rezervasyonudur: `contact.email` zorunlu, yanıtta `guestAccessToken` yalnız bir kez döner.
+         */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Kullanıcının rezervasyonları (yeniden eskiye) */
-    get: operations['listMyBookings'];
-    put?: never;
-    /**
-     * Tekliften rezervasyon başlat (önce canlı fiyat teyidi yapılır)
-     * @description Sunucu teklifi sağlayıcıdan yeniden fiyatlar. Fiyat aynıysa `AWAITING_PAYMENT`,
-     *     değiştiyse `PRICE_CHANGED` döner (`priceChange` dolu) ve kullanıcının açık onayı (`/accept-price`) gerekir.
-     *     Oturum yoksa misafir rezervasyonudur: `contact.email` zorunlu, yanıtta `guestAccessToken` yalnız bir kez döner.
-     */
-    post: operations['createBooking'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/bookings/{bookingId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rezervasyon durumu */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /** Rezervasyon durumu */
-    get: operations['getBooking'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/bookings/{bookingId}/accept-price': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/bookings/{bookingId}/accept-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Değişen fiyatı açıkça onayla
+         * @description `acceptedTotal` istemcinin kullanıcıya gösterdiği tutardır. Sunucudaki güncel tutarla eşleşmezse
+         *     `409 PRICE_CHANGED_AGAIN` döner ve istemci yeni tutarı tekrar göstermelidir.
+         */
+        post: operations["acceptPriceChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Değişen fiyatı açıkça onayla
-     * @description `acceptedTotal` istemcinin kullanıcıya gösterdiği tutardır. Sunucudaki güncel tutarla eşleşmezse
-     *     `409 PRICE_CHANGED_AGAIN` döner ve istemci yeni tutarı tekrar göstermelidir.
-     */
-    post: operations['acceptPriceChange'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/bookings/{bookingId}/payment-session': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/bookings/{bookingId}/payment-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hosted checkout oturumu aç (sandbox)
+         * @description Kart verisi bu API'den geçmez. İstemci `checkoutUrl`'i tarayıcıda açar; ödeme sonucu imzalı webhook ile
+         *     sunucuya gelir, istemci `returnUrl`'e döner ve `GET /bookings/{id}` ile durumu izler.
+         *     Fiyat teyidi 15 dakikadan eskiyse `409 PRICE_REVALIDATION_REQUIRED` döner.
+         */
+        post: operations["createPaymentSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Hosted checkout oturumu aç (sandbox)
-     * @description Kart verisi bu API'den geçmez. İstemci `checkoutUrl`'i tarayıcıda açar; ödeme sonucu imzalı webhook ile
-     *     sunucuya gelir, istemci `returnUrl`'e döner ve `GET /bookings/{id}` ile durumu izler.
-     *     Fiyat teyidi 15 dakikadan eskiyse `409 PRICE_REVALIDATION_REQUIRED` döner.
-     */
-    post: operations['createPaymentSession'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/bookings/{bookingId}/cancellation-requests': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/bookings/{bookingId}/cancellation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** İptal veya değişiklik talebi */
+        post: operations["requestCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /** İptal veya değişiklik talebi */
-    post: operations['requestCancellation'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/webhooks/payments/sandbox': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/webhooks/payments/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sandbox ödeme sağlayıcısı webhook'u (HMAC-SHA256 imzalı)
+         * @description `X-Signature: t=<unix saniye>,v1=<hex HMAC-SHA256("t.gövde")>`; 5 dakika tolerans.
+         *     Aynı `eventId` tekrar gelirse işlem yapılmadan 204 döner.
+         */
+        post: operations["sandboxPaymentWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * Sandbox ödeme sağlayıcısı webhook'u (HMAC-SHA256 imzalı)
-     * @description `X-Signature: t=<unix saniye>,v1=<hex HMAC-SHA256("t.gövde")>`; 5 dakika tolerans.
-     *     Aynı `eventId` tekrar gelirse işlem yapılmadan 204 döner.
-     */
-    post: operations['sandboxPaymentWebhook'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/sandbox/checkout/{sessionId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
+    "/sandbox/checkout/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sandbox hosted checkout test sayfası (yalnız PAYMENT_MODE=sandbox)
+         * @description Gerçek ödeme kuruluşunun hosted sayfasının yerine geçer. Kart alanı yoktur; yalnız
+         *     "Ödeme başarılı / Reddedildi / 3DS başarısız" sonuç düğmeleri vardır. Seçim imzalı webhook üretir
+         *     ve kullanıcı `returnUrl`'e yönlendirilir.
+         */
+        get: operations["sandboxCheckoutPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    /**
-     * Sandbox hosted checkout test sayfası (yalnız PAYMENT_MODE=sandbox)
-     * @description Gerçek ödeme kuruluşunun hosted sayfasının yerine geçer. Kart alanı yoktur; yalnız
-     *     "Ödeme başarılı / Reddedildi / 3DS başarısız" sonuç düğmeleri vardır. Seçim imzalı webhook üretir
-     *     ve kullanıcı `returnUrl`'e yönlendirilir.
-     */
-    get: operations['sandboxCheckoutPage'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    Money: {
-      /** @description Kuruş (minor unit) cinsinden tutar */
-      amountMinor: number;
-      /** @example TRY */
-      currency: string;
-    };
-    SignedMoney: {
-      /** @description Kuruş; negatif olabilir (fiyat düşüşü) */
-      amountMinor: number;
-      currency: string;
-    };
-    IataCode: string;
-    /** @enum {string} */
-    Refundability: 'REFUNDABLE' | 'PARTIALLY_REFUNDABLE' | 'NON_REFUNDABLE';
-    /** @enum {string} */
-    Board: 'ROOM_ONLY' | 'BED_AND_BREAKFAST' | 'HALF_BOARD' | 'FULL_BOARD' | 'ALL_INCLUSIVE';
-    /** @enum {string} */
-    Cabin: 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS';
-    /**
-     * @description ADT yetişkin (12+), CHD çocuk (2–11), INF bebek (0–1, kucakta)
-     * @enum {string}
-     */
-    PaxType: 'ADT' | 'CHD' | 'INF';
-    ProviderRef: {
-      /** @example mock-ucus-a */
-      id: string;
-      name: string;
-      /** @description Gerçek sağlayıcı olmadığı sürece true */
-      mock: boolean;
-    };
-    PassengerMix: {
-      adults: number;
-      children: number;
-      infants: number;
-    };
-    /**
-     * @description Kurallar: yetişkin + çocuk ≤ 9; bebek sayısı yetişkin sayısını aşamaz; kalkış tarihi
-     *     Türkiye saatine göre bugün veya sonrası ve en fazla 330 gün sonrası; kalkış ≠ varış.
-     */
-    FlightSearchRequest: {
-      origin: components['schemas']['IataCode'];
-      destination: components['schemas']['IataCode'];
-      /**
-       * Format: date
-       * @description Kalkış havalimanının yerel takvim günü
-       */
-      departureDate: string;
-      /** @default ECONOMY */
-      cabin?: components['schemas']['Cabin'];
-      passengers: {
-        adults: number;
-        /**
-         * @description 2–11 yaş
-         * @default 0
-         */
-        children?: number;
-        /**
-         * @description 0–1 yaş
-         * @default 0
-         */
-        infants?: number;
-      };
-      /**
-       * @default PRICE
-       * @enum {string}
-       */
-      sort?: 'PRICE' | 'DURATION' | 'DEPARTURE';
-      /** @default 50 */
-      limit?: number;
-    };
-    /**
-     * @description Kurallar: giriş Türkiye saatine göre bugün veya sonrası (≤ 365 gün); çıkış > giriş; en fazla
-     *     30 gece; 0–1 yaş bebek sayısı yetişkin sayısını aşamaz (bebek kapasiteye sayılmaz, beşik).
-     */
-    HotelSearchRequest: {
-      regionCode: components['schemas']['IataCode'];
-      /** Format: date */
-      checkIn: string;
-      /** Format: date */
-      checkOut: string;
-      occupancy: {
-        adults: number;
-        /** @default [] */
-        childAges?: number[];
-      };
-      /**
-       * @default PRICE
-       * @enum {string}
-       */
-      sort?: 'PRICE' | 'STARS';
-      /** @default 20 */
-      limit?: number;
-    };
-    ProviderCallStatus: {
-      providerId: string;
-      name: string;
-      mock: boolean;
-      /** @enum {string} */
-      status: 'OK' | 'UNSUPPORTED' | 'TIMEOUT' | 'CIRCUIT_OPEN' | 'RATE_LIMITED' | 'ERROR';
-      offerCount: number;
-      durationMs: number;
-      errorCode: string | null;
-    };
-    SearchMeta: {
-      /** Format: date-time */
-      searchedAt: string;
-      /** @constant */
-      mock: true;
-      notice: string;
-      /** @constant */
-      displayCurrency: 'TRY';
-      totalResults: number;
-      returnedResults: number;
-      /** @description Gizlenen eski (stale) veya süresi dolmuş teklif sayısı */
-      hiddenStaleCount: number;
-      /** @description Normalizasyonda reddedilen tutarsız teklif sayısı */
-      invalidOfferCount: number;
-      offerMaxAgeSeconds: number;
-      /** @description MOCK kur tablosu; gerçek piyasa kuru değildir. */
-      fx: {
-        /** @constant */
-        source: 'MOCK_FX_TABLE';
-        /** Format: date */
-        asOf: string;
-        ratesToTry: {
-          [key: string]: string;
+    schemas: {
+        Money: {
+            /** @description Kuruş (minor unit) cinsinden tutar */
+            amountMinor: number;
+            /** @example TRY */
+            currency: string;
         };
-      };
-      providers: components['schemas']['ProviderCallStatus'][];
-    };
-    FxInfo: {
-      from: string;
-      /** @constant */
-      to: 'TRY';
-      rate: string;
-      /** @constant */
-      source: 'MOCK_FX_TABLE';
-      /** Format: date */
-      asOf: string;
-    };
-    /**
-     * @description Görüntüleme fiyatı (TRY). total = base + taxes + fees; vergiler ve zorunlu ücretler dahildir.
-     *     Sağlayıcı başka para biriminde fiyatladıysa `providerPrice` orijinali, `fx` kullanılan mock kuru taşır.
-     */
-    PriceView: {
-      total: components['schemas']['Money'];
-      base: components['schemas']['Money'];
-      taxes: components['schemas']['Money'];
-      fees: components['schemas']['Money'];
-      /** @constant */
-      taxesAndFeesIncluded: true;
-      perPassenger: {
-        type: components['schemas']['PaxType'];
-        count: number;
-        unitTotal: components['schemas']['Money'];
-        total: components['schemas']['Money'];
-      }[];
-      providerPrice: {
-        total: components['schemas']['Money'];
-        base: components['schemas']['Money'];
-        taxes: components['schemas']['Money'];
-        fees: components['schemas']['Money'];
-      };
-      fx: components['schemas']['FxInfo'] | null;
-    };
-    /** @description Referans fiyatın kanıtı (yalnız iç fiyat gözlemlerinden; uydurma değer yoktur). */
-    DealReference: {
-      price: components['schemas']['Money'];
-      displayPrice: components['schemas']['Money'];
-      /**
-       * @description Kıyas birimi (uçuş 1 yetişkin toplamı, otel gecelik)
-       * @enum {string}
-       */
-      unit: 'ADULT_FARE' | 'NIGHTLY_RATE';
-      /** @constant */
-      method: 'MEDIAN_30D';
-      /** @constant */
-      source: 'INTERNAL_PRICE_OBSERVATIONS';
-      observationCount: number;
-      distinctDays: number;
-      /** Format: date-time */
-      windowStart: string;
-      /** Format: date-time */
-      windowEnd: string;
-      /** Format: date-time */
-      lastObservedAt: string;
-    };
-    DealCriteria: {
-      discountAtLeast10Percent: boolean;
-      scoreAtLeast65: boolean;
-      verifiedWithin15Minutes: boolean;
-      inventoryAvailable: boolean;
-      referenceEvidence: boolean;
-    };
-    /**
-     * @description Frontend fırsat etiketini YALNIZ `verifiedDeal == true` iken gösterir. Referans yoksa
-     *     `status: CURRENT_OFFER`, `reference: null` ("Güncel teklif").
-     */
-    DealInfo: {
-      /** @enum {string} */
-      status: 'VERIFIED_DEAL' | 'CURRENT_OFFER';
-      verifiedDeal: boolean;
-      /** @enum {string} */
-      label: 'Doğrulanmış fırsat' | 'Güncel teklif';
-      score: number | null;
-      discountPercent: number | null;
-      reference: components['schemas']['DealReference'] | null;
-      criteria: components['schemas']['DealCriteria'] | null;
-    };
-    /** @description Aynı ürün ve aynı koşullarda başka sağlayıcının (daha pahalı) teklifi. */
-    Alternative: {
-      offerId: string;
-      provider: components['schemas']['ProviderRef'];
-      total: components['schemas']['Money'];
-      /** Format: date-time */
-      lastVerifiedAt: string;
-    };
-    Allowance: {
-      pieces: number;
-      weightKg: number;
-    };
-    Segment: {
-      /** @description Mock taşıyıcı kodu (kurgusal) */
-      carrierCode: string;
-      carrierName: string;
-      flightNumber: string;
-      origin: components['schemas']['IataCode'];
-      destination: components['schemas']['IataCode'];
-      /** Format: date-time */
-      departureAt: string;
-      /**
-       * Format: date-time
-       * @description Kalkış havalimanı yerel saati (ofsetli)
-       */
-      departureLocal: string;
-      /** @example Europe/Istanbul */
-      departureTimeZone: string;
-      /** Format: date-time */
-      arrivalAt: string;
-      /** Format: date-time */
-      arrivalLocal: string;
-      arrivalTimeZone: string;
-      durationMinutes: number;
-    };
-    FlightResult: {
-      offerId: string;
-      /** @constant */
-      productType: 'FLIGHT';
-      /** @description Eşleştirme anahtarı (segment + tarife + bagaj + iade şartı) */
-      canonicalKey: string;
-      provider: components['schemas']['ProviderRef'];
-      itinerary: {
-        origin: components['schemas']['IataCode'];
-        destination: components['schemas']['IataCode'];
-        /** Format: date-time */
-        departureAt: string;
-        /** Format: date-time */
-        departureLocal: string;
-        /** Format: date-time */
-        arrivalAt: string;
-        /** Format: date-time */
-        arrivalLocal: string;
-        durationMinutes: number;
-        stops: number;
-        segments: components['schemas']['Segment'][];
-      };
-      fare: {
-        cabin: components['schemas']['Cabin'];
-        fareFamily: string;
-        baggage: {
-          checked: components['schemas']['Allowance'] | null;
-          cabin: components['schemas']['Allowance'];
+        SignedMoney: {
+            /** @description Kuruş; negatif olabilir (fiyat düşüşü) */
+            amountMinor: number;
+            currency: string;
         };
-        refundability: components['schemas']['Refundability'];
-        refundPenaltyPercent: number | null;
-        changeable: boolean;
-        changePenaltyPercent: number | null;
-      };
-      passengers: components['schemas']['PassengerMix'];
-      price: components['schemas']['PriceView'];
-      seatsLeft: number | null;
-      /**
-       * Format: date-time
-       * @description Fiyatın sağlayıcıdan son doğrulandığı an
-       */
-      lastVerifiedAt: string;
-      /** Format: date-time */
-      expiresAt: string;
-      alternatives: components['schemas']['Alternative'][];
-      deal: components['schemas']['DealInfo'];
-    };
-    FlightSearchResponse: {
-      meta: components['schemas']['SearchMeta'];
-      results: components['schemas']['FlightResult'][];
-    };
-    HotelSummary: {
-      id: string;
-      name: string;
-      city: string;
-      regionCode: components['schemas']['IataCode'];
-      stars: number;
-      amenities: string[];
-      location: {
-        latitude: number;
-        longitude: number;
-      };
-      /** @description Kurgusal (mock) tesis */
-      mock: boolean;
-    };
-    RoomResult: {
-      offerId: string;
-      /** @constant */
-      productType: 'HOTEL';
-      /** @description Eşleştirme anahtarı (tesis + oda + pansiyon + iptal koşulu + tarih + konaklayanlar) */
-      canonicalKey: string;
-      hotelId: string;
-      provider: components['schemas']['ProviderRef'];
-      room: {
-        code: string;
-        name: string;
-      };
-      board: components['schemas']['Board'];
-      boardLabel: string;
-      stay: {
-        /** Format: date */
-        checkIn: string;
-        /** Format: date */
-        checkOut: string;
-        nights: number;
-      };
-      occupancy: {
-        adults: number;
-        childAges: number[];
-      };
-      cancellation: {
-        refundability: components['schemas']['Refundability'];
-        /** Format: date-time */
-        freeCancellationUntil: string | null;
+        IataCode: string;
+        /** @enum {string} */
+        Refundability: "REFUNDABLE" | "PARTIALLY_REFUNDABLE" | "NON_REFUNDABLE";
+        /** @enum {string} */
+        Board: "ROOM_ONLY" | "BED_AND_BREAKFAST" | "HALF_BOARD" | "FULL_BOARD" | "ALL_INCLUSIVE";
+        /** @enum {string} */
+        Cabin: "ECONOMY" | "PREMIUM_ECONOMY" | "BUSINESS";
         /**
-         * Format: date-time
-         * @description Türkiye saatiyle (UTC+03:00)
+         * @description ADT yetişkin (12+), CHD çocuk (2–11), INF bebek (0–1, kucakta)
+         * @enum {string}
          */
-        freeCancellationUntilLocal: string | null;
-        penaltyPercent: number;
-      };
-      price: components['schemas']['PriceView'];
-      nightly: components['schemas']['Money'];
-      roomsLeft: number | null;
-      /** Format: date-time */
-      lastVerifiedAt: string;
-      /** Format: date-time */
-      expiresAt: string;
-      alternatives: components['schemas']['Alternative'][];
-      deal: components['schemas']['DealInfo'];
-    };
-    HotelSearchResponse: {
-      meta: components['schemas']['SearchMeta'];
-      hotels: {
-        hotel: components['schemas']['HotelSummary'];
-        cheapestTotal: components['schemas']['Money'];
-        offers: components['schemas']['RoomResult'][];
-      }[];
-    };
-    OfferRules: {
-      /**
-       * @description PROVIDER sağlayıcıdan alındı; CANONICAL sağlayıcı desteklemediği/erişilemediği için kanonik veriden türetildi
-       * @enum {string}
-       */
-      source: 'PROVIDER' | 'CANONICAL';
-      lines: string[];
-    };
-    FlightOfferDetail: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      productType: 'FLIGHT';
-      /** @description true ise satın alma öncesi reprice zorunlu */
-      stale: boolean;
-      rules: components['schemas']['OfferRules'] | null;
-      offer: components['schemas']['FlightResult'];
-    };
-    HotelOfferDetail: {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      productType: 'HOTEL';
-      stale: boolean;
-      rules: components['schemas']['OfferRules'] | null;
-      hotel: components['schemas']['HotelSummary'] | null;
-      offer: components['schemas']['RoomResult'];
-    };
-    OfferDetail:
-      components['schemas']['FlightOfferDetail'] | components['schemas']['HotelOfferDetail'];
-    RepriceResponse: {
-      /**
-       * @description PRICE_CHANGED kullanıcının yeni fiyatı yeniden onaylamasını gerektirir
-       * @enum {string}
-       */
-      status: 'CONFIRMED' | 'PRICE_CHANGED' | 'SOLD_OUT';
-      offerId: string;
-      /** Format: date-time */
-      verifiedAt: string;
-      previousPrice: components['schemas']['Money'];
-      currentPrice: components['schemas']['Money'] | null;
-      difference: components['schemas']['SignedMoney'] | null;
-      offer: components['schemas']['OfferDetail'] | null;
-    };
-    DealSummary: {
-      /** @enum {string} */
-      productType: 'FLIGHT' | 'HOTEL';
-      title: string;
-      origin?: components['schemas']['IataCode'];
-      destination?: components['schemas']['IataCode'];
-      /** Format: date-time */
-      departureAt?: string;
-      /** Format: date-time */
-      departureLocal?: string;
-      carrierName?: string;
-      fareFamily?: string;
-      hotelId?: string;
-      hotelName?: string;
-      city?: string;
-      regionCode?: components['schemas']['IataCode'];
-      /** Format: date */
-      checkIn?: string;
-      /** Format: date */
-      checkOut?: string;
-      board?: components['schemas']['Board'];
-      providerId: string;
-      displayPrice: components['schemas']['Money'];
-    };
-    DealItem: {
-      dealId: string;
-      offerId: string;
-      /** @enum {string} */
-      productType: 'FLIGHT' | 'HOTEL';
-      /** @constant */
-      verifiedDeal: true;
-      /** @constant */
-      label: 'Doğrulanmış fırsat';
-      summary: components['schemas']['DealSummary'];
-      price: components['schemas']['Money'];
-      unitPrice: components['schemas']['Money'];
-      reference: components['schemas']['DealReference'];
-      discountPercent: number;
-      score: number;
-      /** Format: date-time */
-      verifiedAt: string;
-      /** Format: date-time */
-      expiresAt: string;
-    };
-    DealListResponse: {
-      meta: {
-        /** Format: date-time */
-        generatedAt: string;
-        /** @constant */
-        mock: true;
-        notice: string;
-        verifyWindowMinutes: number;
-        count: number;
-      };
-      deals: components['schemas']['DealItem'][];
-    };
-    /** @enum {string} */
-    Capability:
-      | 'searchFlights'
-      | 'searchHotels'
-      | 'reprice'
-      | 'hold'
-      | 'book'
-      | 'getBooking'
-      | 'cancel'
-      | 'getRules'
-      | 'health';
-    ProvidersHealthResponse: {
-      /** Format: date-time */
-      checkedAt: string;
-      /** @constant */
-      mock: true;
-      providers: {
-        id: string;
-        name: string;
-        /** @enum {string} */
-        type: 'FLIGHT' | 'HOTEL';
-        mock: boolean;
-        /** @enum {string} */
-        status: 'up' | 'degraded' | 'down' | 'unknown';
-        latencyMs: number | null;
-        errorCode: string | null;
-        /** @enum {string} */
-        circuit: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
-        capabilities: {
-          supported: components['schemas']['Capability'][];
-          /** @description Bu yetenekler çağrıldığında tipli `unsupported` sonucu döner */
-          unsupported: components['schemas']['Capability'][];
+        PaxType: "ADT" | "CHD" | "INF";
+        ProviderRef: {
+            /** @example mock-ucus-a */
+            id: string;
+            name: string;
+            /** @description Gerçek sağlayıcı olmadığı sürece true */
+            mock: boolean;
         };
-      }[];
+        PassengerMix: {
+            adults: number;
+            children: number;
+            infants: number;
+        };
+        /**
+         * @description Kurallar: yetişkin + çocuk ≤ 9; bebek sayısı yetişkin sayısını aşamaz; kalkış tarihi
+         *     Türkiye saatine göre bugün veya sonrası ve en fazla 330 gün sonrası; kalkış ≠ varış.
+         */
+        FlightSearchRequest: {
+            origin: components["schemas"]["IataCode"];
+            destination: components["schemas"]["IataCode"];
+            /**
+             * Format: date
+             * @description Kalkış havalimanının yerel takvim günü
+             */
+            departureDate: string;
+            /** @default ECONOMY */
+            cabin?: components["schemas"]["Cabin"];
+            passengers: {
+                adults: number;
+                /**
+                 * @description 2–11 yaş
+                 * @default 0
+                 */
+                children?: number;
+                /**
+                 * @description 0–1 yaş
+                 * @default 0
+                 */
+                infants?: number;
+            };
+            /**
+             * @default PRICE
+             * @enum {string}
+             */
+            sort?: "PRICE" | "DURATION" | "DEPARTURE";
+            /** @default 50 */
+            limit?: number;
+        };
+        /**
+         * @description Kurallar: giriş Türkiye saatine göre bugün veya sonrası (≤ 365 gün); çıkış > giriş; en fazla
+         *     30 gece; 0–1 yaş bebek sayısı yetişkin sayısını aşamaz (bebek kapasiteye sayılmaz, beşik).
+         */
+        HotelSearchRequest: {
+            regionCode: components["schemas"]["IataCode"];
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            occupancy: {
+                adults: number;
+                /** @default [] */
+                childAges?: number[];
+            };
+            /**
+             * @default PRICE
+             * @enum {string}
+             */
+            sort?: "PRICE" | "STARS";
+            /** @default 20 */
+            limit?: number;
+        };
+        ProviderCallStatus: {
+            providerId: string;
+            name: string;
+            mock: boolean;
+            /** @enum {string} */
+            status: "OK" | "UNSUPPORTED" | "TIMEOUT" | "CIRCUIT_OPEN" | "RATE_LIMITED" | "ERROR";
+            offerCount: number;
+            durationMs: number;
+            errorCode: string | null;
+        };
+        SearchMeta: {
+            /** Format: date-time */
+            searchedAt: string;
+            /** @constant */
+            mock: true;
+            notice: string;
+            /** @constant */
+            displayCurrency: "TRY";
+            totalResults: number;
+            returnedResults: number;
+            /** @description Gizlenen eski (stale) veya süresi dolmuş teklif sayısı */
+            hiddenStaleCount: number;
+            /** @description Normalizasyonda reddedilen tutarsız teklif sayısı */
+            invalidOfferCount: number;
+            offerMaxAgeSeconds: number;
+            /** @description MOCK kur tablosu; gerçek piyasa kuru değildir. */
+            fx: {
+                /** @constant */
+                source: "MOCK_FX_TABLE";
+                /** Format: date */
+                asOf: string;
+                ratesToTry: {
+                    [key: string]: string;
+                };
+            };
+            providers: components["schemas"]["ProviderCallStatus"][];
+        };
+        FxInfo: {
+            from: string;
+            /** @constant */
+            to: "TRY";
+            rate: string;
+            /** @constant */
+            source: "MOCK_FX_TABLE";
+            /** Format: date */
+            asOf: string;
+        };
+        /**
+         * @description Görüntüleme fiyatı (TRY). total = base + taxes + fees; vergiler ve zorunlu ücretler dahildir.
+         *     Sağlayıcı başka para biriminde fiyatladıysa `providerPrice` orijinali, `fx` kullanılan mock kuru taşır.
+         */
+        PriceView: {
+            total: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            taxes: components["schemas"]["Money"];
+            fees: components["schemas"]["Money"];
+            /** @constant */
+            taxesAndFeesIncluded: true;
+            perPassenger: {
+                type: components["schemas"]["PaxType"];
+                count: number;
+                unitTotal: components["schemas"]["Money"];
+                total: components["schemas"]["Money"];
+            }[];
+            providerPrice: {
+                total: components["schemas"]["Money"];
+                base: components["schemas"]["Money"];
+                taxes: components["schemas"]["Money"];
+                fees: components["schemas"]["Money"];
+            };
+            fx: components["schemas"]["FxInfo"] | null;
+        };
+        /** @description Referans fiyatın kanıtı (yalnız iç fiyat gözlemlerinden; uydurma değer yoktur). */
+        DealReference: {
+            price: components["schemas"]["Money"];
+            displayPrice: components["schemas"]["Money"];
+            /**
+             * @description Kıyas birimi (uçuş 1 yetişkin toplamı, otel gecelik)
+             * @enum {string}
+             */
+            unit: "ADULT_FARE" | "NIGHTLY_RATE";
+            /** @constant */
+            method: "MEDIAN_30D";
+            /** @constant */
+            source: "INTERNAL_PRICE_OBSERVATIONS";
+            observationCount: number;
+            distinctDays: number;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            windowEnd: string;
+            /** Format: date-time */
+            lastObservedAt: string;
+        };
+        DealCriteria: {
+            discountAtLeast10Percent: boolean;
+            scoreAtLeast65: boolean;
+            verifiedWithin15Minutes: boolean;
+            inventoryAvailable: boolean;
+            referenceEvidence: boolean;
+        };
+        /**
+         * @description Frontend fırsat etiketini YALNIZ `verifiedDeal == true` iken gösterir. Referans yoksa
+         *     `status: CURRENT_OFFER`, `reference: null` ("Güncel teklif").
+         */
+        DealInfo: {
+            /** @enum {string} */
+            status: "VERIFIED_DEAL" | "CURRENT_OFFER";
+            verifiedDeal: boolean;
+            /** @enum {string} */
+            label: "Doğrulanmış fırsat" | "Güncel teklif";
+            score: number | null;
+            discountPercent: number | null;
+            reference: components["schemas"]["DealReference"] | null;
+            criteria: components["schemas"]["DealCriteria"] | null;
+        };
+        /** @description Aynı ürün ve aynı koşullarda başka sağlayıcının (daha pahalı) teklifi. */
+        Alternative: {
+            offerId: string;
+            provider: components["schemas"]["ProviderRef"];
+            total: components["schemas"]["Money"];
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        Allowance: {
+            pieces: number;
+            weightKg: number;
+        };
+        Segment: {
+            /** @description Mock taşıyıcı kodu (kurgusal) */
+            carrierCode: string;
+            carrierName: string;
+            flightNumber: string;
+            origin: components["schemas"]["IataCode"];
+            destination: components["schemas"]["IataCode"];
+            /** Format: date-time */
+            departureAt: string;
+            /**
+             * Format: date-time
+             * @description Kalkış havalimanı yerel saati (ofsetli)
+             */
+            departureLocal: string;
+            /** @example Europe/Istanbul */
+            departureTimeZone: string;
+            /** Format: date-time */
+            arrivalAt: string;
+            /** Format: date-time */
+            arrivalLocal: string;
+            arrivalTimeZone: string;
+            durationMinutes: number;
+        };
+        FlightResult: {
+            offerId: string;
+            /** @constant */
+            productType: "FLIGHT";
+            /** @description Eşleştirme anahtarı (segment + tarife + bagaj + iade şartı) */
+            canonicalKey: string;
+            provider: components["schemas"]["ProviderRef"];
+            itinerary: {
+                origin: components["schemas"]["IataCode"];
+                destination: components["schemas"]["IataCode"];
+                /** Format: date-time */
+                departureAt: string;
+                /** Format: date-time */
+                departureLocal: string;
+                /** Format: date-time */
+                arrivalAt: string;
+                /** Format: date-time */
+                arrivalLocal: string;
+                durationMinutes: number;
+                stops: number;
+                segments: components["schemas"]["Segment"][];
+            };
+            fare: {
+                cabin: components["schemas"]["Cabin"];
+                fareFamily: string;
+                baggage: {
+                    checked: components["schemas"]["Allowance"] | null;
+                    cabin: components["schemas"]["Allowance"];
+                };
+                refundability: components["schemas"]["Refundability"];
+                refundPenaltyPercent: number | null;
+                changeable: boolean;
+                changePenaltyPercent: number | null;
+            };
+            passengers: components["schemas"]["PassengerMix"];
+            price: components["schemas"]["PriceView"];
+            seatsLeft: number | null;
+            /**
+             * Format: date-time
+             * @description Fiyatın sağlayıcıdan son doğrulandığı an
+             */
+            lastVerifiedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            alternatives: components["schemas"]["Alternative"][];
+            deal: components["schemas"]["DealInfo"];
+        };
+        FlightSearchResponse: {
+            meta: components["schemas"]["SearchMeta"];
+            results: components["schemas"]["FlightResult"][];
+        };
+        HotelSummary: {
+            id: string;
+            name: string;
+            city: string;
+            regionCode: components["schemas"]["IataCode"];
+            stars: number;
+            amenities: string[];
+            location: {
+                latitude: number;
+                longitude: number;
+            };
+            /** @description Kurgusal (mock) tesis */
+            mock: boolean;
+        };
+        RoomResult: {
+            offerId: string;
+            /** @constant */
+            productType: "HOTEL";
+            /** @description Eşleştirme anahtarı (tesis + oda + pansiyon + iptal koşulu + tarih + konaklayanlar) */
+            canonicalKey: string;
+            hotelId: string;
+            provider: components["schemas"]["ProviderRef"];
+            room: {
+                code: string;
+                name: string;
+            };
+            board: components["schemas"]["Board"];
+            boardLabel: string;
+            stay: {
+                /** Format: date */
+                checkIn: string;
+                /** Format: date */
+                checkOut: string;
+                nights: number;
+            };
+            occupancy: {
+                adults: number;
+                childAges: number[];
+            };
+            cancellation: {
+                refundability: components["schemas"]["Refundability"];
+                /** Format: date-time */
+                freeCancellationUntil: string | null;
+                /**
+                 * Format: date-time
+                 * @description Türkiye saatiyle (UTC+03:00)
+                 */
+                freeCancellationUntilLocal: string | null;
+                penaltyPercent: number;
+            };
+            price: components["schemas"]["PriceView"];
+            nightly: components["schemas"]["Money"];
+            roomsLeft: number | null;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            alternatives: components["schemas"]["Alternative"][];
+            deal: components["schemas"]["DealInfo"];
+        };
+        HotelSearchResponse: {
+            meta: components["schemas"]["SearchMeta"];
+            hotels: {
+                hotel: components["schemas"]["HotelSummary"];
+                cheapestTotal: components["schemas"]["Money"];
+                offers: components["schemas"]["RoomResult"][];
+            }[];
+        };
+        OfferRules: {
+            /**
+             * @description PROVIDER sağlayıcıdan alındı; CANONICAL sağlayıcı desteklemediği/erişilemediği için kanonik veriden türetildi
+             * @enum {string}
+             */
+            source: "PROVIDER" | "CANONICAL";
+            lines: string[];
+        };
+        FlightOfferDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            productType: "FLIGHT";
+            /** @description true ise satın alma öncesi reprice zorunlu */
+            stale: boolean;
+            rules: components["schemas"]["OfferRules"] | null;
+            offer: components["schemas"]["FlightResult"];
+        };
+        HotelOfferDetail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            productType: "HOTEL";
+            stale: boolean;
+            rules: components["schemas"]["OfferRules"] | null;
+            hotel: components["schemas"]["HotelSummary"] | null;
+            offer: components["schemas"]["RoomResult"];
+        };
+        OfferDetail: components["schemas"]["FlightOfferDetail"] | components["schemas"]["HotelOfferDetail"];
+        RepriceResponse: {
+            /**
+             * @description PRICE_CHANGED kullanıcının yeni fiyatı yeniden onaylamasını gerektirir
+             * @enum {string}
+             */
+            status: "CONFIRMED" | "PRICE_CHANGED" | "SOLD_OUT";
+            offerId: string;
+            /** Format: date-time */
+            verifiedAt: string;
+            previousPrice: components["schemas"]["Money"];
+            currentPrice: components["schemas"]["Money"] | null;
+            difference: components["schemas"]["SignedMoney"] | null;
+            offer: components["schemas"]["OfferDetail"] | null;
+        };
+        DealSummary: {
+            /** @enum {string} */
+            productType: "FLIGHT" | "HOTEL";
+            title: string;
+            origin?: components["schemas"]["IataCode"];
+            destination?: components["schemas"]["IataCode"];
+            /** Format: date-time */
+            departureAt?: string;
+            /** Format: date-time */
+            departureLocal?: string;
+            carrierName?: string;
+            fareFamily?: string;
+            hotelId?: string;
+            hotelName?: string;
+            city?: string;
+            regionCode?: components["schemas"]["IataCode"];
+            /** Format: date */
+            checkIn?: string;
+            /** Format: date */
+            checkOut?: string;
+            board?: components["schemas"]["Board"];
+            providerId: string;
+            displayPrice: components["schemas"]["Money"];
+        };
+        DealItem: {
+            dealId: string;
+            offerId: string;
+            /** @enum {string} */
+            productType: "FLIGHT" | "HOTEL";
+            /** @constant */
+            verifiedDeal: true;
+            /** @constant */
+            label: "Doğrulanmış fırsat";
+            summary: components["schemas"]["DealSummary"];
+            price: components["schemas"]["Money"];
+            unitPrice: components["schemas"]["Money"];
+            reference: components["schemas"]["DealReference"];
+            discountPercent: number;
+            score: number;
+            /** Format: date-time */
+            verifiedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        DealListResponse: {
+            meta: {
+                /** Format: date-time */
+                generatedAt: string;
+                /** @constant */
+                mock: true;
+                notice: string;
+                verifyWindowMinutes: number;
+                count: number;
+            };
+            deals: components["schemas"]["DealItem"][];
+        };
+        /** @enum {string} */
+        Capability: "searchFlights" | "searchHotels" | "reprice" | "hold" | "book" | "getBooking" | "cancel" | "getRules" | "health";
+        ProvidersHealthResponse: {
+            /** Format: date-time */
+            checkedAt: string;
+            /** @constant */
+            mock: true;
+            providers: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                type: "FLIGHT" | "HOTEL";
+                mock: boolean;
+                /** @enum {string} */
+                status: "up" | "degraded" | "down" | "unknown";
+                latencyMs: number | null;
+                errorCode: string | null;
+                /** @enum {string} */
+                circuit: "CLOSED" | "OPEN" | "HALF_OPEN";
+                capabilities: {
+                    supported: components["schemas"]["Capability"][];
+                    /** @description Bu yetenekler çağrıldığında tipli `unsupported` sonucu döner */
+                    unsupported: components["schemas"]["Capability"][];
+                };
+            }[];
+        };
+        /** @enum {string} */
+        DependencyStatus: "up" | "down";
+        HealthReport: {
+            /** @enum {string} */
+            status: "ok" | "degraded";
+            version: string;
+            /**
+             * @description Gerçek sağlayıcı erişimi olmadığı sürece daima mock.
+             * @constant
+             */
+            providerMode: "mock";
+            /**
+             * @description Gerçek ödeme yetkisi olmadığı sürece daima sandbox.
+             * @constant
+             */
+            paymentMode: "sandbox";
+            checks: {
+                database: components["schemas"]["DependencyStatus"];
+                redis: components["schemas"]["DependencyStatus"];
+            };
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        Problem: {
+            /** Format: uri-reference */
+            type?: string;
+            title: string;
+            status: number;
+            detail?: string;
+            /** @description Makine tarafından okunabilir hata kodu (ör. VALIDATION_ERROR, OFFER_NOT_FOUND) */
+            code?: string;
+            /** @description İsteğin yolu */
+            instance?: string;
+            /** @description Alan bazlı doğrulama hataları (VALIDATION_ERROR) */
+            errors?: {
+                path: string;
+                message: string;
+            }[];
+            /** @description ALL_PROVIDERS_FAILED durumunda sağlayıcı çağrı durumları */
+            providers?: components["schemas"]["ProviderCallStatus"][];
+        };
+        RegisterRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            fullName: string;
+            phone?: string;
+            /**
+             * @description KVKK aydınlatma metninin okunduğu beyanı (metin hukukla netleşecek)
+             * @constant
+             */
+            kvkkConsent: true;
+            /** @default false */
+            marketingConsent?: boolean;
+        };
+        LoginRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+        };
+        RefreshRequest: {
+            refreshToken: string;
+        };
+        AuthTokens: {
+            accessToken: string;
+            /** @description Opak, 30 gün, her kullanımda yenilenir (rotasyon) */
+            refreshToken: string;
+            /** @description Erişim jetonu ömrü (saniye) */
+            expiresIn: number;
+            user: components["schemas"]["User"];
+        };
+        /** @enum {string} */
+        UserRole: "CUSTOMER" | "SUPPORT" | "OPERATIONS" | "FINANCE" | "ADMIN";
+        User: {
+            id: string;
+            /** Format: email */
+            email: string;
+            fullName: string;
+            phone?: string;
+            roles: components["schemas"]["UserRole"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Notification: {
+            id: string;
+            /** @enum {string} */
+            channel: "EMAIL";
+            /**
+             * @example BOOKING_CONFIRMED
+             * @example PAYMENT_FAILED
+             * @example REFUND_ISSUED
+             */
+            template: string;
+            subject: string;
+            bookingId?: string;
+            /**
+             * @description E-posta gerçekten gönderilmez; yalnız kaydedilir
+             * @constant
+             */
+            mock?: true;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            nextCursor?: string | null;
+        };
+        Passport: {
+            number: string;
+            /** Format: date */
+            expiryDate: string;
+            issuingCountry: string;
+        };
+        /**
+         * @description Uçuş yolcusu. Yaş, uçuş tarihine göre `type` ile tutarlı olmalı (ADT 12+, CHD 2–11, INF 0–1).
+         *     Dış hatlarda `passport` zorunlu. TC vatandaşı iç hat için `nationalId` opsiyonel.
+         */
+        Traveller: {
+            type: components["schemas"]["PaxType"];
+            firstName: string;
+            lastName: string;
+            /** Format: date */
+            birthDate: string;
+            /** @enum {string} */
+            gender?: "F" | "M" | "X";
+            nationality?: string;
+            nationalId?: string;
+            passport?: components["schemas"]["Passport"];
+        };
+        Guest: {
+            /** @enum {string} */
+            type: "ADULT" | "CHILD";
+            firstName: string;
+            lastName: string;
+            /** @description CHILD için zorunlu */
+            age?: number;
+        };
+        Contact: {
+            /** Format: email */
+            email: string;
+            phone: string;
+        };
+        /** @description Uçuş teklifinde `travellers`, oda teklifinde `guests` zorunludur. */
+        CreateBookingRequest: {
+            offerId: string;
+            travellers?: components["schemas"]["Traveller"][];
+            guests?: components["schemas"]["Guest"][];
+            contact: components["schemas"]["Contact"];
+        };
+        AcceptPriceRequest: {
+            acceptedTotal: components["schemas"]["Money"];
+        };
+        /**
+         * @description Durum makinesi `docs/REZERVASYON_DURUM_MAKINESI.md` içinde.
+         * @enum {string}
+         */
+        BookingStatus: "DRAFT" | "REPRICING" | "PRICE_CHANGED" | "AWAITING_PAYMENT" | "PAYMENT_AUTHORIZED" | "BOOKING_PENDING" | "CONFIRMED" | "CAPTURED" | "FULFILLED" | "PAYMENT_FAILED" | "BOOKING_FAILED" | "VOID_OR_REFUND_PENDING" | "REFUNDED" | "REQUIRES_MANUAL_REVIEW" | "FAILED" | "EXPIRED" | "CANCELLATION_REQUESTED" | "CANCELLED";
+        /** @enum {string} */
+        PaymentStatus: "NONE" | "PENDING" | "AUTHORIZED" | "CAPTURED" | "VOIDED" | "REFUND_PENDING" | "REFUNDED" | "PARTIALLY_REFUNDED" | "FAILED";
+        PriceChange: {
+            previousTotal: components["schemas"]["Money"];
+            newTotal: components["schemas"]["Money"];
+            /** Format: date-time */
+            detectedAt: string;
+        };
+        BookingTimelineEntry: {
+            status: components["schemas"]["BookingStatus"];
+            /** Format: date-time */
+            at: string;
+            /** @description Kullanıcıya gösterilebilir Türkçe açıklama */
+            note?: string;
+        };
+        Booking: {
+            id: string;
+            /** @enum {string} */
+            productType: "FLIGHT" | "HOTEL";
+            offerId: string;
+            status: components["schemas"]["BookingStatus"];
+            /**
+             * @description Kesin rezervasyon bayrağı. Yalnız status ∈ {CONFIRMED, CAPTURED, FULFILLED} ve
+             *     `providerReference` doluyken true. İstemci "rezervasyonunuz kesinleşti" mesajını yalnız buna göre gösterir.
+             */
+            isConfirmed: boolean;
+            /** @description PNR veya voucher numarası */
+            providerReference?: string | null;
+            provider: components["schemas"]["ProviderRef"];
+            total: components["schemas"]["Money"];
+            priceChange?: components["schemas"]["PriceChange"] | null;
+            /** Format: date-time */
+            priceVerifiedAt?: string;
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /**
+             * @description Ödeme kuruluşu provizyon destekliyorsa önce provizyon, yoksa tahsilat sonrası telafi.
+             * @enum {string}
+             */
+            paymentFlow?: "AUTHORIZE_THEN_CAPTURE" | "CAPTURE_THEN_COMPENSATE";
+            /** @description Kısa Türkçe özet, ör. "IST → AYT, 7 Oca 2027, 1 yetişkin" */
+            summary?: string;
+            timeline: components["schemas"]["BookingTimelineEntry"][];
+            /** @description Yalnız misafir createBooking yanıtında, bir kez */
+            guestAccessToken?: string;
+            /**
+             * Format: date-time
+             * @description Ödeme yapılmazsa rezervasyonun düşeceği an
+             */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BookingList: {
+            items: components["schemas"]["Booking"][];
+            nextCursor?: string | null;
+        };
+        PaymentSessionRequest: {
+            /**
+             * Format: uri
+             * @description Ödeme sonrası dönülecek adres; sunucudaki izinli listede olmalı (açık yönlendirme engeli).
+             */
+            returnUrl: string;
+        };
+        PaymentSession: {
+            id: string;
+            bookingId: string;
+            /** Format: uri */
+            checkoutUrl: string;
+            amount: components["schemas"]["Money"];
+            /** @constant */
+            mode: "sandbox";
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CancellationRequestInput: {
+            /** @enum {string} */
+            type: "CANCEL" | "CHANGE";
+            /** @enum {string} */
+            reason: "PLAN_CHANGED" | "HEALTH" | "PRICE" | "PROVIDER_CHANGE" | "OTHER";
+            note?: string;
+        };
+        CancellationRequest: {
+            id: string;
+            bookingId: string;
+            /** @enum {string} */
+            type: "CANCEL" | "CHANGE";
+            /** @enum {string} */
+            status: "RECEIVED" | "IN_REVIEW" | "APPROVED" | "REJECTED" | "COMPLETED";
+            estimatedRefund?: components["schemas"]["Money"] | null;
+            /** @description İade/iptal koşulunun Türkçe özeti */
+            policySummary?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaymentWebhookEvent: {
+            eventId: string;
+            /** @enum {string} */
+            type: "payment.authorized" | "payment.captured" | "payment.failed" | "payment.voided" | "refund.succeeded" | "refund.failed";
+            sessionId: string;
+            bookingId: string;
+            pspReference?: string;
+            amount?: components["schemas"]["Money"];
+            failureCode?: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
     };
-    /** @enum {string} */
-    DependencyStatus: 'up' | 'down';
-    HealthReport: {
-      /** @enum {string} */
-      status: 'ok' | 'degraded';
-      version: string;
-      /**
-       * @description Gerçek sağlayıcı erişimi olmadığı sürece daima mock.
-       * @constant
-       */
-      providerMode: 'mock';
-      /**
-       * @description Gerçek ödeme yetkisi olmadığı sürece daima sandbox.
-       * @constant
-       */
-      paymentMode: 'sandbox';
-      checks: {
-        database: components['schemas']['DependencyStatus'];
-        redis: components['schemas']['DependencyStatus'];
-      };
-      /** Format: date-time */
-      checkedAt: string;
+    responses: {
+        /** @description Hata (RFC 9457 problem details) */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description İstek doğrulanamadı (code=VALIDATION_ERROR, alan bazlı Türkçe mesajlar `errors` içinde) */
+        ValidationProblem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Hiçbir sağlayıcı yanıt vermedi (code=ALL_PROVIDERS_FAILED; durumlar `providers` içinde) */
+        AllProvidersFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    Problem: {
-      /** Format: uri-reference */
-      type?: string;
-      title: string;
-      status: number;
-      detail?: string;
-      /** @description Makine tarafından okunabilir hata kodu (ör. VALIDATION_ERROR, OFFER_NOT_FOUND) */
-      code?: string;
-      /** @description İsteğin yolu */
-      instance?: string;
-      /** @description Alan bazlı doğrulama hataları (VALIDATION_ERROR) */
-      errors?: {
-        path: string;
-        message: string;
-      }[];
-      /** @description ALL_PROVIDERS_FAILED durumunda sağlayıcı çağrı durumları */
-      providers?: components['schemas']['ProviderCallStatus'][];
+    parameters: {
+        BookingId: string;
+        /**
+         * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+         *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+         */
+        IdempotencyKey: string;
+        Cursor: string;
+        Limit: number;
+        /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
+        OfferId: string;
     };
-    RegisterRequest: {
-      /** Format: email */
-      email: string;
-      password: string;
-      fullName: string;
-      phone?: string;
-      /**
-       * @description KVKK aydınlatma metninin okunduğu beyanı (metin hukukla netleşecek)
-       * @constant
-       */
-      kvkkConsent: true;
-      /** @default false */
-      marketingConsent?: boolean;
-    };
-    LoginRequest: {
-      /** Format: email */
-      email: string;
-      password: string;
-    };
-    RefreshRequest: {
-      refreshToken: string;
-    };
-    AuthTokens: {
-      accessToken: string;
-      /** @description Opak, 30 gün, her kullanımda yenilenir (rotasyon) */
-      refreshToken: string;
-      /** @description Erişim jetonu ömrü (saniye) */
-      expiresIn: number;
-      user: components['schemas']['User'];
-    };
-    /** @enum {string} */
-    UserRole: 'CUSTOMER' | 'SUPPORT' | 'OPERATIONS' | 'FINANCE' | 'ADMIN';
-    User: {
-      id: string;
-      /** Format: email */
-      email: string;
-      fullName: string;
-      phone?: string;
-      roles: components['schemas']['UserRole'][];
-      /** Format: date-time */
-      createdAt: string;
-    };
-    Notification: {
-      id: string;
-      /** @enum {string} */
-      channel: 'EMAIL';
-      /**
-       * @example BOOKING_CONFIRMED
-       * @example PAYMENT_FAILED
-       * @example REFUND_ISSUED
-       */
-      template: string;
-      subject: string;
-      bookingId?: string;
-      /**
-       * @description E-posta gerçekten gönderilmez; yalnız kaydedilir
-       * @constant
-       */
-      mock?: true;
-      /** Format: date-time */
-      createdAt: string;
-    };
-    NotificationList: {
-      items: components['schemas']['Notification'][];
-      nextCursor?: string | null;
-    };
-    Passport: {
-      number: string;
-      /** Format: date */
-      expiryDate: string;
-      issuingCountry: string;
-    };
-    /**
-     * @description Uçuş yolcusu. Yaş, uçuş tarihine göre `type` ile tutarlı olmalı (ADT 12+, CHD 2–11, INF 0–1).
-     *     Dış hatlarda `passport` zorunlu. TC vatandaşı iç hat için `nationalId` opsiyonel.
-     */
-    Traveller: {
-      type: components['schemas']['PaxType'];
-      firstName: string;
-      lastName: string;
-      /** Format: date */
-      birthDate: string;
-      /** @enum {string} */
-      gender?: 'F' | 'M' | 'X';
-      nationality?: string;
-      nationalId?: string;
-      passport?: components['schemas']['Passport'];
-    };
-    Guest: {
-      /** @enum {string} */
-      type: 'ADULT' | 'CHILD';
-      firstName: string;
-      lastName: string;
-      /** @description CHILD için zorunlu */
-      age?: number;
-    };
-    Contact: {
-      /** Format: email */
-      email: string;
-      phone: string;
-    };
-    /** @description Uçuş teklifinde `travellers`, oda teklifinde `guests` zorunludur. */
-    CreateBookingRequest: {
-      offerId: string;
-      travellers?: components['schemas']['Traveller'][];
-      guests?: components['schemas']['Guest'][];
-      contact: components['schemas']['Contact'];
-    };
-    AcceptPriceRequest: {
-      acceptedTotal: components['schemas']['Money'];
-    };
-    /**
-     * @description Durum makinesi `docs/REZERVASYON_DURUM_MAKINESI.md` içinde.
-     * @enum {string}
-     */
-    BookingStatus:
-      | 'DRAFT'
-      | 'REPRICING'
-      | 'PRICE_CHANGED'
-      | 'AWAITING_PAYMENT'
-      | 'PAYMENT_AUTHORIZED'
-      | 'BOOKING_PENDING'
-      | 'CONFIRMED'
-      | 'CAPTURED'
-      | 'FULFILLED'
-      | 'PAYMENT_FAILED'
-      | 'BOOKING_FAILED'
-      | 'VOID_OR_REFUND_PENDING'
-      | 'REFUNDED'
-      | 'REQUIRES_MANUAL_REVIEW'
-      | 'FAILED'
-      | 'EXPIRED'
-      | 'CANCELLATION_REQUESTED'
-      | 'CANCELLED';
-    /** @enum {string} */
-    PaymentStatus:
-      | 'NONE'
-      | 'PENDING'
-      | 'AUTHORIZED'
-      | 'CAPTURED'
-      | 'VOIDED'
-      | 'REFUND_PENDING'
-      | 'REFUNDED'
-      | 'PARTIALLY_REFUNDED'
-      | 'FAILED';
-    PriceChange: {
-      previousTotal: components['schemas']['Money'];
-      newTotal: components['schemas']['Money'];
-      /** Format: date-time */
-      detectedAt: string;
-    };
-    BookingTimelineEntry: {
-      status: components['schemas']['BookingStatus'];
-      /** Format: date-time */
-      at: string;
-      /** @description Kullanıcıya gösterilebilir Türkçe açıklama */
-      note?: string;
-    };
-    Booking: {
-      id: string;
-      /** @enum {string} */
-      productType: 'FLIGHT' | 'HOTEL';
-      offerId: string;
-      status: components['schemas']['BookingStatus'];
-      /**
-       * @description Kesin rezervasyon bayrağı. Yalnız status ∈ {CONFIRMED, CAPTURED, FULFILLED} ve
-       *     `providerReference` doluyken true. İstemci "rezervasyonunuz kesinleşti" mesajını yalnız buna göre gösterir.
-       */
-      isConfirmed: boolean;
-      /** @description PNR veya voucher numarası */
-      providerReference?: string | null;
-      provider: components['schemas']['ProviderRef'];
-      total: components['schemas']['Money'];
-      priceChange?: components['schemas']['PriceChange'] | null;
-      /** Format: date-time */
-      priceVerifiedAt?: string;
-      paymentStatus: components['schemas']['PaymentStatus'];
-      /**
-       * @description Ödeme kuruluşu provizyon destekliyorsa önce provizyon, yoksa tahsilat sonrası telafi.
-       * @enum {string}
-       */
-      paymentFlow?: 'AUTHORIZE_THEN_CAPTURE' | 'CAPTURE_THEN_COMPENSATE';
-      /** @description Kısa Türkçe özet, ör. "IST → AYT, 7 Oca 2027, 1 yetişkin" */
-      summary?: string;
-      timeline: components['schemas']['BookingTimelineEntry'][];
-      /** @description Yalnız misafir createBooking yanıtında, bir kez */
-      guestAccessToken?: string;
-      /**
-       * Format: date-time
-       * @description Ödeme yapılmazsa rezervasyonun düşeceği an
-       */
-      expiresAt?: string;
-      /** Format: date-time */
-      createdAt: string;
-      /** Format: date-time */
-      updatedAt: string;
-    };
-    BookingList: {
-      items: components['schemas']['Booking'][];
-      nextCursor?: string | null;
-    };
-    PaymentSessionRequest: {
-      /**
-       * Format: uri
-       * @description Ödeme sonrası dönülecek adres; sunucudaki izinli listede olmalı (açık yönlendirme engeli).
-       */
-      returnUrl: string;
-    };
-    PaymentSession: {
-      id: string;
-      bookingId: string;
-      /** Format: uri */
-      checkoutUrl: string;
-      amount: components['schemas']['Money'];
-      /** @constant */
-      mode: 'sandbox';
-      /** Format: date-time */
-      expiresAt: string;
-    };
-    CancellationRequestInput: {
-      /** @enum {string} */
-      type: 'CANCEL' | 'CHANGE';
-      /** @enum {string} */
-      reason: 'PLAN_CHANGED' | 'HEALTH' | 'PRICE' | 'PROVIDER_CHANGE' | 'OTHER';
-      note?: string;
-    };
-    CancellationRequest: {
-      id: string;
-      bookingId: string;
-      /** @enum {string} */
-      type: 'CANCEL' | 'CHANGE';
-      /** @enum {string} */
-      status: 'RECEIVED' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED' | 'COMPLETED';
-      estimatedRefund?: components['schemas']['Money'] | null;
-      /** @description İade/iptal koşulunun Türkçe özeti */
-      policySummary?: string;
-      /** Format: date-time */
-      createdAt: string;
-    };
-    PaymentWebhookEvent: {
-      eventId: string;
-      /** @enum {string} */
-      type:
-        | 'payment.authorized'
-        | 'payment.captured'
-        | 'payment.failed'
-        | 'payment.voided'
-        | 'refund.succeeded'
-        | 'refund.failed';
-      sessionId: string;
-      bookingId: string;
-      pspReference?: string;
-      amount?: components['schemas']['Money'];
-      failureCode?: string;
-      /** Format: date-time */
-      occurredAt: string;
-    };
-  };
-  responses: {
-    /** @description Hata (RFC 9457 problem details) */
-    Problem: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        'application/problem+json': components['schemas']['Problem'];
-      };
-    };
-    /** @description İstek doğrulanamadı (code=VALIDATION_ERROR, alan bazlı Türkçe mesajlar `errors` içinde) */
-    ValidationProblem: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        'application/problem+json': components['schemas']['Problem'];
-      };
-    };
-    /** @description Hiçbir sağlayıcı yanıt vermedi (code=ALL_PROVIDERS_FAILED; durumlar `providers` içinde) */
-    AllProvidersFailed: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        'application/problem+json': components['schemas']['Problem'];
-      };
-    };
-  };
-  parameters: {
-    BookingId: string;
-    /**
-     * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
-     *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
-     */
-    IdempotencyKey: string;
-    Cursor: string;
-    Limit: number;
-    /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
-    OfferId: string;
-  };
-  requestBodies: never;
-  headers: never;
-  pathItems: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  getLiveness: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Ayakta */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    getLiveness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': {
-            /** @constant */
-            status: 'ok';
-          };
+        requestBody?: never;
+        responses: {
+            /** @description Ayakta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "ok";
+                    };
+                };
+            };
+            429: components["responses"]["Problem"];
         };
-      };
-      429: components['responses']['Problem'];
     };
-  };
-  getReadiness: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Hazır */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['HealthReport'];
+        requestBody?: never;
+        responses: {
+            /** @description Hazır */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+            429: components["responses"]["Problem"];
+            /** @description Bir veya daha fazla bağımlılık erişilemez */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthReport"];
+                };
+            };
         };
-      };
-      429: components['responses']['Problem'];
-      /** @description Bir veya daha fazla bağımlılık erişilemez */
-      503: {
-        headers: {
-          [name: string]: unknown;
+    };
+    searchFlights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['HealthReport'];
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "origin": "IST",
+                 *       "destination": "AYT",
+                 *       "departureDate": "2027-01-15",
+                 *       "cabin": "ECONOMY",
+                 *       "passengers": {
+                 *         "adults": 2,
+                 *         "children": 1,
+                 *         "infants": 1
+                 *       },
+                 *       "sort": "PRICE"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FlightSearchRequest"];
+            };
         };
-      };
-    };
-  };
-  searchFlights: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        /**
-         * @example {
-         *       "origin": "IST",
-         *       "destination": "AYT",
-         *       "departureDate": "2027-01-15",
-         *       "cabin": "ECONOMY",
-         *       "passengers": {
-         *         "adults": 2,
-         *         "children": 1,
-         *         "infants": 1
-         *       },
-         *       "sort": "PRICE"
-         *     }
-         */
-        'application/json': components['schemas']['FlightSearchRequest'];
-      };
-    };
-    responses: {
-      /** @description Sonuçlar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        responses: {
+            /** @description Sonuçlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlightSearchResponse"];
+                };
+            };
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["AllProvidersFailed"];
         };
-        content: {
-          'application/json': components['schemas']['FlightSearchResponse'];
+    };
+    searchHotels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-      };
-      422: components['responses']['ValidationProblem'];
-      429: components['responses']['Problem'];
-      503: components['responses']['AllProvidersFailed'];
-    };
-  };
-  searchHotels: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        /**
-         * @example {
-         *       "regionCode": "AYT",
-         *       "checkIn": "2027-01-20",
-         *       "checkOut": "2027-01-23",
-         *       "occupancy": {
-         *         "adults": 2,
-         *         "childAges": [
-         *           7,
-         *           1
-         *         ]
-         *       }
-         *     }
-         */
-        'application/json': components['schemas']['HotelSearchRequest'];
-      };
-    };
-    responses: {
-      /** @description Sonuçlar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "regionCode": "AYT",
+                 *       "checkIn": "2027-01-20",
+                 *       "checkOut": "2027-01-23",
+                 *       "occupancy": {
+                 *         "adults": 2,
+                 *         "childAges": [
+                 *           7,
+                 *           1
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["HotelSearchRequest"];
+            };
         };
-        content: {
-          'application/json': components['schemas']['HotelSearchResponse'];
+        responses: {
+            /** @description Sonuçlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelSearchResponse"];
+                };
+            };
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["AllProvidersFailed"];
         };
-      };
-      422: components['responses']['ValidationProblem'];
-      429: components['responses']['Problem'];
-      503: components['responses']['AllProvidersFailed'];
     };
-  };
-  getOffer: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
-        offerId: components['parameters']['OfferId'];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Teklif */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    getOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['OfferDetail'];
+        requestBody?: never;
+        responses: {
+            /** @description Teklif */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferDetail"];
+                };
+            };
+            404: components["responses"]["Problem"];
         };
-      };
-      404: components['responses']['Problem'];
     };
-  };
-  repriceOffer: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
-        offerId: components['parameters']['OfferId'];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Yeniden fiyatlama sonucu */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    repriceOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['RepriceResponse'];
+        requestBody?: never;
+        responses: {
+            /** @description Yeniden fiyatlama sonucu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepriceResponse"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
         };
-      };
-      404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
-      410: components['responses']['Problem'];
-      502: components['responses']['Problem'];
-      503: components['responses']['Problem'];
-      504: components['responses']['Problem'];
     };
-  };
-  listDeals: {
-    parameters: {
-      query?: {
-        type?: 'FLIGHT' | 'HOTEL';
-        /** @description Uçuş kalkış havalimanı (IATA) */
-        origin?: string;
-        /** @description Otel bölge kodu */
-        region?: string;
-        limit?: number;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Fırsatlar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    listDeals: {
+        parameters: {
+            query?: {
+                type?: "FLIGHT" | "HOTEL";
+                /** @description Uçuş kalkış havalimanı (IATA) */
+                origin?: string;
+                /** @description Otel bölge kodu */
+                region?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['DealListResponse'];
+        requestBody?: never;
+        responses: {
+            /** @description Fırsatlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DealListResponse"];
+                };
+            };
+            422: components["responses"]["ValidationProblem"];
         };
-      };
-      422: components['responses']['ValidationProblem'];
     };
-  };
-  getProvidersHealth: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Sağlayıcılar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    getProvidersHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['ProvidersHealthResponse'];
+        requestBody?: never;
+        responses: {
+            /** @description Sağlayıcılar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvidersHealthResponse"];
+                };
+            };
+            429: components["responses"]["Problem"];
         };
-      };
-      429: components['responses']['Problem'];
     };
-  };
-  register: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RegisterRequest'];
-      };
-    };
-    responses: {
-      /** @description Kayıt tamam, oturum açıldı */
-      201: {
-        headers: {
-          [name: string]: unknown;
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['AuthTokens'];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
         };
-      };
-      409: components['responses']['Problem'];
-      422: components['responses']['ValidationProblem'];
-      429: components['responses']['Problem'];
-    };
-  };
-  login: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['LoginRequest'];
-      };
-    };
-    responses: {
-      /** @description Oturum açıldı */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        responses: {
+            /** @description Kayıt tamam, oturum açıldı */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokens"];
+                };
+            };
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
         };
-        content: {
-          'application/json': components['schemas']['AuthTokens'];
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-      };
-      401: components['responses']['Problem'];
-      422: components['responses']['ValidationProblem'];
-      429: components['responses']['Problem'];
-    };
-  };
-  refreshToken: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RefreshRequest'];
-      };
-    };
-    responses: {
-      /** @description Yeni jetonlar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
         };
-        content: {
-          'application/json': components['schemas']['AuthTokens'];
+        responses: {
+            /** @description Oturum açıldı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokens"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
         };
-      };
-      401: components['responses']['Problem'];
-      429: components['responses']['Problem'];
     };
-  };
-  logout: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['RefreshRequest'];
-      };
-    };
-    responses: {
-      /** @description Oturum kapatıldı */
-      204: {
-        headers: {
-          [name: string]: unknown;
+    refreshToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content?: never;
-      };
-      401: components['responses']['Problem'];
-    };
-  };
-  getMe: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Kullanıcı */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
         };
-        content: {
-          'application/json': components['schemas']['User'];
+        responses: {
+            /** @description Yeni jetonlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokens"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
-      };
-      401: components['responses']['Problem'];
     };
-  };
-  listMyNotifications: {
-    parameters: {
-      query?: {
-        cursor?: components['parameters']['Cursor'];
-        limit?: components['parameters']['Limit'];
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Bildirimler (yeniden eskiye) */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['NotificationList'];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
         };
-      };
-      401: components['responses']['Problem'];
-    };
-  };
-  listMyBookings: {
-    parameters: {
-      query?: {
-        cursor?: components['parameters']['Cursor'];
-        limit?: components['parameters']['Limit'];
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Rezervasyonlar */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        responses: {
+            /** @description Oturum kapatıldı */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
         };
-        content: {
-          'application/json': components['schemas']['BookingList'];
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-      };
-      401: components['responses']['Problem'];
-    };
-  };
-  createBooking: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
-         *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
-         */
-        'Idempotency-Key': components['parameters']['IdempotencyKey'];
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateBookingRequest'];
-      };
-    };
-    responses: {
-      /** @description Aynı Idempotency-Key ile tekrar; ilk yanıtın aynısı */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody?: never;
+        responses: {
+            /** @description Kullanıcı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
-        content: {
-          'application/json': components['schemas']['Booking'];
+    };
+    listMyNotifications: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-      };
-      /** @description Rezervasyon oluşturuldu (AWAITING_PAYMENT veya PRICE_CHANGED) */
-      201: {
-        headers: {
-          [name: string]: unknown;
+        requestBody?: never;
+        responses: {
+            /** @description Bildirimler (yeniden eskiye) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
-        content: {
-          'application/json': components['schemas']['Booking'];
+    };
+    listMyBookings: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-      };
-      404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
-      422: components['responses']['ValidationProblem'];
-      429: components['responses']['Problem'];
-      503: components['responses']['Problem'];
-    };
-  };
-  getBooking: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        bookingId: components['parameters']['BookingId'];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Rezervasyon */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody?: never;
+        responses: {
+            /** @description Rezervasyonlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingList"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
-        content: {
-          'application/json': components['schemas']['Booking'];
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+                 *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
         };
-      };
-      401: components['responses']['Problem'];
-      404: components['responses']['Problem'];
-    };
-  };
-  acceptPriceChange: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
-         *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
-         */
-        'Idempotency-Key': components['parameters']['IdempotencyKey'];
-      };
-      path: {
-        bookingId: components['parameters']['BookingId'];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['AcceptPriceRequest'];
-      };
-    };
-    responses: {
-      /** @description Onaylandı (AWAITING_PAYMENT) */
-      200: {
-        headers: {
-          [name: string]: unknown;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingRequest"];
+            };
         };
-        content: {
-          'application/json': components['schemas']['Booking'];
+        responses: {
+            /** @description Aynı Idempotency-Key ile tekrar; ilk yanıtın aynısı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description Rezervasyon oluşturuldu (AWAITING_PAYMENT veya PRICE_CHANGED) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
-      };
-      401: components['responses']['Problem'];
-      404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
     };
-  };
-  createPaymentSession: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
-         *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
-         */
-        'Idempotency-Key': components['parameters']['IdempotencyKey'];
-      };
-      path: {
-        bookingId: components['parameters']['BookingId'];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PaymentSessionRequest'];
-      };
-    };
-    responses: {
-      /** @description Ödeme oturumu */
-      201: {
-        headers: {
-          [name: string]: unknown;
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['PaymentSession'];
+        requestBody?: never;
+        responses: {
+            /** @description Rezervasyon */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
-      };
-      401: components['responses']['Problem'];
-      404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
-      422: components['responses']['ValidationProblem'];
     };
-  };
-  requestCancellation: {
-    parameters: {
-      query?: never;
-      header: {
-        /**
-         * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
-         *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
-         */
-        'Idempotency-Key': components['parameters']['IdempotencyKey'];
-      };
-      path: {
-        bookingId: components['parameters']['BookingId'];
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CancellationRequestInput'];
-      };
-    };
-    responses: {
-      /** @description Talep alındı */
-      202: {
-        headers: {
-          [name: string]: unknown;
+    acceptPriceChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+                 *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
         };
-        content: {
-          'application/json': components['schemas']['CancellationRequest'];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptPriceRequest"];
+            };
         };
-      };
-      401: components['responses']['Problem'];
-      404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
-      422: components['responses']['ValidationProblem'];
-    };
-  };
-  sandboxPaymentWebhook: {
-    parameters: {
-      query?: never;
-      header: {
-        'X-Signature': string;
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['PaymentWebhookEvent'];
-      };
-    };
-    responses: {
-      /** @description İşlendi veya daha önce işlenmişti */
-      204: {
-        headers: {
-          [name: string]: unknown;
+        responses: {
+            /** @description Onaylandı (AWAITING_PAYMENT) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
-        content?: never;
-      };
-      400: components['responses']['Problem'];
-      401: components['responses']['Problem'];
     };
-  };
-  sandboxCheckoutPage: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        sessionId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description HTML sayfa */
-      200: {
-        headers: {
-          [name: string]: unknown;
+    createPaymentSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+                 *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
         };
-        content: {
-          'text/html': string;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSessionRequest"];
+            };
         };
-      };
-      404: components['responses']['Problem'];
+        responses: {
+            /** @description Ödeme oturumu */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSession"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+        };
     };
-  };
+    requestCancellation: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description İstemcinin ürettiği UUID. Aynı anahtar + aynı gövde → ilk yanıtın aynısı;
+                 *     aynı anahtar + farklı gövde → 422 IDEMPOTENCY_KEY_REUSED. Anahtarlar 24 saat saklanır.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Talep alındı */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+        };
+    };
+    sandboxPaymentWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentWebhookEvent"];
+            };
+        };
+        responses: {
+            /** @description İşlendi veya daha önce işlenmişti */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    sandboxCheckoutPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML sayfa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
 }

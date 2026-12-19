@@ -7,3 +7,7 @@ docs/gorevler
 .claude
 apps/api/src/generated
 apps/api/prisma/migrations
+packages/api-client/src/generated
+apps/mobile/expo-env.d.ts
+.expo
+docs/ekran-goruntuleri

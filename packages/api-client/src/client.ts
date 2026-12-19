@@ -117,8 +117,7 @@ export function createApiClient(options: ApiClientOptions): FirsatmeydaniApi {
       await call(() => raw.POST('/auth/logout', { body }));
     },
     getMe: () => call(() => raw.GET('/me')),
-    listMyNotifications: (query) =>
-      call(() => raw.GET('/me/notifications', { params: { query } })),
+    listMyNotifications: (query) => call(() => raw.GET('/me/notifications', { params: { query } })),
     listMyBookings: (query) => call(() => raw.GET('/bookings', { params: { query } })),
     getBooking: (bookingId, guestToken) =>
       call(() =>
@@ -129,9 +128,7 @@ export function createApiClient(options: ApiClientOptions): FirsatmeydaniApi {
       ),
     createBooking: (body) =>
       idem('createBooking', body, (key) =>
-        call(() =>
-          raw.POST('/bookings', { body, params: { header: { 'Idempotency-Key': key } } }),
-        ),
+        call(() => raw.POST('/bookings', { body, params: { header: { 'Idempotency-Key': key } } })),
       ),
     acceptPriceChange: (bookingId, body, guestToken) =>
       idem(`acceptPrice:${bookingId}`, body, (key) =>

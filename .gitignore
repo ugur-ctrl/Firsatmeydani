@@ -9,3 +9,5 @@ coverage/
 .turbo/
 .expo/
 apps/api/src/generated/
+apps/mobile/expo-env.d.ts
+apps/mobile/e2e/sonuclar/
