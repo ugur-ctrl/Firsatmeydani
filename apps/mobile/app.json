@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Fırsatmeydanı",
+    "slug": "firsatmeydani",
+    "scheme": "firsatmeydani",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android", "web"],
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.firsatmeydani.mvp" },
+    "android": { "package": "dev.firsatmeydani.mvp" },
+    "web": { "output": "single", "bundler": "metro", "lang": "tr" },
+    "plugins": ["expo-router", "expo-web-browser"],
+    "experiments": { "typedRoutes": false }
+  }
+}
