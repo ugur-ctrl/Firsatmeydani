@@ -20,7 +20,7 @@ import { PrismaService } from './prisma.service';
       useFactory: (db: PrismaService) => new PrismaCatalogStore(db),
     },
   ],
-  exports: [CATALOG_STORE],
+  exports: [CATALOG_STORE, PrismaService],
 })
 export class CatalogModule implements OnApplicationBootstrap {
   private readonly log = new Logger('CatalogModule');

@@ -1,0 +1,120 @@
+import { Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Job, Queue, Worker } from 'bullmq';
+import { ExpirySweeper } from './expiry.sweeper';
+import { OutboxDriver, OutboxProcessor, SyncOutboxDriver } from './outbox.processor';
+
+/** Konu → BullMQ kuyruğu. Telafi (void/iade) ayrı kuyrukta izlenir. */
+export const QUEUE_OF: Record<string, string> = {
+  'booking.provider_book': 'booking-saga',
+  'booking.provider_poll': 'booking-saga',
+  'booking.provider_cancel': 'booking-saga',
+  'booking.fulfill': 'booking-saga',
+  'payment.capture': 'payments',
+  'payment.compensate': 'compensation',
+  'notification.email': 'notifications',
+};
+
+export interface BullDriverOptions {
+  redisUrl: string;
+  pollMs: number;
+  sweepMs?: number;
+}
+
+/**
+ * BullMQ sürücüsü: aktarıcı (relay) vadesi gelen outbox olaylarını konu kuyruğuna koyar
+ * (jobId = olay kimliği + deneme → tekrar eklemeler yok sayılır), işçiler `OutboxProcessor.processOne`
+ * çağırır. Yeniden deneme ve dead-letter durumu outbox satırında tutulur (BullMQ deneme sayısı 1).
+ * Aşama 4'te API sürecinde çalışır; ayrı işçi süreci Aşama 5'te.
+ */
+export class BullOutboxDriver
+  implements OutboxDriver, OnApplicationBootstrap, OnApplicationShutdown
+{
+  private readonly log = new Logger('BullOutboxDriver');
+  private readonly queues = new Map<string, Queue>();
+  private readonly workers: Worker[] = [];
+  private timers: NodeJS.Timeout[] = [];
+  private relaying = false;
+  private readonly sync: SyncOutboxDriver;
+
+  constructor(
+    private readonly processor: OutboxProcessor,
+    private readonly sweeper: ExpirySweeper,
+    private readonly opts: BullDriverOptions,
+  ) {
+    this.sync = new SyncOutboxDriver(processor);
+  }
+
+  private connection() {
+    const u = new URL(this.opts.redisUrl);
+    return {
+      host: u.hostname,
+      port: Number(u.port || 6379),
+      ...(u.password ? { password: decodeURIComponent(u.password) } : {}),
+      ...(u.username ? { username: decodeURIComponent(u.username) } : {}),
+      maxRetriesPerRequest: null,
+    };
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    const connection = this.connection();
+    for (const name of new Set(Object.values(QUEUE_OF))) {
+      const queue = new Queue(name, { connection, prefix: 'fm' });
+      queue.on('error', (err) => this.log.warn(`kuyruk ${name}: ${err.message}`));
+      this.queues.set(name, queue);
+      const worker = new Worker(
+        name,
+        async (job: Job<{ id: string }>) => this.processor.processOne(job.data.id),
+        { connection, prefix: 'fm', concurrency: name === 'notifications' ? 4 : 2 },
+      );
+      worker.on('error', (err) => this.log.warn(`işçi ${name}: ${err.message}`));
+      this.workers.push(worker);
+    }
+    this.timers.push(setInterval(() => void this.relay(), this.opts.pollMs));
+    this.timers.push(
+      setInterval(
+        () => void this.sweeper.sweep().catch(() => undefined),
+        this.opts.sweepMs ?? 30_000,
+      ),
+    );
+    this.log.log(`BullMQ işçileri başladı (${[...this.queues.keys()].join(', ')})`);
+  }
+
+  /** Vadesi gelen olayları kuyruğa aktarır. */
+  async relay(): Promise<number> {
+    if (this.relaying) return 0;
+    this.relaying = true;
+    try {
+      const due = await this.processor.due(100);
+      for (const e of due) {
+        const queue = this.queues.get(QUEUE_OF[e.topic] ?? 'booking-saga');
+        await queue?.add(
+          e.topic,
+          { id: e.id },
+          {
+            jobId: `${e.id}-${e.attempts}-${e.nextAttemptAt.getTime()}`,
+            attempts: 1,
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        );
+      }
+      return due.length;
+    } catch (err) {
+      this.log.warn(`outbox aktarımı başarısız: ${(err as Error).message}`);
+      return 0;
+    } finally {
+      this.relaying = false;
+    }
+  }
+
+  drain(maxRounds?: number): Promise<number> {
+    return this.sync.drain(maxRounds);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    this.timers.forEach(clearInterval);
+    this.timers = [];
+    await Promise.allSettled(this.workers.map((w) => w.close()));
+    await Promise.allSettled([...this.queues.values()].map((q) => q.close()));
+  }
+}

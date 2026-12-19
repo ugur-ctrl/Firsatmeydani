@@ -2,24 +2,161 @@ import { z } from 'zod';
 
 /**
  * Ortam değişkenleri şeması. Uygulama geçersiz yapılandırmayla açılmaz.
- * Aşama 1: altyapı. Aşama 2: mock sağlayıcı ve arama ayarları. Ödeme değişkenleri Aşama 4'te.
+ * Aşama 1: altyapı. Aşama 2: mock sağlayıcı ve arama ayarları. Aşama 4: kimlik, PII şifreleme,
+ * sandbox ödeme ve iş kuyruğu ayarları.
+ *
+ * Sırlar (JWT_SECRET, PII_ENCRYPTION_KEY, SANDBOX_WEBHOOK_SECRET) geliştirme/test ortamında verilmezse
+ * açıkça "dev_only" işaretli yer tutucular kullanılır. NODE_ENV=production iken bu yer tutucular,
+ * eksik veya zayıf değerler REDDEDİLİR.
  */
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.string().url().startsWith('postgres'),
-  REDIS_URL: z.string().url().startsWith('redis'),
-  CORS_ORIGINS: z.string().default(''),
-  /** Güvenlik kapısı: Aşama 1'de canlı sağlayıcı ve gerçek ödeme kesinlikle kapalı. */
-  PROVIDER_MODE: z.literal('mock').default('mock'),
-  PAYMENT_MODE: z.literal('sandbox').default('sandbox'),
-  /** Aşama 2: mock sağlayıcı davranış profili (gecikme, hata, stale, fiyat değişimi oranları). */
-  MOCK_PROVIDER_PROFILE: z.enum(['fast', 'realistic', 'chaos']).default('realistic'),
-  /** Sağlayıcı başına tek deneme zaman aşımı (ms). */
-  PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2500),
-  /** Bu süreden eski doğrulanmış fiyat stale sayılır (sn). */
-  OFFER_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
-});
+
+/** Yalnız geliştirme/test yer tutucuları. Üretimde reddedilir. */
+export const DEV_PLACEHOLDERS = {
+  JWT_SECRET: 'dev_only_jwt_secret_DEGISTIR_uretimde_kullanma_0001',
+  // 32 bayt: "dev_only_pii_key_DEGISTIR_000001" (base64)
+  PII_ENCRYPTION_KEY: Buffer.from('dev_only_pii_key_DEGISTIR_000001', 'utf8').toString('base64'),
+  SANDBOX_WEBHOOK_SECRET: 'dev_only_sandbox_webhook_secret_DEGISTIR_0001',
+} as const;
+
+const WEAK_MARKERS = ['dev_only', 'change_me', 'changeme', 'degistir', 'secret', 'password'];
+
+function isWeakSecret(value: string): boolean {
+  const lower = value.toLowerCase();
+  if (WEAK_MARKERS.some((m) => lower.includes(m))) return true;
+  // Tek karakter tekrarı veya çok düşük çeşitlilik.
+  return new Set(value).size < 10;
+}
+
+function decodeKey(value: string): Buffer | null {
+  try {
+    const buf = Buffer.from(value, 'base64');
+    return buf.length === 32 ? buf : null;
+  } catch {
+    return null;
+  }
+}
+
+const bool = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1')
+  .or(z.boolean());
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    DATABASE_URL: z.string().url().startsWith('postgres'),
+    REDIS_URL: z.string().url().startsWith('redis'),
+    CORS_ORIGINS: z.string().default(''),
+    /** Güvenlik kapısı: canlı sağlayıcı ve gerçek ödeme kesinlikle kapalı (değişiklik Uğur onayı ister). */
+    PROVIDER_MODE: z.literal('mock').default('mock'),
+    PAYMENT_MODE: z.literal('sandbox').default('sandbox'),
+    /** Aşama 2: mock sağlayıcı davranış profili (gecikme, hata, stale, fiyat değişimi oranları). */
+    MOCK_PROVIDER_PROFILE: z.enum(['fast', 'realistic', 'chaos']).default('realistic'),
+    /** Sağlayıcı başına tek deneme zaman aşımı (ms). */
+    PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2500),
+    /** Bu süreden eski doğrulanmış fiyat stale sayılır (sn). */
+    OFFER_MAX_AGE_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+
+    // ---- Aşama 4 ----
+    /** API'nin dışarıdan görünen kök adresi (checkoutUrl üretimi). */
+    PUBLIC_BASE_URL: z.string().url().default('http://localhost:3000'),
+    /** HS256 erişim jetonu sırrı (en az 32 karakter). */
+    JWT_SECRET: z.string().min(32).optional(),
+    /** AES-256-GCM PII anahtarı (base64, 32 bayt) ve sürümü. */
+    PII_ENCRYPTION_KEY: z.string().optional(),
+    PII_KEY_VERSION: z.coerce.number().int().min(1).max(1000).default(1),
+    /** Anahtar rotasyonu: önceki anahtar ve sürümü (yalnız çözme için). */
+    PII_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
+    PII_KEY_VERSION_PREVIOUS: z.coerce.number().int().min(1).max(1000).optional(),
+    /** Sandbox ödeme webhook HMAC sırrı. */
+    SANDBOX_WEBHOOK_SECRET: z.string().min(32).optional(),
+    /**
+     * Sandbox ödeme kuruluşunun davranışı: provizyon destekli (önce provizyon, onaydan sonra tahsilat)
+     * veya provizyonsuz (önce tahsilat, başarısız rezervasyonda iade ile telafi).
+     */
+    SANDBOX_PAYMENT_FLOW: z
+      .enum(['AUTHORIZE_THEN_CAPTURE', 'CAPTURE_THEN_COMPENSATE'])
+      .default('AUTHORIZE_THEN_CAPTURE'),
+    /** Ödeme sonrası dönüş adresi izinli önekleri (virgülle). Açık yönlendirme engeli. */
+    PAYMENT_RETURN_URL_ALLOWLIST: z
+      .string()
+      .default('http://localhost:8081/,http://localhost:19006/,firsatmeydani://'),
+    /** Ödeme yapılmazsa rezervasyonun düşeceği süre (dk). */
+    BOOKING_PAYMENT_WINDOW_MINUTES: z.coerce.number().int().min(5).max(120).default(20),
+    /** Outbox + BullMQ işçileri API sürecinde başlasın mı (testlerde kapalı). */
+    WORKERS_ENABLED: bool.default(true),
+    /** Outbox tarama aralığı (ms). */
+    OUTBOX_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1000),
+    /** Sağlayıcı "beklemede" rezervasyonu kontrol aralığı (ms) ve en fazla kontrol sayısı. */
+    PROVIDER_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(3_600_000).default(30_000),
+    PROVIDER_POLL_MAX: z.coerce.number().int().min(1).max(500).default(20),
+  })
+  .superRefine((env, ctx) => {
+    const prod = env.NODE_ENV === 'production';
+    const secret = (key: 'JWT_SECRET' | 'SANDBOX_WEBHOOK_SECRET') => {
+      const v = env[key];
+      if (!prod) return;
+      if (!v) ctx.addIssue({ code: 'custom', path: [key], message: 'üretimde zorunlu' });
+      else if (isWeakSecret(v)) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'zayıf veya varsayılan değer' });
+      }
+    };
+    secret('JWT_SECRET');
+    secret('SANDBOX_WEBHOOK_SECRET');
+    if (env.PII_ENCRYPTION_KEY !== undefined && !decodeKey(env.PII_ENCRYPTION_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PII_ENCRYPTION_KEY'],
+        message: 'base64 kodlu 32 bayt olmalı',
+      });
+    }
+    if (prod) {
+      if (!env.PII_ENCRYPTION_KEY) {
+        ctx.addIssue({ code: 'custom', path: ['PII_ENCRYPTION_KEY'], message: 'üretimde zorunlu' });
+      } else {
+        const key = decodeKey(env.PII_ENCRYPTION_KEY);
+        if (
+          key &&
+          (env.PII_ENCRYPTION_KEY === DEV_PLACEHOLDERS.PII_ENCRYPTION_KEY || new Set(key).size < 16)
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['PII_ENCRYPTION_KEY'],
+            message: 'zayıf veya varsayılan değer',
+          });
+        }
+      }
+      if (env.PUBLIC_BASE_URL.startsWith('http://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PUBLIC_BASE_URL'],
+          message: 'üretimde https olmalı',
+        });
+      }
+    }
+    if (env.PII_ENCRYPTION_KEY_PREVIOUS !== undefined) {
+      if (!decodeKey(env.PII_ENCRYPTION_KEY_PREVIOUS) || !env.PII_KEY_VERSION_PREVIOUS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PII_ENCRYPTION_KEY_PREVIOUS'],
+          message: 'base64 32 bayt olmalı ve PII_KEY_VERSION_PREVIOUS verilmeli',
+        });
+      } else if (env.PII_KEY_VERSION_PREVIOUS === env.PII_KEY_VERSION) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PII_KEY_VERSION_PREVIOUS'],
+          message: 'güncel sürümden farklı olmalı',
+        });
+      }
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    JWT_SECRET: env.JWT_SECRET ?? DEV_PLACEHOLDERS.JWT_SECRET,
+    PII_ENCRYPTION_KEY: env.PII_ENCRYPTION_KEY ?? DEV_PLACEHOLDERS.PII_ENCRYPTION_KEY,
+    SANDBOX_WEBHOOK_SECRET: env.SANDBOX_WEBHOOK_SECRET ?? DEV_PLACEHOLDERS.SANDBOX_WEBHOOK_SECRET,
+  }));
 
 export type Env = z.infer<typeof EnvSchema>;
 
