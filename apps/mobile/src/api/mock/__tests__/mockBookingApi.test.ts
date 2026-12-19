@@ -118,12 +118,17 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
     const s = setup({ priceChange: 'force_twice' });
     const b = await s.api.createBooking(s.body);
     const first = b.priceChange!.newTotal;
-    expect(
-      await codeOf(s.api.acceptPriceChange(b.id, { acceptedTotal: first }, b.guestAccessToken)),
-    ).toBe('PRICE_CHANGED_AGAIN');
+    let current: unknown;
+    try {
+      await s.api.acceptPriceChange(b.id, { acceptedTotal: first }, b.guestAccessToken);
+    } catch (e) {
+      expect((e as ApiError).code).toBe('PRICE_CHANGED_AGAIN');
+      current = (e as ApiError).problem?.currentTotal;
+    }
     const again = await s.api.getBooking(b.id, b.guestAccessToken);
     expect(again.status).toBe('PRICE_CHANGED');
     expect(again.priceChange!.newTotal.amountMinor).toBeGreaterThan(first.amountMinor);
+    expect(current).toEqual(again.priceChange!.newTotal); // sözleşme: problem gövdesinde currentTotal
     const ok = await s.api.acceptPriceChange(
       b.id,
       { acceptedTotal: again.priceChange!.newTotal },
@@ -221,18 +226,46 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
         s.api.createPaymentSession(b.id, { returnUrl: 'firsatmeydani://x' }, b.guestAccessToken),
       ),
     ).toBe('PRICE_REVALIDATION_REQUIRED');
+    // sunucu gibi fiyat yeniden teyit edildi: yeni oturum açılabilir
+    const ps = await s.api.createPaymentSession(
+      b.id,
+      { returnUrl: 'firsatmeydani://x' },
+      b.guestAccessToken,
+    );
+    expect(ps.mode).toBe('sandbox');
   });
 
-  it('iptal talebi yalnız kesinleşmiş rezervasyonda; tahmini iade ceza oranına göre', async () => {
-    const s = setup({ priceChange: 'none', stepMs: 1000 });
+  it('ödeme öncesi iptal: doğrudan CANCELLED, ücret yok; değişiklik talebi açılamaz', async () => {
+    const s = setup({ priceChange: 'none' });
     const b = await s.api.createBooking(s.body);
     const g = b.guestAccessToken;
     expect(
-      await codeOf(s.api.requestCancellation(b.id, { type: 'CANCEL', reason: 'PLAN_CHANGED' }, g)),
-    ).toBe('INVALID_BOOKING_STATE');
+      await codeOf(s.api.requestCancellation(b.id, { type: 'CHANGE', reason: 'PLAN_CHANGED' }, g)),
+    ).toBe('CANCELLATION_NOT_ALLOWED');
+    const req = await s.api.requestCancellation(
+      b.id,
+      { type: 'CANCEL', reason: 'PLAN_CHANGED' },
+      g,
+    );
+    expect(req.status).toBe('COMPLETED');
+    expect(req.estimatedRefund).toEqual(tl(0));
+    expect((await s.api.getBooking(b.id, g)).status).toBe('CANCELLED');
+  });
+
+  it('kesinleşmiş rezervasyonda iptal: CANCELLATION_REQUESTED → iade, isConfirmed false olur', async () => {
+    const s = setup({ priceChange: 'none', stepMs: 1000 });
+    const b = await s.api.createBooking(s.body);
+    const g = b.guestAccessToken;
     const ps = await s.api.createPaymentSession(b.id, { returnUrl: 'firsatmeydani://x' }, g);
     await s.api.completeCheckout(ps.id, 'success');
-    s.tick(5000);
+    // CONFIRMED (henüz tahsil edilmedi) iken talep açılamaz
+    s.tick(2000);
+    expect((await s.api.getBooking(b.id, g)).status).toBe('CONFIRMED');
+    expect(
+      await codeOf(s.api.requestCancellation(b.id, { type: 'CANCEL', reason: 'PLAN_CHANGED' }, g)),
+    ).toBe('CANCELLATION_NOT_ALLOWED');
+    s.tick(3000);
+    expect((await s.api.getBooking(b.id, g)).status).toBe('FULFILLED');
     const req = await s.api.requestCancellation(
       b.id,
       { type: 'CANCEL', reason: 'PLAN_CHANGED' },
@@ -240,7 +273,28 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
     );
     expect(req.status).toBe('RECEIVED');
     expect(req.estimatedRefund).toEqual(tl(225000)); // %10 ceza
-    expect((await s.api.getBooking(b.id, g)).status).toBe('CANCELLATION_REQUESTED');
+    const mid = await s.api.getBooking(b.id, g);
+    expect(mid.status).toBe('CANCELLATION_REQUESTED');
+    expect(mid.isConfirmed).toBe(false);
+    expect(
+      await codeOf(s.api.requestCancellation(b.id, { type: 'CANCEL', reason: 'OTHER' }, g)),
+    ).toBe('CANCELLATION_NOT_ALLOWED');
+    s.tick(2000);
+    const end = await s.api.getBooking(b.id, g);
+    expect(end.status).toBe('REFUNDED');
+    expect(end.paymentStatus).toBe('PARTIALLY_REFUNDED');
+  });
+
+  it('değişiklik talebi kesinleşmiş rezervasyonda incelemeye düşer, durum değişmez', async () => {
+    const s = setup({ priceChange: 'none', stepMs: 1000 });
+    const b = await s.api.createBooking(s.body);
+    const g = b.guestAccessToken;
+    const ps = await s.api.createPaymentSession(b.id, { returnUrl: 'firsatmeydani://x' }, g);
+    await s.api.completeCheckout(ps.id, 'success');
+    s.tick(10000);
+    const req = await s.api.requestCancellation(b.id, { type: 'CHANGE', reason: 'OTHER' }, g);
+    expect(req.status).toBe('IN_REVIEW');
+    expect((await s.api.getBooking(b.id, g)).status).toBe('FULFILLED');
   });
 
   it('doğrulama hataları 422 VALIDATION_ERROR ve Türkçe errors[].message', async () => {

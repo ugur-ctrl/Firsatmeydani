@@ -523,6 +523,11 @@ export const tr = {
     pay: 'Ödemeye geç',
     payRetry: 'Ödemeyi tekrar dene',
     cancelRequest: 'İptal veya değişiklik talebi',
+    cancelBeforePayment: 'Rezervasyonu iptal et',
+    paymentResult: {
+      declined: 'Ödeme reddedildi. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.',
+      '3ds_failed': '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+    } as Record<string, string>,
     timeline: 'Zaman çizelgesi',
     timelineA11y: 'Rezervasyon zaman çizelgesi',
     listA11y: (summary: string, status: string, total: string) =>
@@ -574,13 +579,18 @@ export const tr = {
       OTHER: 'Diğer',
     },
     received: 'Talebiniz alındı',
+    cancelledTitle: 'Rezervasyon iptal edildi',
+    cancelledBody: 'Ödeme alınmadan iptal edildi; herhangi bir ücret yoktur.',
+    beforePaymentNote:
+      'Ödeme henüz alınmadığı için rezervasyon hemen iptal edilir ve ücret kesilmez. Değişiklik talebi yalnız kesinleşmiş rezervasyonlarda açılabilir.',
+    submitCancelNow: 'Rezervasyonu iptal et',
     receivedBody: (id: string, isCancel: boolean) =>
       `Talep no: ${id}. ${isCancel ? 'İptal' : 'Değişiklik'} talebiniz incelenecek ve sonuç e-postayla bildirilecek. Talep alınması iptalin gerçekleştiği anlamına gelmez.`,
     estimate: (amount: string) => `Tahmini iade: ${amount} (kesin tutar inceleme sonrası)`,
     back: 'Rezervasyon durumuna dön',
     totalLine: (total: string, ref: string) => `Toplam: ${total} · Rezervasyon kodu: ${ref}`,
     onlyConfirmed:
-      'Yalnız kesinleşmiş rezervasyonlar için iptal veya değişiklik talebi açılabilir.',
+      'Bu durumdaki rezervasyon için iptal veya değişiklik talebi açılamaz. Kesinleşmiş rezervasyonlarda (tahsilat sonrası) veya ödeme öncesinde açılabilir.',
     type: 'Talep türü',
     cancel: 'İptal',
     change: 'Değişiklik',
@@ -657,7 +667,17 @@ export const tr = {
       PRICE_CHANGED_AGAIN:
         'Fiyat yeniden değişti. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
       PRICE_REVALIDATION_REQUIRED:
-        'Fiyat teyidinin süresi doldu. Güncel fiyatın teyidi için rezervasyonu yeniden başlatın.',
+        'Fiyat teyidinin süresi dolmuştu; fiyat sağlayıcıdan yeniden alındı. Lütfen tekrar deneyin.',
+      PRICE_CHANGE_NOT_ACCEPTED: 'Devam etmeden önce yeni fiyatı onaylamanız gerekiyor.',
+      BOOKING_EXPIRED: 'Ödeme süresi dolduğu için rezervasyon düştü. Lütfen yeniden arama yapın.',
+      BOOKING_ALREADY_PAID: 'Bu rezervasyonun ödemesi zaten alınmış.',
+      CANCELLATION_NOT_ALLOWED: 'Bu rezervasyon için şu anda iptal/değişiklik talebi açılamaz.',
+      OFFER_NO_LONGER_AVAILABLE: 'Bu teklif artık sunulmuyor. Lütfen yeniden arama yapın.',
+      OFFER_CONDITIONS_CHANGED: 'Teklifin koşulları değişti. Lütfen teklifi yeniden inceleyin.',
+      PROVIDER_UNAVAILABLE:
+        'Sağlayıcıdan fiyat teyit edilemedi. Birkaç dakika sonra tekrar deneyin.',
+      IDEMPOTENCY_KEY_IN_PROGRESS:
+        'Önceki isteğiniz hâlâ işleniyor. Lütfen birkaç saniye bekleyin.',
       IDEMPOTENCY_KEY_REUSED: 'Aynı işlem farklı bilgilerle tekrarlandı. Lütfen sayfayı yenileyin.',
       UNAUTHORIZED: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',
     } as Record<string, string>,

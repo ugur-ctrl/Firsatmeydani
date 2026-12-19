@@ -7,6 +7,7 @@ import { ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Chip, Notice, Row, Screen, Segmented, T, TextField } from '@/components/ui';
 import { useBooking } from '@/features/booking/useBooking';
 import { formatMoney } from '@/lib/format';
+import { cancellationMode } from '@/lib/terms';
 import { colors } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
@@ -29,7 +30,7 @@ export default function CancellationScreen() {
     mutationFn: () =>
       bookingApi.requestCancellation(
         bookingId,
-        { type, reason: reason!, ...(note.trim() ? { note: note.trim() } : {}) },
+        { type: effectiveType, reason: reason!, ...(note.trim() ? { note: note.trim() } : {}) },
         booking.guestToken,
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['booking', bookingId] }),
@@ -48,6 +49,8 @@ export default function CancellationScreen() {
       </Screen>
     );
   const b = booking.data;
+  const mode = cancellationMode(b);
+  const effectiveType = mode === 'beforePayment' ? 'CANCEL' : type;
 
   if (submit.data) {
     const r = submit.data;
@@ -55,9 +58,13 @@ export default function CancellationScreen() {
       <Screen testID="iptal-talebi-alindi">
         <Notice tone="success">
           <T variant="heading" color={colors.success}>
-            {tr.cancellation.received}
+            {r.status === 'COMPLETED' ? tr.cancellation.cancelledTitle : tr.cancellation.received}
           </T>
-          <T color={colors.success}>{tr.cancellation.receivedBody(r.id, r.type === 'CANCEL')}</T>
+          <T color={colors.success}>
+            {r.status === 'COMPLETED'
+              ? tr.cancellation.cancelledBody
+              : tr.cancellation.receivedBody(r.id, r.type === 'CANCEL')}
+          </T>
         </Notice>
         {r.policySummary ? <T>{r.policySummary}</T> : null}
         {r.estimatedRefund ? (
@@ -77,21 +84,26 @@ export default function CancellationScreen() {
         <T variant="bodyStrong">{b.summary}</T>
         <T>{tr.cancellation.totalLine(formatMoney(b.total), b.providerReference ?? '—')}</T>
       </Card>
-      {!b.isConfirmed ? <Notice tone="warning">{tr.cancellation.onlyConfirmed}</Notice> : null}
-      <Segmented
-        label={tr.cancellation.type}
-        value={type}
-        onChange={setType}
-        options={[
-          { value: 'CANCEL', label: tr.cancellation.cancel },
-          { value: 'CHANGE', label: tr.cancellation.change },
-        ]}
-      />
+      {mode === null ? <Notice tone="warning">{tr.cancellation.onlyConfirmed}</Notice> : null}
+      {mode === 'beforePayment' ? (
+        <Notice tone="info">{tr.cancellation.beforePaymentNote}</Notice>
+      ) : (
+        <Segmented
+          label={tr.cancellation.type}
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'CANCEL', label: tr.cancellation.cancel },
+            { value: 'CHANGE', label: tr.cancellation.change },
+          ]}
+        />
+      )}
       <T variant="bodyStrong">{tr.cancellation.reason}</T>
       <Row wrap>
         {REASONS.map((r) => (
           <Chip
             key={r.value}
+            testID={`iptal-neden-${r.value}`}
             label={r.label}
             selected={reason === r.value}
             onPress={() => setReason(r.value)}
@@ -105,13 +117,20 @@ export default function CancellationScreen() {
         onChangeText={setNote}
         multiline
         maxLength={1000}
-        hint={type === 'CHANGE' ? tr.cancellation.changeHint : undefined}
+        hint={effectiveType === 'CHANGE' ? tr.cancellation.changeHint : undefined}
       />
-      <Notice tone="info">{tr.cancellation.refundNote}</Notice>
+      {mode === 'afterConfirm' ? <Notice tone="info">{tr.cancellation.refundNote}</Notice> : null}
       {submit.error ? <ErrorState error={submit.error} /> : null}
       <Button
-        label={type === 'CANCEL' ? tr.cancellation.submitCancel : tr.cancellation.submitChange}
-        disabled={!b.isConfirmed}
+        label={
+          mode === 'beforePayment'
+            ? tr.cancellation.submitCancelNow
+            : effectiveType === 'CANCEL'
+              ? tr.cancellation.submitCancel
+              : tr.cancellation.submitChange
+        }
+        disabled={mode === null}
+        testID="iptal-gonder"
         loading={submit.isPending}
         onPress={() => {
           setTouched(true);

@@ -4,12 +4,16 @@ import { ErrorState, SkeletonList } from '@/components/states';
 import { Badge, Button, Card, Notice, Row, Screen, T } from '@/components/ui';
 import { useBooking } from '@/features/booking/useBooking';
 import { formatInstantTR, formatMoney } from '@/lib/format';
-import { PAYMENT_STATUS_LABEL, POLLING_STATUSES } from '@/lib/terms';
+import { PAYMENT_STATUS_LABEL, POLLING_STATUSES, cancellationMode } from '@/lib/terms';
 import { colors } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 export default function BookingStatusScreen() {
-  const { bookingId, odeme } = useLocalSearchParams<{ bookingId: string; odeme?: string }>();
+  const { bookingId, odeme, result } = useLocalSearchParams<{
+    bookingId: string;
+    odeme?: string;
+    result?: string;
+  }>();
   const router = useRouter();
   const booking = useBooking(bookingId, { poll: true });
 
@@ -26,11 +30,18 @@ export default function BookingStatusScreen() {
       </Screen>
     );
   const b = booking.data;
+  const cancelMode = cancellationMode(b);
   const polling = POLLING_STATUSES.includes(b.status) && b.status !== 'AWAITING_PAYMENT';
   return (
     <Screen testID="rezervasyon-durumu">
       {odeme === 'donus' && !b.isConfirmed && polling ? (
         <Notice tone="info">{tr.bookingStatus.returned}</Notice>
+      ) : null}
+      {odeme === 'donus' &&
+      result &&
+      tr.bookingStatus.paymentResult[result] &&
+      b.status === 'PAYMENT_FAILED' ? (
+        <Notice tone="danger">{tr.bookingStatus.paymentResult[result]}</Notice>
       ) : null}
       <BookingHeadline booking={b} />
       <Card>
@@ -73,10 +84,14 @@ export default function BookingStatusScreen() {
           testID="odemeye-gec"
         />
       ) : null}
-      {b.isConfirmed ? (
+      {cancelMode ? (
         <Button
           kind="secondary"
-          label={tr.bookingStatus.cancelRequest}
+          label={
+            cancelMode === 'beforePayment'
+              ? tr.bookingStatus.cancelBeforePayment
+              : tr.bookingStatus.cancelRequest
+          }
           onPress={() => router.push(`/rezervasyon/${b.id}/iptal`)}
           testID="iptal-talebi"
         />

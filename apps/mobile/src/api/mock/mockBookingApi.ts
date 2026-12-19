@@ -495,6 +495,8 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           throw problem(409, 'PRICE_CHANGED_AGAIN', 'Fiyat yeniden değişti', {
             detail:
               'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
+            bookingStatus: b.status,
+            currentTotal: again,
           });
         }
         if (
@@ -504,6 +506,8 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           throw problem(409, 'PRICE_CHANGED_AGAIN', 'Fiyat yeniden değişti', {
             detail:
               'Onayladığınız tutar güncel değil. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
+            bookingStatus: b.status,
+            currentTotal: b.priceChange.newTotal,
           });
         }
         rec.acceptAttempts += 1;
@@ -528,8 +532,16 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         const b = rec.booking;
         if (b.status !== 'AWAITING_PAYMENT' && b.status !== 'PAYMENT_FAILED')
           throw problem(409, 'INVALID_BOOKING_STATE', 'Bu rezervasyon şu anda ödemeye uygun değil');
-        if (!b.priceVerifiedAt || now() - Date.parse(b.priceVerifiedAt) > PRICE_TTL_MS)
-          throw problem(409, 'PRICE_REVALIDATION_REQUIRED', 'Fiyat teyidi 15 dakikadan eski');
+        if (!b.priceVerifiedAt || now() - Date.parse(b.priceVerifiedAt) > PRICE_TTL_MS) {
+          // Sunucu gibi: fiyat sağlayıcıdan yeniden alınır (mock: değişmez), istemci rezervasyonu yeniden okur.
+          b.priceVerifiedAt = iso();
+          b.expiresAt = iso(now() + PAYMENT_WINDOW_MS);
+          b.updatedAt = iso();
+          await save();
+          throw problem(409, 'PRICE_REVALIDATION_REQUIRED', 'Fiyat teyidi 15 dakikadan eski', {
+            bookingStatus: b.status,
+          });
+        }
         const d = await db();
         const session: PaymentSessionRecord = {
           id: id('ps'),
@@ -562,18 +574,61 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
     async requestCancellation(bookingId, body, guestToken) {
       return idempotent(`cancellation:${bookingId}`, body, async () => {
         const rec = await findAuthorized(bookingId, guestToken);
-        if (!rec.booking.isConfirmed)
-          throw problem(
+        const b = rec.booking;
+        const d = await db();
+        const notAllowed = () =>
+          problem(
             409,
-            'INVALID_BOOKING_STATE',
-            'Yalnız kesinleşmiş rezervasyonlar için talep açılabilir',
+            'CANCELLATION_NOT_ALLOWED',
+            'Bu rezervasyon için iptal/değişiklik talebi açılamaz',
+            {
+              detail: `Rezervasyonun güncel durumu: ${b.status}. Açık bir talep varsa sonuçlanmasını bekleyin.`,
+              bookingStatus: b.status,
+            },
           );
-        const total = rec.booking.total;
-        let estimatedRefund: Money | null = null;
+        const open = d.cancellations.some(
+          (c) =>
+            c.bookingId === bookingId && ['RECEIVED', 'IN_REVIEW', 'APPROVED'].includes(c.status),
+        );
+        const base = { id: id('cr'), bookingId, type: body.type, createdAt: iso() };
+        const confirmed = b.isConfirmed && ['CAPTURED', 'FULFILLED'].includes(b.status);
+
+        if (body.type === 'CHANGE') {
+          // Sunucu gibi: yalnız kesinleşmiş rezervasyonda, operasyon incelemesine düşer; durum değişmez.
+          if (!confirmed || open) throw notAllowed();
+          const req: CancellationRequest = {
+            ...base,
+            status: 'IN_REVIEW',
+            estimatedRefund: null,
+            policySummary:
+              'Değişiklik talepleri operasyon ekibince sağlayıcı kurallarına göre incelenir; ücret farkı olabilir.',
+          };
+          d.cancellations.push(req);
+          await save();
+          return req;
+        }
+
+        if (['AWAITING_PAYMENT', 'PAYMENT_FAILED', 'PRICE_CHANGED'].includes(b.status)) {
+          // Ödeme öncesi iptal: tahsilat yok, doğrudan CANCELLED.
+          const req: CancellationRequest = {
+            ...base,
+            status: 'COMPLETED',
+            estimatedRefund: { amountMinor: 0, currency: b.total.currency },
+            policySummary: 'Ödeme alınmadan iptal edildi; ücret yoktur.',
+          };
+          d.cancellations.push(req);
+          rec.events = [];
+          apply(rec, { status: 'CANCELLED', note: 'Ödeme alınmadan iptal edildi.' }, now());
+          await save();
+          return req;
+        }
+
+        if (!confirmed || open) throw notAllowed();
+        const total = b.total;
+        let refundMinor: number;
         let policySummary: string;
         if (rec.refundability === 'NON_REFUNDABLE') {
-          estimatedRefund =
-            body.type === 'CANCEL' ? { amountMinor: 0, currency: total.currency } : null;
+          refundMinor = 0;
           policySummary =
             'İade edilemez tarife/oda: iptalde ücret iadesi yapılmaz; vergiler için talep incelenir.';
         } else {
@@ -581,39 +636,47 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
             rec.refundability === 'REFUNDABLE'
               ? rec.penaltyPercent
               : Math.max(rec.penaltyPercent, 50);
-          estimatedRefund =
-            body.type === 'CANCEL'
-              ? {
-                  amountMinor: Math.round((total.amountMinor * (100 - pct)) / 100),
-                  currency: total.currency,
-                }
-              : null;
+          refundMinor = Math.round((total.amountMinor * (100 - pct)) / 100);
           policySummary =
             pct === 0
               ? 'Ücretsiz iptal koşulu geçerli: tutarın tamamı iade edilir.'
               : `İptalde tutarın %${pct} kadarı kesilir, kalanı iade edilir.`;
         }
         const req: CancellationRequest = {
-          id: id('cr'),
-          bookingId,
-          type: body.type,
+          ...base,
           status: 'RECEIVED',
-          estimatedRefund,
+          estimatedRefund: { amountMinor: refundMinor, currency: total.currency },
           policySummary,
-          createdAt: iso(),
         };
-        (await db()).cancellations.push(req);
-        apply(
-          rec,
-          {
-            status: 'CANCELLATION_REQUESTED',
-            note:
-              body.type === 'CANCEL'
-                ? 'İptal talebiniz alındı; inceleniyor.'
-                : 'Değişiklik talebiniz alındı; inceleniyor.',
-          },
-          now(),
-        );
+        d.cancellations.push(req);
+        const t = now();
+        const s = await deps.settings();
+        apply(rec, { status: 'CANCELLATION_REQUESTED', note: 'İptal talebiniz işleniyor.' }, t);
+        rec.events =
+          refundMinor > 0
+            ? [
+                {
+                  at: t + s.stepMs,
+                  status: 'VOID_OR_REFUND_PENDING',
+                  paymentStatus: 'REFUND_PENDING',
+                  note: 'Ödeme iadesi işleniyor (sandbox).',
+                },
+                {
+                  at: t + s.stepMs * 2,
+                  status: 'REFUNDED',
+                  paymentStatus:
+                    refundMinor < total.amountMinor ? 'PARTIALLY_REFUNDED' : 'REFUNDED',
+                  note: 'İptal tamamlandı; iade yapıldı (sandbox).',
+                  notify: { template: 'REFUND_ISSUED', subject: 'İptal ve iade tamamlandı' },
+                },
+              ]
+            : [
+                {
+                  at: t + s.stepMs,
+                  status: 'CANCELLED',
+                  note: 'İptal tamamlandı; iade tutarı yok.',
+                },
+              ];
         await save();
         return req;
       });
@@ -701,6 +764,10 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
                 template: 'BOOKING_CONFIRMED',
                 subject: `Rezervasyonunuz kesinleşti (${ref})`,
               },
+            }),
+            ev(confirmAt + s.stepMs * 2, {
+              status: 'FULFILLED',
+              note: 'E-bilet/voucher e-posta ile gönderildi (mock).',
             }),
           ];
           break;

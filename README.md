@@ -84,10 +84,11 @@ pnpm --filter @firsatmeydani/mobile web        # Expo geliştirme sunucusu (web,
 pnpm --filter @firsatmeydani/mobile build      # statik web paketi → apps/mobile/dist
 pnpm --filter @firsatmeydani/mobile serve:web  # dist'i http://localhost:8091'de sunar
 pnpm --filter @firsatmeydani/mobile test       # bileşen + birim testleri
-pnpm --filter @firsatmeydani/mobile e2e        # Playwright akışı (yerel; bkz. docs/EKRAN_AKISI.md)
+pnpm --filter @firsatmeydani/mobile e2e        # Playwright akışı, mock kip (yerel; bkz. docs/EKRAN_AKISI.md)
+pnpm --filter @firsatmeydani/mobile e2e:live   # aynı akış live kipte (paket EXPO_PUBLIC_BOOKING_API=live ile)
 ```
 
-- **Mock/live anahtarı:** `EXPO_PUBLIC_BOOKING_API=mock` (varsayılan) kimlik, rezervasyon ve ödeme uçlarını sözleşmeye birebir uyan cihaz içi mock katmandan alır. `live` aynı uçları gerçek API'den çağırır. Arama, teklif, reprice ve fırsatlar her iki modda gerçek API'den gelir.
+- **Mock/live anahtarı:** `EXPO_PUBLIC_BOOKING_API=mock` (varsayılan) kimlik, rezervasyon ve ödeme uçlarını sözleşmeye birebir uyan cihaz içi mock katmandan alır. `live` aynı uçları gerçek API'den çağırır; ödeme API'nin sandbox checkout sayfasında yapılır (API `.env`'inde `PAYMENT_RETURN_URL_ALLOWLIST` web kökenini içermeli). Arama, teklif, reprice ve fırsatlar her iki modda gerçek API'den gelir.
 - **İstemci:** `packages/api-client` (openapi-typescript + openapi-fetch). Tipler `pnpm --filter @firsatmeydani/api-client generate` ile sözleşmeden üretilir; CI tiplerin güncel olduğunu denetler. Mutasyonlarda `Idempotency-Key` üretilir ve yeniden denemede aynı anahtar kullanılır.
 - Expo CLI bu ortamda `EXPO_OFFLINE=1` ile çalışır (betiklerde tanımlı). Expo hesabı, EAS build ve mağaza yayını yoktur.
 - Ekran akışı, kurallar ve erişilebilirlik: [docs/EKRAN_AKISI.md](docs/EKRAN_AKISI.md). Ekran görüntüleri: `docs/ekran-goruntuleri/`.
