@@ -9,3 +9,4 @@ coverage/
 .turbo/
 .expo/
 apps/api/src/generated/
+.claude/worktrees/
