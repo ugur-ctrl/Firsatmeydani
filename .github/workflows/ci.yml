@@ -27,6 +27,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm openapi:lint
       - run: pnpm --filter @firsatmeydani/api test
+      - name: api-client tipleri sözleşmeyle güncel mi
+        run: pnpm --filter @firsatmeydani/api-client check:generated
+      - name: api-client birim testleri
+        run: pnpm --filter @firsatmeydani/api-client test
+      - name: Mobil/web bileşen ve birim testleri
+        run: pnpm --filter @firsatmeydani/mobile test
       - run: pnpm build
 
   integration:

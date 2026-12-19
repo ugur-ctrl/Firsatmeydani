@@ -10,3 +10,5 @@ coverage/
 .expo/
 apps/api/src/generated/
 .claude/worktrees/
+apps/mobile/expo-env.d.ts
+apps/mobile/e2e/sonuclar/

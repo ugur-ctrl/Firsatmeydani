@@ -51,25 +51,25 @@ firsatmeydani/
 
 ## Kritik açık kararlar
 
-| #   | Karar                                                                                                                  | Neden kritik                                                           | Sahibi       | Bloke ettiği   |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------ | -------------- |
-| 1   | Hukuki satıcı/acente ve biletleme modeli (TÜRSAB, IATA/konsolidatör)                                                   | Satış yetkisi olmadan canlı satış açılamaz                             | Uğur + hukuk | Canlıya geçiş  |
-| 2   | İlk gerçek uçuş ve otel envanter sağlayıcıları                                                                         | Adapter yetenekleri (hold var mı, reprice kuralı) buna göre şekillenir | Uğur         | Gerçek adapter |
-| 3   | Ödeme kuruluşu, tahsilat ve mutabakat modeli                                                                           | Provizyon/capture desteği durum makinesinin dalını belirler            | Uğur         | Gerçek ödeme   |
-| 4   | Marka kimliği, dil/para birimleri, barındırma                                                                          | Barındırma bölgesi KVKK ve dağıtım runbook'unu etkiler                 | Uğur         | Aşama 5        |
-| 5   | Çağrı merkezi, iptal/iade SLA                                                                                          | Backoffice kuyruk ve bildirim kuralları                                | Uğur         | Aşama 5        |
-| 6   | **Frontend platformu çelişkisi:** 02 dokümanı Next.js web diyor, Görev 4 Expo mobil diyor, 03 "responsive arama" diyor | Aşama 3 kapsamını ve iş yükünü değiştirir                              | Uğur         | Aşama 3        |
+| #   | Karar                                                                               | Neden kritik                                                           | Sahibi       | Bloke ettiği   |
+| --- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------ | -------------- |
+| 1   | Hukuki satıcı/acente ve biletleme modeli (TÜRSAB, IATA/konsolidatör)                | Satış yetkisi olmadan canlı satış açılamaz                             | Uğur + hukuk | Canlıya geçiş  |
+| 2   | İlk gerçek uçuş ve otel envanter sağlayıcıları                                      | Adapter yetenekleri (hold var mı, reprice kuralı) buna göre şekillenir | Uğur         | Gerçek adapter |
+| 3   | Ödeme kuruluşu, tahsilat ve mutabakat modeli                                        | Provizyon/capture desteği durum makinesinin dalını belirler            | Uğur         | Gerçek ödeme   |
+| 4   | Marka kimliği, dil/para birimleri, barındırma                                       | Barındırma bölgesi KVKK ve dağıtım runbook'unu etkiler                 | Uğur         | Aşama 5        |
+| 5   | Çağrı merkezi, iptal/iade SLA                                                       | Backoffice kuyruk ve bildirim kuralları                                | Uğur         | Aşama 5        |
+| 6   | Frontend platformu (karara bağlandı: Expo + react-native-web ile iOS, Android, web) | Aşama 3 kapsamını ve iş yükünü değiştirir                              | Uğur         | Aşama 3        |
 
 Öneri (#6): Expo + `react-native-web` ile tek kod tabanından iOS, Android ve responsive web. SEO gerekirse ileride ayrı bir Next.js vitrin eklenir.
 
 ## Uygulama planı
 
-| Aşama | İçerik                                                                                         | Agent               | Durum                         |
-| ----- | ---------------------------------------------------------------------------------------------- | ------------------- | ----------------------------- |
-| 1     | Monorepo, README, Docker Compose, PostgreSQL, Redis, lint/test/CI, örnek env                   | orkestrator         | **Tamam**                     |
-| 2     | Kanonik model + Prisma migration, adapter sözleşmesi, uçuş/otel mock API, OpenAPI arama uçları | backend-arama       | **Tamam** (inceleme bekliyor) |
-| 3     | Expo uygulaması: arama, filtre, teklif detayı, fırsat vitrini (Türkçe)                         | frontend-mobil      | Karar #6 bekliyor             |
-| 4     | Durum makinesi, sandbox ödeme, webhook HMAC, iptal/iade, e-posta mock                          | backend-rezervasyon | —                             |
-| 5     | Backoffice, audit, OpenTelemetry, e2e, dağıtım runbook'u                                       | tümü                | Üretim dağıtımı onay ister    |
+| Aşama | İçerik                                                                                         | Agent               | Durum                      |
+| ----- | ---------------------------------------------------------------------------------------------- | ------------------- | -------------------------- |
+| 1     | Monorepo, README, Docker Compose, PostgreSQL, Redis, lint/test/CI, örnek env                   | orkestrator         | **Tamam**                  |
+| 2     | Kanonik model + Prisma migration, adapter sözleşmesi, uçuş/otel mock API, OpenAPI arama uçları | backend-arama       | **Tamam**                  |
+| 3     | Expo uygulaması: arama, filtre, teklif detayı, fırsat vitrini (Türkçe)                         | frontend-mobil      | **Tamam**                  |
+| 4     | Durum makinesi, sandbox ödeme, webhook HMAC, iptal/iade, e-posta mock                          | backend-rezervasyon | **Tamam**                  |
+| 5     | Backoffice, audit, OpenTelemetry, e2e, dağıtım runbook'u                                       | tümü                | Üretim dağıtımı onay ister |
 
 Paralel iş: hukuk-arastirma agent'ı Aşama 2'den itibaren açık kararlar 1–3 ve 5 için araştırma notu üretebilir.

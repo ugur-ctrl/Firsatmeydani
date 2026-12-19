@@ -2,7 +2,7 @@
 
 Türkiye odaklı uçak bileti + otel rezervasyon platformu. Fiyat avantajını **açıklanabilir** biçimde gösterir: gerçek müsaitlik, toplam maliyet şeffaflığı, fiyat geçmişi kanıtı, iptal koşulları.
 
-> **Durum: Aşama 2 ve 4 / 5 tamam — arama, mock sağlayıcılar, fırsat puanı; rezervasyon, sandbox ödeme, kimlik. Aşama 3 (mobil/web) sürüyor.**
+> **Durum: Aşama 1–4 / 5 tamam — arama ve mock sağlayıcılar, rezervasyon/sandbox ödeme/kimlik, Expo mobil + web uygulaması. Sırada Aşama 5 (backoffice, telemetri, runbook).**
 > Tüm sağlayıcılar **mock**, ödeme yalnız **sandbox**. Hiçbir gerçek tedarikçi, ödeme kuruluşu veya canlı anahtarla bağlantı yoktur.
 
 📊 **[Durum panosu](https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R)**: agent'ların durumu, aşama ilerlemesi, testler ve karar bekleyen konular. Orkestratör her önemli adımda günceller. Sayfa yalnız paylaşılan kişilere açılır.
@@ -32,7 +32,7 @@ API'yi de konteynerde çalıştırmak için: `docker compose --profile app up -d
 | `pnpm test`                       | Birim + e2e (mock bağımlılık) + OpenAPI lint                        |
 | `pnpm test:integration`           | Migration + gerçek PostgreSQL/Redis testleri (önce `pnpm infra:up`) |
 | `pnpm openapi:lint`               | Sözleşme doğrulama (Redocly)                                        |
-| `pnpm build`                      | Derleme                                                             |
+| `pnpm build`                      | Derleme (mobil web dışa aktarımı dahil: `apps/mobile/dist`)         |
 
 ## Arama ve sağlayıcılar
 
@@ -73,16 +73,36 @@ Akış: reprice → (fiyat onayı) → provizyon veya tahsilat → sağlayıcı 
 rezervasyonda ödeme otomatik iptal/iade edilir; sonucu belirsiz adımlar otomatik tekrarlanmaz, manuel incelemeye düşer.
 Ayrıntılar: [docs/REZERVASYON_DURUM_MAKINESI.md](docs/REZERVASYON_DURUM_MAKINESI.md); deneme adımları: [RUNBOOK](docs/RUNBOOK_YEREL.md#sandbox-ödeme-denemesi).
 
+## Mobil ve web uygulama
+
+`apps/mobile`: Expo SDK 58 + Expo Router + react-native-web. Aynı koddan iOS, Android ve responsive web çıkar. Arayüz Türkçe, tutarlar TRY'dir. Uygulamada **kart alanı yoktur**; ödeme barındırılan (sandbox) sayfada yapılır.
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env   # EXPO_PUBLIC_API_URL, EXPO_PUBLIC_BOOKING_API
+pnpm dev:api                                   # arama/teklif/fırsat verisi gerçek API'den
+pnpm --filter @firsatmeydani/mobile web        # Expo geliştirme sunucusu (web, :8091)
+pnpm --filter @firsatmeydani/mobile build      # statik web paketi → apps/mobile/dist
+pnpm --filter @firsatmeydani/mobile serve:web  # dist'i http://localhost:8091'de sunar
+pnpm --filter @firsatmeydani/mobile test       # bileşen + birim testleri
+pnpm --filter @firsatmeydani/mobile e2e        # Playwright akışı (yerel; bkz. docs/EKRAN_AKISI.md)
+```
+
+- **Mock/live anahtarı:** `EXPO_PUBLIC_BOOKING_API=mock` (varsayılan) kimlik, rezervasyon ve ödeme uçlarını sözleşmeye birebir uyan cihaz içi mock katmandan alır. `live` aynı uçları gerçek API'den çağırır. Arama, teklif, reprice ve fırsatlar her iki modda gerçek API'den gelir.
+- **İstemci:** `packages/api-client` (openapi-typescript + openapi-fetch). Tipler `pnpm --filter @firsatmeydani/api-client generate` ile sözleşmeden üretilir; CI tiplerin güncel olduğunu denetler. Mutasyonlarda `Idempotency-Key` üretilir ve yeniden denemede aynı anahtar kullanılır.
+- Expo CLI bu ortamda `EXPO_OFFLINE=1` ile çalışır (betiklerde tanımlı). Expo hesabı, EAS build ve mağaza yayını yoktur.
+- Ekran akışı, kurallar ve erişilebilirlik: [docs/EKRAN_AKISI.md](docs/EKRAN_AKISI.md). Ekran görüntüleri: `docs/ekran-goruntuleri/`.
+
 ## Dizin yapısı
 
 ```
 .claude/agents/        6 agent: orkestrator, backend-arama, backend-rezervasyon, frontend-mobil, hukuk-arastirma, tasarim-ux
 apps/api/              NestJS API (modüler monolit); prisma/ şema + migration + seed, src/modules/ alan modülleri
-apps/mobile/           Expo / React Native uygulaması (Aşama 3'te kurulacak)
+apps/mobile/           Expo / React Native + web uygulaması (Expo Router; metinler src/i18n/tr.ts, token'lar src/theme/tokens.ts)
+packages/api-client/   Sözleşmeden üretilen tipli istemci (idempotency + yeniden deneme)
 packages/contracts/    OpenAPI şeması — backend ↔ frontend tek sözleşme
 docs/kaynak/           Ürün, mimari ve başlangıç dokümanları (01–03)
 docs/gorevler/         Agent görev tanımları
-docs/                  Mimari özet, açık kararlar, runbook, güvenlik notları
+docs/                  Mimari özet, runbook, güvenlik, araştırma notları (arastirma/), ekran görüntüleri
 .github/workflows/     CI: kalite, entegrasyon, güvenlik
 docker-compose.yml     Yerel altyapı
 ```
@@ -94,5 +114,6 @@ docker-compose.yml     Yerel altyapı
 - [Yerel çalıştırma runbook'u](docs/RUNBOOK_YEREL.md)
 - [Arama, eşleştirme ve fırsat puanı](docs/ARAMA_VE_FIRSAT_PUANI.md)
 - [Rezervasyon durum makinesi ve saga](docs/REZERVASYON_DURUM_MAKINESI.md)
+- [Ekran akışı (mobil/web)](docs/EKRAN_AKISI.md)
 - [Güvenlik kontrolleri](docs/GUVENLIK.md)
 - [ADR-0001: Monorepo ve araç seçimi](docs/adr/0001-monorepo-ve-araclar.md)

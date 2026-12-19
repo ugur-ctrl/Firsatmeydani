@@ -1,0 +1,172 @@
+# Ekran akışı — mobil ve web uygulaması (Aşama 3)
+
+Uygulama: `apps/mobile` (Expo SDK 58, Expo Router, react-native-web). iOS, Android ve web aynı koddan çalışır.
+Arayüz Türkçe, para birimi TRY. Bütün sağlayıcılar **mock**, ödeme yalnız **sandbox**. Uygulamada **kart alanı yoktur**.
+
+## Akış
+
+```mermaid
+flowchart TD
+  subgraph Sekmeler
+    ARA["Ara (/)<br/>uçuş / otel formu, hızlı tarihler,<br/>son aramalar"]
+    FIR["Fırsatlar (/firsatlar)<br/>yalnız verifiedDeal === true"]
+    FAV["Favoriler (/favoriler)"]
+    HES["Hesap (/hesap)<br/>geçmiş, misafir rezervasyonları"]
+  end
+
+  ARA -->|Uçuş ara| US["Uçuş sonuçları (/ucus/sonuclar)<br/>filtre: aktarma, bagaj, saat, fiyat"]
+  ARA -->|Otel ara| OS["Otel sonuçları (/otel/sonuclar)<br/>filtre: fiyat, yıldız, pansiyon, iptal"]
+  US --> TD["Teklif detayı (/teklif/:offerId)<br/>toplam + kırılım, sağlayıcı (mock),<br/>x dk önce doğrulandı, iade/iptal koşulu,<br/>Fiyatı şimdi doğrula (reprice)"]
+  OS --> TD
+  FIR --> TD
+  FAV --> TD
+  TD -->|devam| YB["Yolcu / konuk bilgileri<br/>(/rezervasyon/bilgiler/:offerId)<br/>ADT/CHD/INF yaş kontrolü,<br/>dış hatta pasaport zorunlu"]
+  YB -->|POST /bookings| K{booking.status}
+  K -->|PRICE_CHANGED| FO["Fiyat onayı (/rezervasyon/:id/fiyat-onayi)<br/>eski ve yeni toplam yan yana"]
+  FO -->|accept-price 409 PRICE_CHANGED_AGAIN| FO
+  FO -->|onaylandı| OD
+  K -->|AWAITING_PAYMENT| OD["Ödeme özeti (/rezervasyon/:id/odeme)"]
+  OD -->|POST payment-session| HC["Barındırılan ödeme sayfası<br/>live: checkoutUrl (WebBrowser / yönlendirme)<br/>mock: /odeme/sandbox/:sessionId"]
+  HC -->|dönüş ?odeme=donus| RD["Rezervasyon durumu (/rezervasyon/:id)<br/>GET /bookings/:id her 2 sn,<br/>zaman çizelgesi"]
+  RD -->|PAYMENT_FAILED| OD
+  RD -->|isConfirmed === true| IP["İptal / değişiklik talebi<br/>(/rezervasyon/:id/iptal)"]
+  HES --> GIR["Giriş / Kayıt (/hesap/giris, /hesap/kayit)"]
+  HES --> BIL["Bildirimler (/hesap/bildirimler)"]
+  HES --> GEL["Geliştirici: mock senaryoları<br/>(/hesap/gelistirici, yalnız mock)"]
+  HES --> RD
+```
+
+## Ekranlar
+
+| Ekran                 | Rota                                     | Veri kaynağı                               |
+| --------------------- | ---------------------------------------- | ------------------------------------------ |
+| Arama (uçuş/otel)     | `/`                                      | yerel (son aramalar: AsyncStorage)         |
+| Uçuş sonuçları        | `/ucus/sonuclar`                         | **gerçek API** `POST /search/flights`      |
+| Otel sonuçları        | `/otel/sonuclar`                         | **gerçek API** `POST /search/hotels`       |
+| Teklif detayı         | `/teklif/[offerId]`                      | **gerçek API** `GET /offers/{id}`, reprice |
+| Fırsat vitrini        | `/firsatlar`                             | **gerçek API** `GET /deals`                |
+| Favoriler             | `/favoriler`                             | yerel (AsyncStorage)                       |
+| Yolcu/konuk bilgileri | `/rezervasyon/bilgiler/[offerId]`        | rezervasyon kaynağı (mock/live)            |
+| Fiyat onayı           | `/rezervasyon/[bookingId]/fiyat-onayi`   | rezervasyon kaynağı                        |
+| Ödeme özeti           | `/rezervasyon/[bookingId]/odeme`         | rezervasyon kaynağı                        |
+| Sandbox ödeme (mock)  | `/odeme/sandbox/[sessionId]`             | yalnız mock                                |
+| Rezervasyon durumu    | `/rezervasyon/[bookingId]`               | rezervasyon kaynağı (2 sn yoklama)         |
+| İptal/değişiklik      | `/rezervasyon/[bookingId]/iptal`         | rezervasyon kaynağı                        |
+| Hesap, giriş, kayıt   | `/hesap`, `/hesap/giris`, `/hesap/kayit` | rezervasyon kaynağı (kimlik)               |
+| Bildirimler           | `/hesap/bildirimler`                     | rezervasyon kaynağı                        |
+| Mock senaryoları      | `/hesap/gelistirici`                     | yalnız mock                                |
+
+Sistem sağlığı (`GET /providers/health`) api-client'ta var; arayüzde gösterilmiyor (Aşama 5 backoffice).
+
+## Mock / live anahtarı
+
+Arama, teklif, reprice, fırsat ve sağlayıcı sağlığı **her zaman** gerçek API'den gelir (`EXPO_PUBLIC_API_URL`).
+Kimlik, rezervasyon ve ödeme uçlarının kaynağı tek bir ayarla seçilir:
+
+```bash
+EXPO_PUBLIC_BOOKING_API=mock   # varsayılan: cihaz içi, sözleşmeye birebir uyan mock katman
+EXPO_PUBLIC_BOOKING_API=live   # aynı uçlar EXPO_PUBLIC_API_URL'deki gerçek API'den
+```
+
+Geçiş tek noktadadır: `apps/mobile/src/api/booking.ts` → `bookingApi = mockBookingApi ?? api`. Her iki taraf da
+`@firsatmeydani/api-client` içindeki aynı `BookingApi` arayüzünü uygular, ekranlar farkı bilmez. Bilinmeyen değer
+uygulamayı açılışta durdurur (`src/config/env.ts`).
+
+Mock katman (`src/api/mock/mockBookingApi.ts`) sözleşmedeki durum makinesini taklit eder ve şu senaryoları üretir:
+
+| Senaryo                         | Nasıl seçilir                                                              |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| PRICE_CHANGED                   | Geliştirici ekranı → "Fiyat değişir" (veya "Gerçek reprice sonucu")        |
+| PRICE_CHANGED_AGAIN (409)       | "Fiyat iki kez değişir": ilk onay 409 döner, yeni tutar tekrar sorulur     |
+| Ödeme başarılı                  | Sandbox sayfası → "Ödeme başarılı"                                         |
+| Geç onay (BOOKING_PENDING uzun) | "Ödeme başarılı, sağlayıcı onayı gecikir"                                  |
+| BOOKING_FAILED → iade           | "Ödeme başarılı, sağlayıcı rezervasyonu yapamaz" (CAPTURE_THEN_COMPENSATE) |
+| Ödeme reddi / 3DS başarısız     | "Ödeme reddedildi" / "3D Secure doğrulaması başarısız" → PAYMENT_FAILED    |
+| 409 PRICE_REVALIDATION_REQUIRED | Fiyat teyidinden 15 dakika sonra ödeme oturumu açmak                       |
+
+Mock verisi cihazda tutulur (`fm.mock.db.v1`). Parolalar SHA-256 özetiyle saklanır. Kart verisi hiçbir modda toplanmaz.
+
+## Değişmez kurallar ve nerede uygulandıkları
+
+- **Fırsat rozeti** (`src/components/offer.tsx` `DealBadge`): yalnız `deal.verifiedDeal === true` ve referans varken
+  "Doğrulanmış fırsat" gösterilir. **Yüzde indirim gösterilmez**, `discountPercent` okunmaz. Bunun yerine
+  "Son 30 günün referans fiyatından X TL düşük" yazılır; referansın kaynağı, yöntemi, tarih aralığı ve gözlem sayısı
+  da gösterilir. Diğer tekliflerde yalnız "Güncel teklif" yazar; üstü çizili fiyat yoktur.
+- **Fiyat şeffaflığı**: her teklif kartı toplamı (vergi ve servis bedeli dahil), kırılımı, sağlayıcıyı (mock işaretiyle),
+  "x dk önce doğrulandı" bilgisini ve iade/iptal koşulunu gösterir. Tutarlar `Intl.NumberFormat('tr-TR', {currency:'TRY'})`
+  ile biçimlenir. Saatler `*Local` alanlarından okunur.
+- **PRICE_CHANGED**: eski ve yeni toplam yan yana gösterilir. Onay düğmesinin etiketi tutarı içerir. 409
+  `PRICE_CHANGED_AGAIN` gelirse rezervasyon yeniden okunur ve yeni tutar tekrar sorulur.
+- **Kesin rezervasyon**: "Rezervasyonunuz kesinleşti" yalnız `booking.isConfirmed === true` iken gösterilir
+  (`BookingHeadline`). Diğer tüm durumlarda "henüz kesin değil" mesajı görünür.
+- **Ödeme**: barındırılan ödeme sayfası açılır (native: `expo-web-browser` auth session, web: yönlendirme). Dönüşte
+  durum ekranı `GET /bookings/{id}` ile yoklanır.
+- **Idempotency**: api-client her mutasyon için bir `Idempotency-Key` üretir. Ağ hatası, 429 ve ≥502 sonrası yeniden
+  denemede aynı anahtarı kullanır. Kesin bir yanıt gelince anahtar serbest bırakılır.
+
+## Kullanım alışkanlıkları
+
+Son aramalar ve favoriler AsyncStorage'da tutulur. Hızlı tarihler (bugün, yarın, hafta sonu, gelecek hafta) Türkiye
+saatine (UTC+3) göre hesaplanır. Yüklenirken iskelet gösterilir; boş durumlar Türkçe açıklama ve eylem içerir. Hatalar
+problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; sunucu başlık göndermezse
+`tr.errors` yedekleri kullanılır. Bağlantı yoksa üstte uyarı bandı çıkar.
+
+## Metin kataloğu ve tasarım token'ları
+
+- Tüm arayüz metinleri: `apps/mobile/src/i18n/tr.ts`. Bileşenlerde gömülü Türkçe metin yoktur. İstisnalar: mock
+  katmanın sunucuyu taklit eden problem başlıkları ve zaman çizelgesi notları, havalimanı/bölge verisi
+  (`src/data/airports.ts`) ve test verisi.
+- Tasarım token'ları: `apps/mobile/src/theme/tokens.ts`. Bu dosyada renk, boşluk, köşe, tipografi, `MIN_TOUCH = 44` ve
+  `MAX_FONT_SCALE` tanımlıdır.
+- **Geçici kimlik**: nötr derin mavi birincil renk, yeşil yalnız "doğrulanmış fırsat" anlamında, sistem yazı tipi ve
+  harf işareti "F". Marka kararı açık karar #4'te; `tasarim-ux` agent'ı katalog ve token'lar üzerinde çalışacak.
+  Rakip sitelerden renk, logo, metin veya düzen alınmadı.
+
+## Erişilebilirlik
+
+- Bütün etkileşimli öğelerde `accessibilityRole` ve `accessibilityLabel` vardır. Filtre çipleri `checkbox`,
+  segmentler `radio` rolündedir.
+- Dokunma hedefleri en az 44 pt'dir. 320 px genişlikte takvim günü hücreleri yaklaşık 36 px genişliğindedir
+  (WCAG 2.5.8 için gereken 24 px'in üstünde; yükseklik 44 px).
+- Dinamik yazı boyutu açıktır, en fazla ×2 ile sınırlıdır. Sabit yükseklikli metin kutusu yoktur.
+- Kontrast WCAG AA'yı karşılar. Bu, `src/theme/tokens.test.ts` ile test edilir (metin ≥4.5:1, form kenarlığı ≥3:1).
+- 320 px'de yatay taşma yoktur. E2E her ekran görüntüsünde `scrollWidth` değerini denetler.
+- Durum değişiklikleri ve sonuç sayısı `accessibilityLiveRegion="polite"` ile duyurulur.
+
+## Testler
+
+- Birim ve bileşen testleri (`pnpm --filter @firsatmeydani/mobile test`, jest-expo + Testing Library) şunları kapsar:
+  fiyat kartı kırılımı, fırsat rozeti (yüzde yok, `verifiedDeal` false iken rozet yok), filtre panelleri, yolcu formu
+  doğrulaması, PRICE_CHANGED ekranı, isConfirmed kuralı, Türkçe para/tarih biçimleri, mock senaryolar ve kontrast.
+- api-client testleri (`pnpm --filter @firsatmeydani/api-client test`) Idempotency-Key üretimini ve yeniden kullanımını,
+  başlıkları ve misafir jetonunu kapsar.
+- **E2E (yerel, CI'da yok; Aşama 5'te eklenecek)** — Playwright, Expo web dışa aktarımı üzerinde:
+
+  ```bash
+  # 1) API (mock sağlayıcılar), örneğin 3100 portunda
+  set -a && . ./.env && set +a && API_PORT=3100 pnpm dev:api
+  # (CORS_ORIGINS içinde http://localhost:8091 olmalı)
+  # 2) Web paketini bu API'ye bağlayıp üret ve sun
+  cd apps/mobile
+  EXPO_PUBLIC_API_URL=http://localhost:3100/v1 pnpm build
+  pnpm serve:web            # http://localhost:8091
+  # 3) Akışı koştur (Chromium kurulu olmalı: Playwright tarayıcı yolu PLAYWRIGHT_BROWSERS_PATH)
+  pnpm e2e                  # E2E_WEB_URL, E2E_API_URL, E2E_DATE, E2E_SHOTS=0 ile ayarlanabilir
+  ```
+
+  Akış: arama → sonuç → teklif detayı → yolcu bilgileri (önce boş gönderim hatası) → fiyat değişti → bir kez daha
+  değişti → ödeme özeti → sandbox ödeme → "henüz kesin değil" → "Rezervasyonunuz kesinleşti" → fırsatlar → hesap.
+  Akış 320 px ve 1280 px genişlikte, `deviceScaleFactor: 2` ile çalışır. Ekran görüntüleri `docs/ekran-goruntuleri/`
+  klasörüne kaydedilir.
+
+## Bilinen eksikler
+
+- Sözleşmede `/locations` ucu yok; havalimanı ve bölge listesi uygulamada sabit (`src/data/airports.ts`).
+- Teklifte ülke veya `isInternational` bilgisi yok; pasaport zorunluluğu yerel havalimanı listesine göre belirlenir
+  (bilinmeyen kod dış hat sayılır).
+- Fırsat vitrini öğesinde (`DealItem`) fiyat kırılımı, sağlayıcı adı (yalnız `providerId`) ve iade koşulu yok. Kartta
+  "kırılım ve koşullar teklif detayında" yazar.
+- Web'de yenileme jetonu `localStorage`'da tutulur (native'de SecureStore). Canlı kullanımdan önce httpOnly çerezle
+  oturum yönetimi değerlendirilmeli.
+- Takvim kendi bileşenimiz; native tarih seçici kullanılmadı.
+- Otel e2e akışı ve CI'da e2e koşusu yok (Aşama 5).
