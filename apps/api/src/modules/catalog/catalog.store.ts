@@ -28,6 +28,8 @@ export interface ObservationInput {
 /** Vitrin için fırsat özeti (sağlayıcı referansı içermez). */
 export interface DealSummary {
   productType: ProductType;
+  /** Sağlayıcı görünen adı ve test bayrağı (sözleşme 0.4.0; eski kayıtlarda olmayabilir). */
+  provider?: { id: string; name: string; mock: boolean };
   title: string;
   origin?: string;
   destination?: string;

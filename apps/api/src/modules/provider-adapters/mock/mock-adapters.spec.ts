@@ -171,6 +171,41 @@ describe('mock uçuş adapter', () => {
     expect(c.kind === 'ok' && c.value.status).toBe('CANCELLED');
   });
 
+  it('hold başka süreçteki adapter örneğinde de doğrulanır (ayrı işçi süreci); bozuk/süresi dolmuş hold reddedilir', async () => {
+    const other = new MockFlightAdapter(MOCK_UCUS_A, clock, MOCK_PROFILES.fast);
+    const [o] = await flights(a, { passengers: pax(1) });
+    const hold = await a.hold(o.providerOfferRef);
+    if (hold.kind !== 'ok') throw new Error();
+    const travellers = [
+      { type: 'ADT' as const, givenName: 'Test', familyName: 'Yolcu', birthDate: '1990-01-01' },
+    ];
+    const ok = await other.book({
+      providerOfferRef: o.providerOfferRef,
+      holdId: hold.value.holdId,
+      idempotencyKey: 'x-1',
+      travellers,
+    });
+    expect(ok.kind === 'ok' && ok.value.status).toBe('CONFIRMED');
+    const tampered = hold.value.holdId.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'));
+    await expect(
+      other.book({
+        providerOfferRef: o.providerOfferRef,
+        holdId: tampered,
+        idempotencyKey: 'x-2',
+        travellers,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    clock.advance(21 * 60_000);
+    await expect(
+      other.book({
+        providerOfferRef: o.providerOfferRef,
+        holdId: hold.value.holdId,
+        idempotencyKey: 'x-3',
+        travellers,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('PENDING rezervasyon süre sonunda CONFIRMED olur (geç gelen onay)', async () => {
     a.setBehavior({ bookOutcome: 'PENDING', pendingConfirmMs: 60_000 });
     const [o] = await flights(a);

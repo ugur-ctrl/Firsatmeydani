@@ -24,7 +24,7 @@ export const TEST_ENV_SOURCE = {
   REDIS_URL: 'redis://localhost:6379',
   MOCK_PROVIDER_PROFILE: 'fast',
   NODE_ENV: 'test',
-  WORKERS_ENABLED: 'false',
+  OUTBOX_TRANSPORT: 'sync',
   PUBLIC_BASE_URL: 'http://localhost:3000',
 };
 

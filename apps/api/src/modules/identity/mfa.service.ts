@@ -116,7 +116,11 @@ export class MfaService {
         id: userId,
       });
       const fresh = (await r.findUserById(userId))!;
-      return { ok: true as const, recoveryCodes, tokens: await this.auth.issue(r, fresh, undefined, undefined, true) };
+      return {
+        ok: true as const,
+        recoveryCodes,
+        tokens: await this.auth.issue(r, fresh, undefined, undefined, true),
+      };
     });
     if (!result.ok) {
       await this.failed(userId, 'totp');

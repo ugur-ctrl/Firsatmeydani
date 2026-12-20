@@ -56,11 +56,46 @@ services:
       # Bu servis yalnız yerel deneme içindir: geliştirme yer tutucularıyla açılır.
       NODE_ENV: development
       PUBLIC_BASE_URL: http://localhost:${API_PORT:-3000}
+      # Saga işçileri ayrı `worker` servisinde çalışır; API yalnız outbox'a yazar.
+      RUN_WORKERS_IN_API: 'false'
+      TRUST_PROXY: 'false'
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: firsatmeydani-api
     ports:
       - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # Ayrı işçi süreci: BullMQ outbox aktarıcısı, saga işçileri, süre dolumu süpürücüsü. HTTP dinlemez.
+  worker:
+    profiles: ['app']
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ['node', 'dist/worker.js']
+    healthcheck:
+      disable: true
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-firsat}:${POSTGRES_PASSWORD:-firsat_dev_only}@postgres:5432/${POSTGRES_DB:-firsatmeydani}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-firsat_dev_only}@redis:6379
+      PROVIDER_MODE: mock
+      PAYMENT_MODE: sandbox
+      NODE_ENV: development
+      PUBLIC_BASE_URL: http://localhost:${API_PORT:-3000}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # İsteğe bağlı izleme arayüzü (Jaeger v2, OTLP alıcı). Yalnız yerel: `docker compose --profile otel up -d otel`
+  # ve API/işçi için OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 (compose içinden http://otel:4318).
+  otel:
+    profiles: ['otel']
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - '127.0.0.1:16686:16686' # arayüz
+      - '127.0.0.1:4318:4318' # OTLP/HTTP
 
 volumes:
   pgdata:

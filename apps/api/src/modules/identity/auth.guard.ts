@@ -7,7 +7,9 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { CLOCK, Clock } from '../../common/clock';
 import { ProblemException } from '../../common/problem';
+import { writeAudit } from '../audit/audit';
 import { STORE, Store } from '../store/store';
 import type { UserRole } from '../store/store.types';
 import type { AuthedRequest } from './principal';
@@ -82,6 +84,9 @@ export class RolesGuard implements CanActivate {
       ctx.getClass(),
     ]);
     if (!roles?.length) return true;
+    // Personel uçlarında rol denetimi güncel veritabanı kaydıyla StaffGuard'da yapılır (ve reddi denetlenir).
+    if (this.reflector.getAllAndOverride<boolean>(STAFF_META, [ctx.getHandler(), ctx.getClass()]))
+      return true;
     const principal = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
     if (!principal) throw unauthorized();
     if (!principal.roles.some((r) => roles.includes(r))) {
@@ -97,6 +102,7 @@ export class StaffGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @Inject(STORE) private readonly store: Store,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -108,18 +114,33 @@ export class StaffGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const principal = req.principal;
     if (!principal) throw unauthorized();
-    if (!principal.mfa) throw mfaRequired();
+    const deny = async (reason: string, err: ProblemException) => {
+      await this.store.tx((r) =>
+        writeAudit(
+          r,
+          this.clock.now(),
+          { type: principal.roles.length ? 'STAFF' : 'USER', id: principal.userId },
+          'ADMIN_ACCESS_DENIED',
+          { type: 'admin', id: `${req.method} ${req.route?.path ?? req.path}`.slice(0, 64) },
+          { reason },
+        ),
+      );
+      return err;
+    };
     const user = await this.store.tx((r) => r.findUserById(principal.userId));
-    if (!user || user.disabledAt) throw unauthorized('Hesap devre dışı.');
-    if (!user.mfaEnabledAt) throw mfaRequired();
+    if (!user || user.disabledAt) throw await deny('DISABLED', unauthorized('Hesap devre dışı.'));
     const required =
       this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_META, [
         ctx.getHandler(),
         ctx.getClass(),
       ]) ?? [];
     if (required.length && !user.roles.some((r) => required.includes(r))) {
-      throw new ProblemException(403, 'FORBIDDEN', 'Bu işlem için yetkiniz yok');
+      throw await deny(
+        'ROLE',
+        new ProblemException(403, 'FORBIDDEN', 'Bu işlem için yetkiniz yok'),
+      );
     }
+    if (!principal.mfa || !user.mfaEnabledAt) throw await deny('MFA', mfaRequired());
     req.principal = { ...principal, roles: user.roles };
     return true;
   }

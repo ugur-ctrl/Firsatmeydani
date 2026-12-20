@@ -197,7 +197,8 @@ export class InMemoryStore implements Store {
         return true;
       },
       replaceRecoveryCodes: async (userId, rows) => {
-        for (const [id, c] of t().recoveryCodes) if (c.userId === userId) t().recoveryCodes.delete(id);
+        for (const [id, c] of t().recoveryCodes)
+          if (c.userId === userId) t().recoveryCodes.delete(id);
         for (const r of rows) t().recoveryCodes.set(r.id, clone(r));
       },
       consumeRecoveryCode: async (userId, codeHash, at) => {

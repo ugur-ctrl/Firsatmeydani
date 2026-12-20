@@ -4,6 +4,7 @@ import { newId } from '../../common/ids';
 import { writeAudit } from '../audit/audit';
 import type { BookingPatch, Repo } from '../store/store';
 import type { BookingRow, BookingStatus, OutboxRow } from '../store/store.types';
+import { bookingTransitions } from '../../observability/metrics';
 import { Actor, assertTransition, STATUS_NOTES } from './state-machine';
 
 export const SYSTEM: Actor = { type: 'SYSTEM', id: null };
@@ -57,6 +58,7 @@ export class BookingTransitions {
       note: opts.note ?? STATUS_NOTES[to],
       at: now,
     });
+    bookingTransitions.add(1, { from: booking.status, to, actor: opts.actor.type });
     await writeAudit(
       r,
       now,

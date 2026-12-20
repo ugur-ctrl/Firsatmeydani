@@ -17,9 +17,9 @@ jobs:
     name: Lint, tip kontrolü, birim/e2e test, OpenAPI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
@@ -55,23 +55,36 @@ jobs:
       DATABASE_URL: postgresql://firsat:ci_only@localhost:5432/firsatmeydani
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Prisma migration'ları
         run: pnpm --filter @firsatmeydani/api db:migrate
       - run: pnpm test:integration
 
+  docker:
+    name: API Docker imajı (yalnız derleme, push yok)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v7
+      - name: İmaj derleme
+        run: docker build -f apps/api/Dockerfile -t firsatmeydani-api:ci .
+      - name: İmaj içeriği (API + ayrı işçi giriş noktası, root olmayan kullanıcı)
+        run: |
+          docker run --rm --entrypoint node firsatmeydani-api:ci -e "for (const f of ['dist/main.js','dist/worker.js']) require('fs').accessSync(f)"
+          test "$(docker run --rm --entrypoint id firsatmeydani-api:ci -u)" != "0"
+
   security:
     name: Güvenlik kontrolleri
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Bağımlılık açıkları (high ve üstü)

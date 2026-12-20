@@ -71,7 +71,12 @@ export function totpAt(secretB32: string, step: number): string {
 }
 
 /** Kod geçerliyse eşleşen zaman adımını, değilse null döner (sabit zamanlı karşılaştırma). */
-export function verifyTotp(secretB32: string, code: string, nowMs: number, window = 1): number | null {
+export function verifyTotp(
+  secretB32: string,
+  code: string,
+  nowMs: number,
+  window = 1,
+): number | null {
   if (!/^[0-9]{6}$/.test(code)) return null;
   const secret = base32Decode(secretB32);
   const now = totpStep(nowMs);

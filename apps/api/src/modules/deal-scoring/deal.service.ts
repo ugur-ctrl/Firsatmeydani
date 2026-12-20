@@ -108,6 +108,7 @@ export function summarize(o: CanonicalOffer): DealSummary {
       carrierName: o.segments[0].carrierName,
       fareFamily: o.fareFamily,
       providerId: o.providerId,
+      provider: { id: o.providerId, name: o.providerName, mock: o.isMock },
       displayPrice: { amountMinor: o.display.totalMinor, currency: 'TRY' },
     };
   }
@@ -123,6 +124,7 @@ export function summarize(o: CanonicalOffer): DealSummary {
     checkOut: o.checkOut,
     board: o.board,
     providerId: o.providerId,
+    provider: { id: o.providerId, name: o.providerName, mock: o.isMock },
     displayPrice: { amountMinor: o.display.totalMinor, currency: 'TRY' },
   };
 }

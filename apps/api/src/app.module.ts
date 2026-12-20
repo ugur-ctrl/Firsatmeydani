@@ -3,7 +3,8 @@ import { ENV, Env } from './config/env';
 import { CommonModule } from './common/common.module';
 import { SecurityModule } from './common/security/security.module';
 import { HealthModule } from './health/health.module';
-import { BookingModule } from './modules/booking/booking.module';
+import { BookingModule, ProcessRole } from './modules/booking/booking.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { SearchModule } from './modules/search/search.module';
 import { StoreModule } from './modules/store/store.module';
@@ -18,7 +19,7 @@ class ConfigModule {
 
 @Module({})
 export class AppModule {
-  static forRoot(env: Env): DynamicModule {
+  static forRoot(env: Env, role: ProcessRole = 'api'): DynamicModule {
     return {
       module: AppModule,
       imports: [
@@ -29,7 +30,8 @@ export class AppModule {
         HealthModule,
         SearchModule,
         IdentityModule,
-        BookingModule.forRoot(env),
+        BookingModule.forRoot(env, role),
+        AdminModule,
       ],
     };
   }

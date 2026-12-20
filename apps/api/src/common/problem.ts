@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { requestIdOf } from '../observability/request-context';
 
 /**
  * RFC 9457 problem details. `code` makine tarafından okunur (İngilizce, BÜYÜK_HARF),
@@ -57,7 +58,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const res = ctx.getResponse<Response>();
     const req = ctx.getRequest<Request>();
     const body = this.toProblem(exception);
-    body.instance = req.originalUrl?.split('?')[0];
+    const requestId = requestIdOf(req);
+    const path = req.originalUrl?.split('?')[0] ?? '';
+    // instance: isteğin yolu + istek kimliği (destek kaydı ve log eşleştirmesi için).
+    body.instance = requestId ? `${path}?requestId=${encodeURIComponent(requestId)}` : path;
+    if (requestId) body.requestId = requestId;
     res.status(body.status).type('application/problem+json').json(body);
   }
 
@@ -80,7 +85,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       };
       return { type: problemType(def.code), title: def.title, status, code: def.code };
     }
-    this.log.error(exception instanceof Error ? exception.stack : String(exception));
+    this.log.error(
+      exception instanceof Error ? (exception.stack ?? exception.message) : String(exception),
+    );
     return {
       type: problemType('INTERNAL_ERROR'),
       title: 'Beklenmeyen sunucu hatası',

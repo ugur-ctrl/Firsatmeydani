@@ -376,6 +376,8 @@ describe('Arama ve teklif uçları (e2e, mock sağlayıcı, bellek içi katalog)
       const deals = await http().get('/v1/deals?type=FLIGHT').expect(200);
       expectMatchesResponse('get', '/deals', 200, deals.body);
       expect(deals.body.deals.map((d: { offerId: string }) => d.offerId)).toContain(id);
+      expect(deals.body.deals[0].summary.provider).toMatchObject({ mock: true });
+      expect(deals.body.deals[0].summary.provider.id).toBe(deals.body.deals[0].summary.providerId);
 
       clock.advance(15 * 60_000 + 1);
       const later = await http().get('/v1/deals').expect(200);

@@ -1,5 +1,5 @@
 /**
- * E-posta şablonları (Türkçe, düz metin). MOCK: e-posta gönderilmez, yalnız Notification tablosuna
+ * E-posta şablonları (Türkçe, düz metin). Test sürümü: e-posta gönderilmez, yalnız Notification tablosuna
  * `mock: true` ile kaydedilir. Hukuki bilgilendirme metinleri (mesafeli satış, KVKK) hukukla netleşecek.
  */
 export type TemplateId =
@@ -11,56 +11,74 @@ export type TemplateId =
   | 'BOOKING_EXPIRED'
   | 'CANCELLATION_RECEIVED'
   | 'BOOKING_CANCELLED'
-  | 'UNDER_REVIEW';
+  | 'UNDER_REVIEW'
+  | 'REQUEST_UPDATED';
 
 export interface TemplateVars {
   name: string;
   bookingId: string;
+  /** Güzergâh/konaklama özeti, ör. "IST → AYT, 15 Oca 2027, 1 yetişkin". */
   summary: string;
+  product: 'FLIGHT' | 'HOTEL';
   reference?: string | null;
   amount?: string;
 }
 
+/**
+ * Metin kuralları: docs/tasarim/METIN_REHBERI.md §6–8. "Kesinleşti" yalnız sağlayıcı kesin onayında;
+ * provizyon aşamasında "ödeme alındı" denmez; "mock" yerine "test verisi"; konu = durum + özet.
+ */
+const codeLabel = (v: TemplateVars) =>
+  v.product === 'FLIGHT' ? 'Rezervasyon kodu (PNR)' : 'Konaklama belgesi (voucher) kodu';
+const tracking = 'Durumu uygulamada “Rezervasyonlarım” bölümünden izleyebilirsiniz.';
+
 const FOOTER =
-  '\n\n— Fırsatmeydanı\nBu ileti test ortamında üretilmiştir (sağlayıcı ve ödeme simülasyonu); gerçek bir satış değildir.';
+  '\n\n— Fırsatmeydanı\nBu ileti test sürümünde üretilmiştir (test verisi, gerçek satış yok); e-posta olarak gönderilmemiştir.\nKVKK ve iletişim bilgileri: hukuki inceleme sonrası eklenecektir.';
 
 export const TEMPLATES: Record<TemplateId, (v: TemplateVars) => { subject: string; body: string }> =
   {
     BOOKING_CONFIRMED: (v) => ({
-      subject: `Rezervasyonunuz kesinleşti (${v.reference})`,
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuz sağlayıcı tarafından kesinleştirildi.\nRezervasyon kodu (PNR/voucher): ${v.reference}\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `Rezervasyonunuz kesinleşti: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuz sağlayıcı tarafından kesinleşti.\n${codeLabel(v)}: ${v.reference}\nToplam (vergi ve servis bedeli dahil): ${v.amount}\nİşlem no: ${v.bookingId}\n\n${tracking}`,
     }),
     E_TICKET_ISSUED: (v) => ({
-      subject: `E-bilet / voucher: ${v.reference}`,
-      body: `Merhaba ${v.name},\n\n${v.summary} için e-bilet/voucher bilgileriniz:\nKod: ${v.reference}\nÖdenen tutar: ${v.amount}\nİyi yolculuklar dileriz.`,
+      subject:
+        v.product === 'FLIGHT'
+          ? `E-biletiniz hazır: ${v.summary}`
+          : `Konaklama belgeniz (voucher) hazır: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} için ${v.product === 'FLIGHT' ? 'e-biletiniz' : 'konaklama belgeniz (voucher)'} hazır.\n${codeLabel(v)}: ${v.reference}\nTahsil edilen tutar: ${v.amount}\nİşlem no: ${v.bookingId}`,
     }),
     PAYMENT_FAILED: (v) => ({
-      subject: 'Ödemeniz tamamlanamadı',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için ödemeniz tamamlanamadı. Ödeme süresi dolmadan tekrar deneyebilirsiniz.\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `Ödeme tamamlanamadı: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için ödeme tamamlanamadı. Kartınızdan tutar çekilmedi; ödeme süresi dolmadan tekrar deneyebilirsiniz.\nİşlem no: ${v.bookingId}`,
     }),
     BOOKING_FAILED: (v) => ({
-      subject: 'Rezervasyonunuz oluşturulamadı',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu sağlayıcıda oluşturulamadı. Ödemeniz otomatik olarak iptal/iade edilecek.\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `Rezervasyon oluşturulamadı: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu sağlayıcıda oluşturulamadı; rezervasyonunuz kesinleşmedi. Provizyon alındıysa serbest bırakılacak, tutar tahsil edildiyse tamamı iade edilecek.\nİşlem no: ${v.bookingId}`,
     }),
     REFUND_ISSUED: (v) => ({
-      subject: 'İade/iptal işleminiz tamamlandı',
-      body: `Merhaba ${v.name},\n\n${v.summary} için ${v.amount} tutarındaki ödemeniz iptal/iade edildi. Tutarın kartınıza yansıması bankanıza göre birkaç iş günü sürebilir.\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `İade tamamlandı: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} için ${v.amount} tutarındaki iade tamamlandı veya provizyon serbest bırakıldı. Tutarın kartınıza yansıması bankanıza göre birkaç iş günü sürebilir.\nİşlem no: ${v.bookingId}`,
     }),
     BOOKING_EXPIRED: (v) => ({
-      subject: 'Ödeme süreniz doldu',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için ödeme süresi doldu ve rezervasyon düştü. Dilerseniz yeniden arama yapabilirsiniz.`,
+      subject: `Ödeme süresi doldu: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için ödeme süresi doldu; rezervasyon tamamlanmadı. Dilerseniz yeniden arama yapabilirsiniz.\nİşlem no: ${v.bookingId}`,
     }),
     CANCELLATION_RECEIVED: (v) => ({
-      subject: 'İptal/değişiklik talebiniz alındı',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için talebiniz alındı. Sonucu size e-posta ile bildireceğiz.\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `Talebiniz alındı: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için iptal veya değişiklik talebiniz alındı. Talep, iptalin gerçekleştiği anlamına gelmez; sonucu e-posta ile bildireceğiz.\nİşlem no: ${v.bookingId}`,
     }),
     BOOKING_CANCELLED: (v) => ({
-      subject: 'Rezervasyonunuz iptal edildi',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuz iptal edildi.${v.amount ? ` İade tutarı: ${v.amount}.` : ''}\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `Rezervasyonunuz iptal edildi: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuz iptal edildi.${v.amount ? ` İade tutarı: ${v.amount}.` : ''}\nİşlem no: ${v.bookingId}`,
     }),
     UNDER_REVIEW: (v) => ({
-      subject: 'İşleminiz inceleniyor',
-      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuzla ilgili işlem ekibimiz tarafından inceleniyor. En kısa sürede size dönüş yapacağız.\nRezervasyon numarası: ${v.bookingId}`,
+      subject: `İşleminiz inceleniyor: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonunuzla ilgili işlem ekibimiz tarafından inceleniyor. Sonucu e-posta ile bildireceğiz.\nİşlem no: ${v.bookingId}\n\n${tracking}`,
+    }),
+    REQUEST_UPDATED: (v) => ({
+      subject: `Talebinizin durumu güncellendi: ${v.summary}`,
+      body: `Merhaba ${v.name},\n\n${v.summary} rezervasyonu için iptal/değişiklik talebinizin durumu güncellendi.\nİşlem no: ${v.bookingId}\n\n${tracking}`,
     }),
   };
 

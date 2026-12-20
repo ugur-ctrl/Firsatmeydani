@@ -53,7 +53,7 @@ export class SandboxCheckoutController {
     if (session.status === 'OPEN' && session.expiresAt > now) {
       body = `
         <p>Tutar: <strong>${esc(formatTry(session.amountMinor))}</strong></p>
-        <p class="muted">Rezervasyon: ${esc(session.bookingId)} · Akış: ${esc(session.flow)}</p>
+        <p class="muted">İşlem no: ${esc(session.bookingId)} · Akış: ${esc(session.flow)}</p>
         <form method="post" action="/v1/sandbox/checkout/${esc(session.id)}">
           <button name="outcome" value="success" class="ok">${OUTCOMES.success}</button>
           <button name="outcome" value="declined" class="bad">${OUTCOMES.declined}</button>
@@ -62,7 +62,7 @@ export class SandboxCheckoutController {
     } else if (session.status === 'COMPLETED') {
       body = `<p>Bu ödeme oturumu tamamlandı.</p><p><a href="${esc(session.returnUrl)}">Uygulamaya dön</a></p>`;
     } else {
-      body = '<p>Bu ödeme oturumunun süresi doldu. Lütfen uygulamadan yeniden deneyin.</p>';
+      body = '<p>Bu ödeme oturumunun süresi doldu. Uygulamaya dönüp yeniden deneyin.</p>';
     }
     this.html(res, 200, body);
   }
@@ -138,7 +138,7 @@ export class SandboxCheckoutController {
     this.csp(res, nonce);
     res.status(status).type('text/html; charset=utf-8').send(`<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sandbox ödeme — Fırsatmeydanı</title>
+<title>Deneme (sandbox) ödeme sayfası — Fırsatmeydanı</title>
 <style nonce="${nonce}">
 body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;color:#1f2933}
 .banner{background:#fff4e5;border:1px solid #f0b429;padding:.75rem;border-radius:.5rem}
@@ -146,8 +146,8 @@ body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0
 button{padding:.75rem;border-radius:.5rem;border:0;font-size:1rem;cursor:pointer}
 .ok{background:#2f855a;color:#fff}.bad{background:#e2e8f0;color:#1f2933}
 </style></head><body>
-<h1>Sandbox ödeme sayfası</h1>
-<p class="banner">TEST ORTAMI: Gerçek ödeme alınmaz ve kart bilgisi istenmez. Sonucu aşağıdan seçin.</p>
+<h1>Deneme (sandbox) ödeme sayfası</h1>
+<p class="banner">Test sürümü: gerçek ödeme alınmaz ve kart bilgisi istenmez. Deneme sonucunu aşağıdan seçin.</p>
 ${body}
 </body></html>`);
   }

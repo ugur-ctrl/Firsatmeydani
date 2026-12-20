@@ -14,18 +14,49 @@ import { IdempotencyService } from './idempotency.service';
 import { BookingSaga } from './saga/booking-saga';
 import { BullOutboxDriver } from './saga/bullmq.driver';
 import { ExpirySweeper } from './saga/expiry.sweeper';
-import { OUTBOX_DRIVER, OutboxProcessor, SyncOutboxDriver } from './saga/outbox.processor';
+import {
+  OUTBOX_DRIVER,
+  OutboxDriver,
+  OutboxProcessor,
+  PassiveOutboxDriver,
+  SyncOutboxDriver,
+} from './saga/outbox.processor';
 import { BookingTransitions } from './transitions';
 
 /**
  * BookingOrchestrator + Payment (sandbox) + Refunds + outbox/saga. Sandbox checkout sayfası yalnız
  * PAYMENT_MODE=sandbox iken kaydedilir (env şeması zaten başka değere izin vermez).
  */
+/** Süreç rolü: `api` (HTTP) veya `worker` (yalnız BullMQ işçileri, `src/worker.ts`). */
+export type ProcessRole = 'api' | 'worker';
+
+export function selectOutboxDriver(
+  e: Env,
+  role: ProcessRole,
+  processor: OutboxProcessor,
+  sweeper: ExpirySweeper,
+): OutboxDriver {
+  if (e.OUTBOX_TRANSPORT === 'sync') {
+    if (role === 'worker') throw new Error('İşçi süreci OUTBOX_TRANSPORT=bullmq ister');
+    return new SyncOutboxDriver(processor);
+  }
+  if (role === 'worker' || e.RUN_WORKERS_IN_API) {
+    return new BullOutboxDriver(processor, sweeper, {
+      redisUrl: e.REDIS_URL,
+      pollMs: e.OUTBOX_POLL_MS,
+      prefix: e.QUEUE_PREFIX,
+    });
+  }
+  return new PassiveOutboxDriver();
+}
+
 @Module({})
 export class BookingModule {
-  static forRoot(env: Env): DynamicModule {
+  static forRoot(env: Env, role: ProcessRole = 'api'): DynamicModule {
     return {
       module: BookingModule,
+      // Backoffice (AdminModule) saga/geçiş servislerini kullanır.
+      global: true,
       imports: [SearchModule, ProviderAdaptersModule, NotificationsModule],
       controllers: [
         BookingController,
@@ -50,15 +81,18 @@ export class BookingModule {
           provide: OUTBOX_DRIVER,
           inject: [ENV, OutboxProcessor, ExpirySweeper],
           useFactory: (e: Env, processor: OutboxProcessor, sweeper: ExpirySweeper) =>
-            e.WORKERS_ENABLED
-              ? new BullOutboxDriver(processor, sweeper, {
-                  redisUrl: e.REDIS_URL,
-                  pollMs: e.OUTBOX_POLL_MS,
-                })
-              : new SyncOutboxDriver(processor),
+            selectOutboxDriver(e, role, processor, sweeper),
         },
       ],
-      exports: [BookingService, OUTBOX_DRIVER, PAYMENT_GATEWAY, ExpirySweeper],
+      exports: [
+        BookingService,
+        BookingSaga,
+        BookingTransitions,
+        OUTBOX_DRIVER,
+        PAYMENT_GATEWAY,
+        ExpirySweeper,
+        OutboxProcessor,
+      ],
     };
   }
 }

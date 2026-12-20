@@ -18,13 +18,16 @@ export interface BullDriverOptions {
   redisUrl: string;
   pollMs: number;
   sweepMs?: number;
+  /** BullMQ anahtar öneki (varsayılan `fm`). */
+  prefix?: string;
 }
 
 /**
  * BullMQ sürücüsü: aktarıcı (relay) vadesi gelen outbox olaylarını konu kuyruğuna koyar
  * (jobId = olay kimliği + deneme → tekrar eklemeler yok sayılır), işçiler `OutboxProcessor.processOne`
  * çağırır. Yeniden deneme ve dead-letter durumu outbox satırında tutulur (BullMQ deneme sayısı 1).
- * Aşama 4'te API sürecinde çalışır; ayrı işçi süreci Aşama 5'te.
+ * API sürecinde (`RUN_WORKERS_IN_API=true`) veya ayrı işçi sürecinde (`src/worker.ts`) çalışır. Birden çok
+ * süreç aynı anda çalışabilir: jobId tekilliği ve outbox talep kilidi aynı olayın iki kez işlenmesini engeller.
  */
 export class BullOutboxDriver
   implements OutboxDriver, OnApplicationBootstrap, OnApplicationShutdown
@@ -58,13 +61,17 @@ export class BullOutboxDriver
   async onApplicationBootstrap(): Promise<void> {
     const connection = this.connection();
     for (const name of new Set(Object.values(QUEUE_OF))) {
-      const queue = new Queue(name, { connection, prefix: 'fm' });
+      const queue = new Queue(name, { connection, prefix: this.opts.prefix ?? 'fm' });
       queue.on('error', (err) => this.log.warn(`kuyruk ${name}: ${err.message}`));
       this.queues.set(name, queue);
       const worker = new Worker(
         name,
         async (job: Job<{ id: string }>) => this.processor.processOne(job.data.id),
-        { connection, prefix: 'fm', concurrency: name === 'notifications' ? 4 : 2 },
+        {
+          connection,
+          prefix: this.opts.prefix ?? 'fm',
+          concurrency: name === 'notifications' ? 4 : 2,
+        },
       );
       worker.on('error', (err) => this.log.warn(`işçi ${name}: ${err.message}`));
       this.workers.push(worker);

@@ -1,4 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { outboxDuration, outboxProcessed } from '../../../observability/metrics';
+import { runWithRequestId } from '../../../observability/request-context';
 import { CLOCK, Clock } from '../../../common/clock';
 import { STORE, Store } from '../../store/store';
 import type { OutboxRow } from '../../store/store.types';
@@ -41,7 +44,35 @@ export class OutboxProcessor {
     });
   }
 
-  async processOne(id: string): Promise<ProcessOutcome> {
+  /** Olayı işler; izleme span'i (`outbox.process`), metrik ve log bağlamı (istek kimliği = olay kimliği). */
+  processOne(id: string): Promise<ProcessOutcome> {
+    const started = Date.now();
+    return runWithRequestId(`outbox:${id}`, () =>
+      tracer.startActiveSpan('outbox.process', async (span) => {
+        span.setAttribute('outbox.id', id);
+        try {
+          const outcome = await this.processInner(id, (topic) =>
+            span.setAttribute('outbox.topic', topic),
+          );
+          span.setAttribute('outbox.outcome', outcome);
+          if (outcome === 'dead')
+            span.setStatus({ code: SpanStatusCode.ERROR, message: 'dead-letter' });
+          return outcome;
+        } catch (err) {
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          throw err;
+        } finally {
+          span.end();
+          outboxDuration.record(Date.now() - started);
+        }
+      }),
+    );
+  }
+
+  private async processInner(
+    id: string,
+    onTopic: (topic: string) => void,
+  ): Promise<ProcessOutcome> {
     const now = this.clock.now();
     const event = await this.store.tx(async (r) => {
       const e = await r.findOutbox(id);
@@ -53,6 +84,13 @@ export class OutboxProcessor {
       return claimed ? e : null;
     });
     if (!event) return 'skipped';
+    onTopic(event.topic);
+    const outcome = await this.handle(id, event);
+    outboxProcessed.add(1, { topic: event.topic, outcome });
+    return outcome;
+  }
+
+  private async handle(id: string, event: OutboxRow): Promise<ProcessOutcome> {
     const handler = this.handlers[event.topic];
     try {
       if (!handler) throw new Error(`bilinmeyen konu: ${event.topic}`);
@@ -108,11 +146,23 @@ export class OutboxProcessor {
   }
 }
 
+const tracer = trace.getTracer('firsatmeydani.outbox');
+
 export const OUTBOX_DRIVER = Symbol('OUTBOX_DRIVER');
 
 export interface OutboxDriver {
   /** Testler: şu an vadesi gelmiş tüm olayları (zincirleme doğanlar dahil) işler. */
   drain(maxRounds?: number): Promise<number>;
+}
+
+/**
+ * API süreci işçisiz çalışırken (`RUN_WORKERS_IN_API=false`): outbox satırları yazılır, aktarım ve işleme ayrı
+ * işçi sürecindedir (`src/worker.ts`).
+ */
+export class PassiveOutboxDriver implements OutboxDriver {
+  drain(): Promise<number> {
+    return Promise.resolve(0);
+  }
 }
 
 /** Senkron sürücü (testler, Docker'sız): BullMQ olmadan aynı işleyiciyi çalıştırır. */
