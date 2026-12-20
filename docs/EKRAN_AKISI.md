@@ -112,7 +112,8 @@ Mock verisi cihazda tutulur (`fm.mock.db.v1`). Parolalar SHA-256 özetiyle sakla
 - **İptal**: ödeme öncesinde (`AWAITING_PAYMENT`, `PAYMENT_FAILED`, `PRICE_CHANGED`) yalnız iptal mümkündür ve rezervasyon
   hemen `CANCELLED` olur. Kesinleşmiş ve tahsil edilmiş rezervasyonda (`isConfirmed` + `CAPTURED`/`FULFILLED`) iptal
   (`CANCELLATION_REQUESTED` → iade) veya değişiklik talebi (`IN_REVIEW`) açılır. Kurallar `cancellationMode` içinde
-  (`src/lib/terms.ts`).
+  (`src/lib/terms.ts`). İptal talebinden sonra gelen iade durumlarında üst mesaj "rezervasyon yapılamadı" demez;
+  iptal ve tam/kısmi iade ya da manuel inceleme söylenir (`tr.bookingStatus.headlineAfterCancel`).
 - **Kesin rezervasyon**: "Rezervasyonunuz kesinleşti" yalnız `booking.isConfirmed === true` iken gösterilir
   (`BookingHeadline`). Diğer tüm durumlarda "henüz kesin değil" mesajı görünür.
 - **Ödeme**: barındırılan ödeme sayfası açılır (native: `expo-web-browser` auth session, web: yönlendirme). Dönüşte
