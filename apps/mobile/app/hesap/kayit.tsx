@@ -27,7 +27,8 @@ export default function RegisterScreen() {
         kvkkConsent: true,
         marketingConsent: marketing,
       }),
-    onSuccess: () => router.back(),
+    // Doğrudan açılmışsa (ör. web'de yer imi) geri gidilecek ekran yoktur: hesaba dön.
+    onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/hesap')),
   });
   return (
     <Screen testID="kayit">

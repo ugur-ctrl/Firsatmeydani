@@ -82,6 +82,17 @@ export function PriceChangeConfirm({
   );
 }
 
+/** Kullanıcının iptal talebinden sonraki iade durumları için mesaj (yoksa null). */
+function afterCancellationText(b: Booking): string | null {
+  if (!b.timeline.some((e) => e.status === 'CANCELLATION_REQUESTED')) return null;
+  const t = tr.bookingStatus.headlineAfterCancel;
+  if (b.status === 'REFUNDED')
+    return b.paymentStatus === 'PARTIALLY_REFUNDED' ? t.PARTIALLY_REFUNDED : t.REFUNDED;
+  if (b.status === 'VOID_OR_REFUND_PENDING') return t.VOID_OR_REFUND_PENDING;
+  if (b.status === 'REQUIRES_MANUAL_REVIEW') return t.REQUIRES_MANUAL_REVIEW;
+  return null;
+}
+
 /** Kesin rezervasyon mesajı YALNIZ `booking.isConfirmed === true` iken. */
 export function BookingHeadline({ booking }: { booking: Booking }) {
   if (booking.isConfirmed === true) {
@@ -106,7 +117,10 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
   };
   const m = {
     tone: tone[booking.status] ?? 'info',
-    text: tr.bookingStatus.headline[booking.status] ?? BOOKING_STATUS_LABEL[booking.status],
+    text:
+      afterCancellationText(booking) ??
+      tr.bookingStatus.headline[booking.status] ??
+      BOOKING_STATUS_LABEL[booking.status],
   };
   return (
     <Notice tone={m.tone} testID="rezervasyon-durum-mesaji">

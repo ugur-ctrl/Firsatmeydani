@@ -62,7 +62,10 @@ export default function HotelResultsScreen() {
         <EmptyState
           title={tr.results.noHotels}
           message={tr.results.noHotelsHint}
-          action={{ label: tr.common.changeSearch, onPress: () => router.back() }}
+          action={{
+            label: tr.common.changeSearch,
+            onPress: () => (router.canGoBack() ? router.back() : router.replace('/')),
+          }}
         />
       ) : null}
       {groups.length > 0 ? (

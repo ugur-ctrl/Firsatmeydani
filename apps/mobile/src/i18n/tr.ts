@@ -512,6 +512,16 @@ export const tr = {
       REQUIRES_MANUAL_REVIEW:
         'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil. Sonucu burada ve e-postayla bildireceğiz.',
     } as Partial<Record<BookingStatus, string>>,
+    /** İptal talebinden sonra gelen iade durumları (headline.REFUNDED "rezervasyon yapılamadı" der; burada yanlış olur). */
+    headlineAfterCancel: {
+      VOID_OR_REFUND_PENDING:
+        'Rezervasyonunuz iptal edildi. İade işleniyor; tamamlandığında burada göreceksiniz.',
+      REFUNDED: 'Rezervasyonunuz iptal edildi ve tutarın tamamı iade edildi.',
+      PARTIALLY_REFUNDED:
+        'Rezervasyonunuz iptal edildi. Tarife koşullarına göre tutarın bir kısmı iade edildi.',
+      REQUIRES_MANUAL_REVIEW:
+        'İptal talebiniz sağlayıcıda tamamlanamadı; ekibimiz inceliyor. Sonucu burada ve e-postayla bildireceğiz.',
+    },
     confirmedTitle: 'Rezervasyonunuz kesinleşti',
     confirmedCode: (ref: string | null | undefined) => `Rezervasyon kodu (PNR/voucher): ${ref}`,
     confirmedBadge: 'Kesin rezervasyon',
@@ -526,6 +536,11 @@ export const tr = {
     pay: 'Ödemeye geç',
     payRetry: 'Ödemeyi tekrar dene',
     cancelRequest: 'İptal veya değişiklik talebi',
+    cancelBeforePayment: 'Rezervasyonu iptal et',
+    paymentResult: {
+      declined: 'Ödeme reddedildi. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.',
+      '3ds_failed': '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+    } as Record<string, string>,
     timeline: 'Zaman çizelgesi',
     timelineA11y: 'Rezervasyon zaman çizelgesi',
     listA11y: (summary: string, status: string, total: string) =>
@@ -577,13 +592,18 @@ export const tr = {
       OTHER: 'Diğer',
     },
     received: 'Talebiniz alındı',
+    cancelledTitle: 'Rezervasyon iptal edildi',
+    cancelledBody: 'Ödeme alınmadan iptal edildi; herhangi bir ücret yoktur.',
+    beforePaymentNote:
+      'Ödeme henüz alınmadığı için rezervasyon hemen iptal edilir ve ücret kesilmez. Değişiklik talebi yalnız kesinleşmiş rezervasyonlarda açılabilir.',
+    submitCancelNow: 'Rezervasyonu iptal et',
     receivedBody: (id: string, isCancel: boolean) =>
       `Talep no: ${id}. ${isCancel ? 'İptal' : 'Değişiklik'} talebiniz incelenecek ve sonuç e-postayla bildirilecek. Talep alınması iptalin gerçekleştiği anlamına gelmez.`,
     estimate: (amount: string) => `Tahmini iade: ${amount} (kesin tutar inceleme sonrası)`,
     back: 'Rezervasyon durumuna dön',
     totalLine: (total: string, ref: string) => `Toplam: ${total} · Rezervasyon kodu: ${ref}`,
     onlyConfirmed:
-      'Yalnız kesinleşmiş rezervasyonlar için iptal veya değişiklik talebi açılabilir.',
+      'Bu durumdaki rezervasyon için iptal veya değişiklik talebi açılamaz. Kesinleşmiş rezervasyonlarda (tahsilat sonrası) veya ödeme öncesinde açılabilir.',
     type: 'Talep türü',
     cancel: 'İptal',
     change: 'Değişiklik',
@@ -661,6 +681,15 @@ export const tr = {
         'Fiyat yeniden değişti. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
       PRICE_REVALIDATION_REQUIRED:
         'Fiyat teyidinin süresi doldu. Güncel fiyatın teyidi için rezervasyonu yeniden başlatın.',
+      PRICE_CHANGE_NOT_ACCEPTED: 'Devam etmeden önce yeni fiyatı onaylamanız gerekiyor.',
+      BOOKING_EXPIRED: 'Ödeme süresi dolduğu için rezervasyon düştü. Yeniden arama yapın.',
+      BOOKING_ALREADY_PAID: 'Bu rezervasyonun ödemesi zaten alınmış.',
+      CANCELLATION_NOT_ALLOWED:
+        'Bu rezervasyon için şu anda iptal veya değişiklik talebi açılamaz.',
+      OFFER_NO_LONGER_AVAILABLE: 'Bu teklif artık sunulmuyor. Yeniden arama yapın.',
+      OFFER_CONDITIONS_CHANGED: 'Teklifin koşulları değişti. Teklifi yeniden inceleyin.',
+      PROVIDER_UNAVAILABLE: 'Fiyat sağlayıcıda doğrulanamadı. Birkaç dakika sonra tekrar deneyin.',
+      IDEMPOTENCY_KEY_IN_PROGRESS: 'Önceki isteğiniz hâlâ işleniyor. Birkaç saniye bekleyin.',
       IDEMPOTENCY_KEY_REUSED:
         'Bu işlem daha önce farklı bilgilerle gönderilmiş. Sayfayı yenileyip tekrar deneyin.',
       UNAUTHORIZED: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',

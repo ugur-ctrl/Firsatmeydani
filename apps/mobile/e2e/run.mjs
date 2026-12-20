@@ -1,12 +1,16 @@
-// Uçtan uca akış (Playwright, Expo web dışa aktarımı üzerinde).
-// Arama/teklif verisi GERÇEK API'den (mock sağlayıcılar); rezervasyon/ödeme cihaz içi mock katmandan
-// (EXPO_PUBLIC_BOOKING_API=mock). Kart alanı yoktur; ödeme sandbox sayfasında sonuç seçilerek tamamlanır.
+// Uçtan uca akış (Playwright, Expo web dışa aktarımı üzerinde). İki kip (E2E_MODE):
+//  mock (varsayılan): rezervasyon/ödeme cihaz içi mock katmandan (paket EXPO_PUBLIC_BOOKING_API=mock ile
+//    üretilmiş olmalı); fiyat iki kez değişir, uygulama içi sandbox sayfasında ödeme.
+//  live: her şey gerçek API'den (paket EXPO_PUBLIC_BOOKING_API=live ile üretilmiş olmalı); üye kaydı,
+//    fiyat değişirse onay, API'nin gerçek sandbox checkout sayfası (303 ile dönüş), isConfirmed, iptal talebi
+//    ve bildirimler. Fiyat değişimi live'da mock sağlayıcının olasılığına bağlıdır (realistic: ~%15).
+// Arama/teklif verisi her iki kipte GERÇEK API'den (mock sağlayıcılar). Uygulamada kart alanı yoktur.
 //
 // Ön koşul: API çalışıyor (E2E_API_URL, varsayılan http://localhost:3100/v1) ve web paketi
 // `EXPO_PUBLIC_API_URL=<aynı adres> pnpm build` ile üretilip `pnpm serve:web` ile sunuluyor
 // (E2E_WEB_URL, varsayılan http://localhost:8091).
 //
-// Çıktı: docs/ekran-goruntuleri/{320,masaustu}-NN-*.png (deviceScaleFactor 2)
+// Çıktı: docs/ekran-goruntuleri/[live-]{320,masaustu}-NN-*.png (deviceScaleFactor 2)
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +21,12 @@ const OUT = path.resolve(here, '../../../docs/ekran-goruntuleri');
 const WEB = process.env.E2E_WEB_URL ?? 'http://localhost:8091';
 const API = process.env.E2E_API_URL ?? 'http://localhost:3100/v1';
 const SHOTS = process.env.E2E_SHOTS !== '0';
+const MODE = process.env.E2E_MODE ?? 'mock';
+if (!['mock', 'live'].includes(MODE))
+  throw new Error(`E2E_MODE yalnız mock|live olabilir: ${MODE}`);
+const LIVE = MODE === 'live';
+/** live: koşu boyunca tek üye hesabı (ilk genişlikte kayıt, sonra giriş). */
+let account = null;
 
 const fail = (msg) => {
   throw new Error(`E2E: ${msg}`);
@@ -73,6 +83,7 @@ async function run(width, label, date) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   let n = 0;
+  let priceChanges = 0;
   const shot = async (name) => {
     await page.waitForTimeout(250);
     const overflow = await page.evaluate(
@@ -81,7 +92,8 @@ async function run(width, label, date) {
     if (overflow > 0) fail(`${label} ${name}: yatay taşma ${overflow}px`);
     if (SHOTS) {
       n += 1;
-      const file = path.join(OUT, `${label}-${String(n).padStart(2, '0')}-${name}.png`);
+      const prefix = LIVE ? `live-${label}` : label;
+      const file = path.join(OUT, `${prefix}-${String(n).padStart(2, '0')}-${name}.png`);
       await page.screenshot({ path: file, fullPage: true });
     }
   };
@@ -96,116 +108,246 @@ async function run(width, label, date) {
     if (count) fail('uygulamada kart alanı bulundu');
   };
 
-  // 1) Arama
-  await page.goto(`${WEB}/`);
-  await byId('ucus-arama-formu').waitFor();
-  await shot('arama');
-  await byId('tarih-sec').click();
-  for (let i = 0; i < 12 && !(await byId(`gun-${date}`).isVisible()); i++) {
-    await page.getByRole('button', { name: 'Sonraki ay' }).click();
+  try {
+    if (LIVE) {
+      // 0) Üye kaydı (ilk genişlik) / girişi (sonraki): gerçek API /auth/register ve /auth/login.
+      //    Kayıt hız sınırlıdır (10/10 dk), bu yüzden koşu başına tek hesap açılır. Ödeme dönüşü tam
+      //    sayfa yüklemedir: oturum yenileme jetonuyla geri gelmeli ve üye rezervasyonu okunabilmeli.
+      if (!account) {
+        account = { email: `e2e.${Date.now()}@example.com`, password: 'e2e-parola-12345' };
+        await page.goto(`${WEB}/hesap/kayit`);
+        const form = page.locator('[data-testid="kayit"]:visible');
+        await form.waitFor();
+        await form.getByRole('textbox', { name: 'Ad soyad' }).fill('Ayşe Yılmaz');
+        await form.getByRole('textbox', { name: 'E-posta', exact: true }).fill(account.email);
+        await form.getByLabel('Parola', { exact: true }).fill(account.password);
+        await form.getByRole('checkbox', { name: /KVKK/ }).click();
+        await shot('kayit');
+        await form.getByRole('button', { name: 'Hesap oluştur' }).click();
+      } else {
+        await page.goto(`${WEB}/hesap/giris`);
+        await byId('giris').waitFor();
+        await byId('giris-eposta').fill(account.email);
+        await byId('giris-parola').fill(account.password);
+        await shot('giris');
+        await byId('giris-gonder').click();
+      }
+      await page.waitForFunction(() => /^\/hesap\/?$/.test(location.pathname), null, {
+        timeout: 15000,
+      });
+    }
+
+    // 1) Arama
+    await page.goto(`${WEB}/`);
+    await byId('ucus-arama-formu').waitFor();
+    await shot('arama');
+    await byId('tarih-sec').click();
+    for (let i = 0; i < 12 && !(await byId(`gun-${date}`).isVisible()); i++) {
+      await page.getByRole('button', { name: 'Sonraki ay' }).click();
+    }
+    await byId(`gun-${date}`).click();
+    await byId('ucus-ara').click();
+
+    // 2) Sonuçlar (gerçek API)
+    await page.locator('[data-testid^="ucus-fo_"]').first().waitFor({ timeout: 20000 });
+    await shot('ucus-sonuclari');
+    if (width >= 600) {
+      if (!(await byId('ucus-filtreleri').isVisible())) await byId('filtre-ac').click();
+      await byId('ucus-filtreleri').waitFor();
+      await byId('filtre-aktarmasiz').click();
+      await shot('ucus-filtreler');
+      await byId('filtre-temizle').click();
+    }
+    const verified = page.locator('[data-testid^="ucus-fo_"]', { hasText: 'Doğrulanmış fırsat' });
+    const card = (await verified.count())
+      ? verified.first()
+      : page.locator('[data-testid^="ucus-fo_"]').first();
+    await card.click();
+
+    // 3) Teklif detayı: toplam + kırılım + sağlayıcı + iade koşulu
+    await byId('teklif-detayi').waitFor();
+    await byId('fiyat-karti-toplam').waitFor();
+    await byId('iade-kosulu').waitFor();
+    for (const el of await page
+      .locator('[data-testid$="dogrulanmis"], [data-testid$="guncel"]')
+      .all()) {
+      if ((await el.innerText()).includes('%')) fail('fırsat alanında yüzde gösterildi');
+    }
+    await shot('teklif-detayi');
+    await byId('devam-et').click();
+
+    // 4) Yolcu bilgileri
+    await byId('rezervasyon-formu').waitFor();
+    await byId('rezervasyon-olustur').click();
+    await byId('form-hata-ozeti').waitFor();
+    await shot('yolcu-formu-hatalar');
+    await byId('yolcu-0-ad').fill('Ayşe');
+    await byId('yolcu-0-soyad').fill('Yılmaz');
+    await byId('yolcu-0-dogum').fill('01.02.1990');
+    await byId('iletisim-eposta').fill('ayse@example.com');
+    await byId('iletisim-telefon').fill('0555 123 45 67');
+    await noCardFields();
+    await byId('rezervasyon-olustur').click();
+
+    if (LIVE) {
+      // 5L) Fiyat değiştiyse (olasılıksal) yeni tutarı açıkça onayla; tekrar değişirse tekrar.
+      await page
+        .locator('[data-testid="fiyat-degisti"]:visible, [data-testid="odeme"]:visible')
+        .first()
+        .waitFor({ timeout: 20000 });
+      let confirmedTotal = null;
+      for (let i = 0; i < 3 && (await byId('fiyat-degisti').isVisible()); i++) {
+        priceChanges += 1;
+        confirmedTotal = await byId('yeni-toplam').innerText();
+        await shot(i === 0 ? 'fiyat-degisti' : 'fiyat-yeniden-degisti');
+        await byId('fiyati-onayla').click();
+        await page
+          .locator('[data-testid="fiyat-yeniden-degisti"]:visible, [data-testid="odeme"]:visible')
+          .first()
+          .waitFor({ timeout: 20000 });
+      }
+      // 6L) Ödeme özeti → API'nin gerçek sandbox checkout sayfası (uygulama dışı) → 303 ile dönüş
+      await byId('odeme').waitFor();
+      const payTotal = await byId('odenecek-tutar').innerText();
+      if (confirmedTotal && payTotal !== confirmedTotal)
+        fail(`ödeme tutarı (${payTotal}) onaylanan tutardan (${confirmedTotal}) farklı`);
+      await noCardFields();
+      await shot('odeme');
+      await byId('odeme-sayfasina-git').click();
+      await page.waitForURL((u) => u.href.startsWith(`${API}/sandbox/checkout/`), {
+        timeout: 20000,
+      });
+      await noCardFields();
+      await shot('sandbox-odeme-api');
+      await page.getByRole('button', { name: 'Ödeme başarılı' }).click();
+      await page.waitForURL(
+        (u) =>
+          u.href.startsWith(`${WEB}/rezervasyon/`) && u.searchParams.get('result') === 'success',
+        {
+          timeout: 20000,
+        },
+      );
+
+      // 7L) Durum: üye oturumu yenilenir, isConfirmed gelince "kesinleşti"
+      await byId('rezervasyon-durumu').waitFor({ timeout: 20000 });
+      await page
+        .locator('[data-testid="kesin-rezervasyon"]:visible')
+        .first()
+        .waitFor({ timeout: 30000 });
+      await page.waitForFunction(
+        () => document.body.innerText.includes('Bilet/voucher düzenlendi'),
+        null,
+        {
+          timeout: 20000,
+        },
+      );
+      await shot('rezervasyon-kesin');
+
+      // 8L) İptal talebi (kesinleşmiş + tahsil edilmiş rezervasyon)
+      await byId('iptal-talebi').click();
+      await byId('iptal-formu').waitFor();
+      await byId('iptal-neden-PLAN_CHANGED').click();
+      await shot('iptal-formu');
+      await byId('iptal-gonder').click();
+      await byId('iptal-talebi-alindi').waitFor({ timeout: 15000 });
+      await shot('iptal-talebi-alindi');
+      await page.getByRole('button', { name: 'Rezervasyon durumuna dön' }).click();
+      await byId('rezervasyon-durumu').waitFor();
+      // Sonuç: iade/iptal; ya da sağlayıcı iptali başarısızsa (realistic profilde ~%2) manuel inceleme.
+      // Üçü de sözleşmede geçerli son durumlardır; hiçbirinde "kesinleşti" gösterilmemeli.
+      await page.waitForFunction(
+        () => /İade edildi|İptal edildi|Ekibimiz inceliyor/.test(document.body.innerText),
+        null,
+        { timeout: 30000 },
+      );
+      if (await page.locator('[data-testid="kesin-rezervasyon"]:visible').count())
+        fail('iptal sonrası hâlâ "kesinleşti" gösteriliyor');
+      await shot('rezervasyon-iptal-iade');
+
+      // 9L) Bildirimler (gerçek API, e-postalar mock olarak kaydedilir)
+      await page.goto(`${WEB}/hesap/bildirimler`);
+      await byId('bildirimler').waitFor({ timeout: 15000 });
+      await page.waitForFunction(() => /kesinleşti/i.test(document.body.innerText), null, {
+        timeout: 20000,
+      });
+      await shot('bildirimler');
+    } else {
+      // 5) Fiyat değişti → onay → bir kez daha değişti → yeni tutarla tekrar onay
+      await byId('fiyat-degisti').waitFor({ timeout: 15000 });
+      const firstNew = await byId('yeni-toplam').innerText();
+      await shot('fiyat-degisti');
+      await byId('fiyati-onayla').click();
+      await byId('fiyat-yeniden-degisti').waitFor();
+      const secondNew = await byId('yeni-toplam').innerText();
+      if (firstNew === secondNew) fail('PRICE_CHANGED_AGAIN sonrası yeni tutar gösterilmedi');
+      await shot('fiyat-yeniden-degisti');
+      await byId('fiyati-onayla').click();
+
+      // 6) Ödeme özeti → sandbox (hosted) ödeme sayfası; uygulamada kart alanı yok
+      await byId('odeme').waitFor();
+      const payTotal = await byId('odenecek-tutar').innerText();
+      if (payTotal !== secondNew)
+        fail(`ödeme tutarı (${payTotal}) onaylanan tutardan (${secondNew}) farklı`);
+      await noCardFields();
+      await shot('odeme');
+      await byId('odeme-sayfasina-git').click();
+      await byId('sandbox-odeme').waitFor();
+      await noCardFields();
+      await shot('sandbox-odeme');
+      await byId('sandbox-success').click();
+
+      // 7) Durum: önce "henüz kesin değil", sonra yalnız isConfirmed ile "kesinleşti"
+      await byId('rezervasyon-durumu').waitFor();
+      if (await page.locator('[data-testid="kesin-rezervasyon"]:visible').count())
+        fail('onaydan önce kesin rezervasyon gösterildi');
+      await shot('rezervasyon-bekliyor');
+      await page
+        .locator('[data-testid="kesin-rezervasyon"]:visible')
+        .first()
+        .waitFor({ timeout: 20000 });
+      await page.waitForFunction(
+        () => document.body.innerText.includes('Tahsilat tamamlandı'),
+        null,
+        {
+          timeout: 10000,
+        },
+      );
+      await shot('rezervasyon-kesin');
+    }
+
+    // 8) Fırsatlar vitrini ve hesap
+    await page.goto(`${WEB}/firsatlar`);
+    await page.waitForLoadState('networkidle');
+    await shot('firsatlar');
+    await page.goto(`${WEB}/hesap`);
+    await page.waitForLoadState('networkidle');
+    await shot('hesap');
+  } catch (err) {
+    // Hata anının görüntüsü ve sayfa metni (git dışı: e2e/sonuclar/)
+    const dir = path.resolve(here, 'sonuclar');
+    await mkdir(dir, { recursive: true });
+    await page.screenshot({ path: path.join(dir, `hata-${MODE}-${label}.png`) }).catch(() => {});
+    console.error(
+      `--- ${MODE} ${label} hata anı: ${page.url()}\n${(await page.innerText('body').catch(() => '')).slice(0, 1500)}`,
+    );
+    throw err;
   }
-  await byId(`gun-${date}`).click();
-  await byId('ucus-ara').click();
-
-  // 2) Sonuçlar (gerçek API)
-  await page.locator('[data-testid^="ucus-fo_"]').first().waitFor({ timeout: 20000 });
-  await shot('ucus-sonuclari');
-  if (width >= 600) {
-    if (!(await byId('ucus-filtreleri').isVisible())) await byId('filtre-ac').click();
-    await byId('ucus-filtreleri').waitFor();
-    await byId('filtre-aktarmasiz').click();
-    await shot('ucus-filtreler');
-    await byId('filtre-temizle').click();
-  }
-  const verified = page.locator('[data-testid^="ucus-fo_"]', { hasText: 'Doğrulanmış fırsat' });
-  const card = (await verified.count())
-    ? verified.first()
-    : page.locator('[data-testid^="ucus-fo_"]').first();
-  await card.click();
-
-  // 3) Teklif detayı: toplam + kırılım + sağlayıcı + iade koşulu
-  await byId('teklif-detayi').waitFor();
-  await byId('fiyat-karti-toplam').waitFor();
-  await byId('iade-kosulu').waitFor();
-  for (const el of await page
-    .locator('[data-testid$="dogrulanmis"], [data-testid$="guncel"]')
-    .all()) {
-    if ((await el.innerText()).includes('%')) fail('fırsat alanında yüzde gösterildi');
-  }
-  await shot('teklif-detayi');
-  await byId('devam-et').click();
-
-  // 4) Yolcu bilgileri
-  await byId('rezervasyon-formu').waitFor();
-  await byId('rezervasyon-olustur').click();
-  await byId('form-hata-ozeti').waitFor();
-  await shot('yolcu-formu-hatalar');
-  await byId('yolcu-0-ad').fill('Ayşe');
-  await byId('yolcu-0-soyad').fill('Yılmaz');
-  await byId('yolcu-0-dogum').fill('01.02.1990');
-  await byId('iletisim-eposta').fill('ayse@example.com');
-  await byId('iletisim-telefon').fill('0555 123 45 67');
-  await noCardFields();
-  await byId('rezervasyon-olustur').click();
-
-  // 5) Fiyat değişti → onay → bir kez daha değişti → yeni tutarla tekrar onay
-  await byId('fiyat-degisti').waitFor({ timeout: 15000 });
-  const firstNew = await byId('yeni-toplam').innerText();
-  await shot('fiyat-degisti');
-  await byId('fiyati-onayla').click();
-  await byId('fiyat-yeniden-degisti').waitFor();
-  const secondNew = await byId('yeni-toplam').innerText();
-  if (firstNew === secondNew) fail('PRICE_CHANGED_AGAIN sonrası yeni tutar gösterilmedi');
-  await shot('fiyat-yeniden-degisti');
-  await byId('fiyati-onayla').click();
-
-  // 6) Ödeme özeti → sandbox (hosted) ödeme sayfası; uygulamada kart alanı yok
-  await byId('odeme').waitFor();
-  const payTotal = await byId('odenecek-tutar').innerText();
-  if (payTotal !== secondNew)
-    fail(`ödeme tutarı (${payTotal}) onaylanan tutardan (${secondNew}) farklı`);
-  await noCardFields();
-  await shot('odeme');
-  await byId('odeme-sayfasina-git').click();
-  await byId('sandbox-odeme').waitFor();
-  await noCardFields();
-  await shot('sandbox-odeme');
-  await byId('sandbox-success').click();
-
-  // 7) Durum: önce "henüz kesin değil", sonra yalnız isConfirmed ile "kesinleşti"
-  await byId('rezervasyon-durumu').waitFor();
-  if (await page.locator('[data-testid="kesin-rezervasyon"]:visible').count())
-    fail('onaydan önce kesin rezervasyon gösterildi');
-  await shot('rezervasyon-bekliyor');
-  await page
-    .locator('[data-testid="kesin-rezervasyon"]:visible')
-    .first()
-    .waitFor({ timeout: 20000 });
-  await page.waitForFunction(() => document.body.innerText.includes('Tahsilat tamamlandı'), null, {
-    timeout: 10000,
-  });
-  await shot('rezervasyon-kesin');
-
-  // 8) Fırsatlar vitrini ve hesap
-  await page.goto(`${WEB}/firsatlar`);
-  await page.waitForLoadState('networkidle');
-  await shot('firsatlar');
-  await page.goto(`${WEB}/hesap`);
-  await page.waitForLoadState('networkidle');
-  await shot('hesap');
 
   if (errors.length) fail(`sayfa hataları: ${errors.join(' | ')}`);
   await browser.close();
-  return n;
+  return { shots: n, priceChanges };
 }
 
 await mkdir(OUT, { recursive: true });
 const date = await pickDate();
-console.log(`E2E: IST→AYT ${date}`);
+console.log(`E2E (${MODE}): IST→AYT ${date}`);
 for (const [w, label] of [
   [320, '320'],
   [1280, 'masaustu'],
 ]) {
-  const shots = await run(w, label, date);
-  console.log(`✓ ${label} (${w}px): akış tamam, ${shots} ekran görüntüsü`);
+  const { shots, priceChanges } = await run(w, label, date);
+  console.log(
+    `✓ ${MODE} ${label} (${w}px): akış tamam, ${shots} ekran görüntüsü` +
+      (LIVE ? `, fiyat değişimi onayı: ${priceChanges}` : ''),
+  );
 }

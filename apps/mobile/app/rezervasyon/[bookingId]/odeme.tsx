@@ -1,3 +1,4 @@
+import { ApiError } from '@firsatmeydani/api-client';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { bookingApi } from '@/api/booking';
@@ -14,13 +15,29 @@ export default function PaymentScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
   const router = useRouter();
   const booking = useBooking(bookingId);
+  const open = () =>
+    bookingApi.createPaymentSession(
+      bookingId,
+      { returnUrl: checkoutReturnUrl(bookingId) },
+      booking.guestToken,
+    );
   const pay = useMutation({
     mutationFn: async () => {
-      const session = await bookingApi.createPaymentSession(
-        bookingId,
-        { returnUrl: checkoutReturnUrl(bookingId) },
-        booking.guestToken,
-      );
+      let session;
+      try {
+        session = await open();
+      } catch (err) {
+        // Fiyat teyidi 15 dk'dan eskiydi: sunucu fiyatı yeniden aldı. Rezervasyonu yeniden oku;
+        // fiyat aynıysa yeni anahtarla bir kez daha dene, değiştiyse onay ekranına git.
+        if (!(err instanceof ApiError) || err.code !== 'PRICE_REVALIDATION_REQUIRED') throw err;
+        const fresh = (await booking.refetch()).data;
+        if (fresh?.status === 'PRICE_CHANGED') {
+          router.replace(`/rezervasyon/${bookingId}/fiyat-onayi`);
+          return null;
+        }
+        if (fresh?.status !== 'AWAITING_PAYMENT') throw err;
+        session = await open();
+      }
       await openCheckout(session, router);
       return session;
     },
