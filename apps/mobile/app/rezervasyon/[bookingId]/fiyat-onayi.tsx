@@ -1,4 +1,4 @@
-import { ApiError } from '@firsatmeydani/api-client';
+import { ApiError, type Money } from '@firsatmeydani/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -15,23 +15,26 @@ export default function PriceChangeScreen() {
   const qc = useQueryClient();
   const booking = useBooking(bookingId);
   const [changedAgain, setChangedAgain] = useState(false);
+  /** 409 PRICE_CHANGED_AGAIN gövdesindeki `currentTotal`: rezervasyon yeniden okunana kadar gösterilen tutar. */
+  const [currentTotal, setCurrentTotal] = useState<Money | null>(null);
+  const shownTotal = (): Money => currentTotal ?? booking.data!.priceChange!.newTotal;
   const accept = useMutation({
-    mutationFn: () => {
-      const b = booking.data!;
-      return bookingApi.acceptPriceChange(
-        bookingId,
-        { acceptedTotal: b.priceChange!.newTotal },
-        booking.guestToken,
-      );
-    },
+    mutationFn: (acceptedTotal: Money) =>
+      bookingApi.acceptPriceChange(bookingId, { acceptedTotal }, booking.guestToken),
     onSuccess: (b) => {
       qc.setQueryData(['booking', bookingId], b);
       router.replace(`/rezervasyon/${bookingId}/odeme`);
     },
     onError: async (err) => {
       if (err instanceof ApiError && err.code === 'PRICE_CHANGED_AGAIN') {
-        // Sözleşme: yeni tutar problem gövdesinde yok → rezervasyonu yeniden oku, yeni tutarı tekrar sor.
+        // Sözleşme 0.3.x: güncel tutar problem gövdesinde (`currentTotal`). Önce onu göster, sonra
+        // rezervasyonu yeniden oku; kullanıcı yeni tutarı açıkça tekrar onaylamadan devam edilmez.
         setChangedAgain(true);
+        setCurrentTotal(err.problem?.currentTotal ?? null);
+        const fresh = await booking.refetch();
+        const next = fresh.data?.priceChange?.newTotal;
+        if (next) setCurrentTotal(next);
+      } else if (err instanceof ApiError && err.problem?.bookingStatus === 'AWAITING_PAYMENT') {
         await booking.refetch();
       }
     },
@@ -70,10 +73,10 @@ export default function PriceChangeScreen() {
     <Screen testID="fiyat-onayi">
       <PriceChangeConfirm
         previousTotal={b.priceChange.previousTotal}
-        newTotal={b.priceChange.newTotal}
+        newTotal={shownTotal()}
         changedAgain={changedAgain}
         loading={accept.isPending || booking.isFetching}
-        onAccept={() => accept.mutate()}
+        onAccept={() => accept.mutate(shownTotal())}
         onDecline={() => router.replace(`/rezervasyon/${bookingId}`)}
       />
       {otherError ? <ErrorState error={otherError} /> : null}

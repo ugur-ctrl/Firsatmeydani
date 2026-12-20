@@ -13,7 +13,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const login = useMutation({
     mutationFn: () => auth.login({ email: email.trim(), password }),
-    onSuccess: () => router.back(),
+    // Doğrudan açılmışsa (ör. web'de yer imi) geri gidilecek ekran yoktur: hesaba dön.
+    onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/hesap')),
   });
   return (
     <Screen testID="giris">

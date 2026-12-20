@@ -29,7 +29,7 @@ flowchart TD
   OD -->|POST payment-session| HC["Barındırılan ödeme sayfası<br/>live: checkoutUrl (WebBrowser / yönlendirme)<br/>mock: /odeme/sandbox/:sessionId"]
   HC -->|dönüş ?odeme=donus| RD["Rezervasyon durumu (/rezervasyon/:id)<br/>GET /bookings/:id her 2 sn,<br/>zaman çizelgesi"]
   RD -->|PAYMENT_FAILED| OD
-  RD -->|isConfirmed === true| IP["İptal / değişiklik talebi<br/>(/rezervasyon/:id/iptal)"]
+  RD -->|"isConfirmed + CAPTURED/FULFILLED<br/>veya ödeme öncesi"| IP["İptal / değişiklik talebi<br/>(/rezervasyon/:id/iptal)"]
   HES --> GIR["Giriş / Kayıt (/hesap/giris, /hesap/kayit)"]
   HES --> BIL["Bildirimler (/hesap/bildirimler)"]
   HES --> GEL["Geliştirici: mock senaryoları<br/>(/hesap/gelistirici, yalnız mock)"]
@@ -84,6 +84,15 @@ Mock katman (`src/api/mock/mockBookingApi.ts`) sözleşmedeki durum makinesini t
 | Ödeme reddi / 3DS başarısız     | "Ödeme reddedildi" / "3D Secure doğrulaması başarısız" → PAYMENT_FAILED    |
 | 409 PRICE_REVALIDATION_REQUIRED | Fiyat teyidinden 15 dakika sonra ödeme oturumu açmak                       |
 
+Live kipte (`EXPO_PUBLIC_BOOKING_API=live`) ödeme düğmesi API'nin `checkoutUrl` adresini açar
+(`/v1/sandbox/checkout/{sessionId}`, API'nin kendi sandbox sayfası). Sayfadaki sonuç düğmesi form gönderir, API imzalı
+sandbox webhook'unu işler ve `303` ile `returnUrl`'e döner (`?bookingId&sessionId&result` eklenir). Web'de bu tam sayfa
+yüklemedir: üye oturumu yenileme jetonuyla geri gelir (durum sorgusu oturum hazır olunca başlar), misafir jetonu
+cihazdan okunur. `PAYMENT_RETURN_URL_ALLOWLIST` web kökenini (ör. `http://localhost:8091/`) ve `firsatmeydani://`
+şemasını içermelidir. Live'da fiyat değişimi mock sağlayıcının olasılığına bağlıdır (`MOCK_PROVIDER_PROFILE=realistic`
+ile reprice'ların yaklaşık %15'i). API'de zorla tetiklemek için bir ortam ayarı yoktur; kesin senaryo için mock kip
+kullanılır.
+
 Mock verisi cihazda tutulur (`fm.mock.db.v1`). Parolalar SHA-256 özetiyle saklanır. Kart verisi hiçbir modda toplanmaz.
 
 ## Değişmez kurallar ve nerede uygulandıkları
@@ -96,7 +105,15 @@ Mock verisi cihazda tutulur (`fm.mock.db.v1`). Parolalar SHA-256 özetiyle sakla
   "x dk önce doğrulandı" bilgisini ve iade/iptal koşulunu gösterir. Tutarlar `Intl.NumberFormat('tr-TR', {currency:'TRY'})`
   ile biçimlenir. Saatler `*Local` alanlarından okunur.
 - **PRICE_CHANGED**: eski ve yeni toplam yan yana gösterilir. Onay düğmesinin etiketi tutarı içerir. 409
-  `PRICE_CHANGED_AGAIN` gelirse rezervasyon yeniden okunur ve yeni tutar tekrar sorulur.
+  `PRICE_CHANGED_AGAIN` gelirse problem gövdesindeki `currentTotal` hemen gösterilir. Ardından rezervasyon yeniden
+  okunur ve yeni tutar tekrar sorulur.
+- **PRICE_REVALIDATION_REQUIRED** (ödeme oturumu, fiyat teyidi 15 dk'dan eski): rezervasyon yeniden okunur.
+  `AWAITING_PAYMENT` ise yeni Idempotency-Key ile bir kez daha oturum açılır, `PRICE_CHANGED` ise onay ekranına gidilir.
+- **İptal**: ödeme öncesinde (`AWAITING_PAYMENT`, `PAYMENT_FAILED`, `PRICE_CHANGED`) yalnız iptal mümkündür ve rezervasyon
+  hemen `CANCELLED` olur. Kesinleşmiş ve tahsil edilmiş rezervasyonda (`isConfirmed` + `CAPTURED`/`FULFILLED`) iptal
+  (`CANCELLATION_REQUESTED` → iade) veya değişiklik talebi (`IN_REVIEW`) açılır. Kurallar `cancellationMode` içinde
+  (`src/lib/terms.ts`). İptal talebinden sonra gelen iade durumlarında üst mesaj "rezervasyon yapılamadı" demez;
+  iptal ve tam/kısmi iade ya da manuel inceleme söylenir (`tr.bookingStatus.headlineAfterCancel`).
 - **Kesin rezervasyon**: "Rezervasyonunuz kesinleşti" yalnız `booking.isConfirmed === true` iken gösterilir
   (`BookingHeadline`). Diğer tüm durumlarda "henüz kesin değil" mesajı görünür.
 - **Ödeme**: barındırılan ödeme sayfası açılır (native: `expo-web-browser` auth session, web: yönlendirme). Dönüşte
@@ -152,12 +169,25 @@ problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; su
   pnpm serve:web            # http://localhost:8091
   # 3) Akışı koştur (Chromium kurulu olmalı: Playwright tarayıcı yolu PLAYWRIGHT_BROWSERS_PATH)
   pnpm e2e                  # E2E_WEB_URL, E2E_API_URL, E2E_DATE, E2E_SHOTS=0 ile ayarlanabilir
+
+  # Live akış: paketi live kipte üret (API .env'inde PAYMENT_RETURN_URL_ALLOWLIST web kökenini içermeli)
+  EXPO_PUBLIC_API_URL=http://localhost:3100/v1 EXPO_PUBLIC_BOOKING_API=live pnpm build
+  pnpm serve:web
+  pnpm e2e:live
   ```
 
-  Akış: arama → sonuç → teklif detayı → yolcu bilgileri (önce boş gönderim hatası) → fiyat değişti → bir kez daha
-  değişti → ödeme özeti → sandbox ödeme → "henüz kesin değil" → "Rezervasyonunuz kesinleşti" → fırsatlar → hesap.
-  Akış 320 px ve 1280 px genişlikte, `deviceScaleFactor: 2` ile çalışır. Ekran görüntüleri `docs/ekran-goruntuleri/`
-  klasörüne kaydedilir.
+  Mock akış: arama → sonuç → teklif detayı → yolcu bilgileri (önce boş gönderim hatası) → fiyat değişti → bir kez daha
+  değişti → ödeme özeti → uygulama içi sandbox ödeme → "henüz kesin değil" → "Rezervasyonunuz kesinleşti" → fırsatlar
+  → hesap.
+
+  Live akış: üye kaydı (ikinci genişlikte giriş) → arama → sonuç → teklif detayı → yolcu bilgileri → fiyat değiştiyse
+  onay → ödeme özeti → **API'nin sandbox checkout sayfası** → "Ödeme başarılı" → 303 dönüş → `isConfirmed` ile
+  "kesinleşti" (FULFILLED) → iptal talebi → iade → bildirimler.
+
+  Her iki akış 320 px ve 1280 px genişlikte, `deviceScaleFactor: 2` ile çalışır. Ekran görüntüleri
+  `docs/ekran-goruntuleri/` klasörüne kaydedilir (`320-*`, `masaustu-*`, `live-320-*`, `live-masaustu-*`). Hata anında
+  görüntü ve sayfa metni `apps/mobile/e2e/sonuclar/` klasörüne yazılır (git dışı). Kayıt ucu hız sınırlıdır (IP başına
+  10 kayıt / 10 dk); live akış her koşuda tek hesap açar.
 
 ## Bilinen eksikler
 
@@ -170,3 +200,8 @@ problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; su
   oturum yönetimi değerlendirilmeli.
 - Takvim kendi bileşenimiz; native tarih seçici kullanılmadı.
 - Otel e2e akışı ve CI'da e2e koşusu yok (Aşama 5).
+- Erişim jetonu süresi (15 dk) dolunca istemci 401'de otomatik yenileme yapmaz. Kullanıcı yeniden giriş yapar veya
+  uygulama açılışında yenileme jetonuyla oturum yenilenir.
+- Live'da fiyat değişimi zorla tetiklenemez (olasılıksal); kesin PRICE_CHANGED / PRICE_CHANGED_AGAIN senaryosu mock
+  kipte test edilir.
+- İptal/değişiklik taleplerini listeleyen uç yok; talep sonucu rezervasyon durumu ve bildirimlerden izlenir.

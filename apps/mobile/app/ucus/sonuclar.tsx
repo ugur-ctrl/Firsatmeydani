@@ -59,7 +59,10 @@ export default function FlightResultsScreen() {
         <EmptyState
           title={tr.results.noFlights}
           message={tr.results.noFlightsHint}
-          action={{ label: tr.common.changeSearch, onPress: () => router.back() }}
+          action={{
+            label: tr.common.changeSearch,
+            onPress: () => (router.canGoBack() ? router.back() : router.replace('/')),
+          }}
         />
       ) : null}
       {results.length > 0 ? (

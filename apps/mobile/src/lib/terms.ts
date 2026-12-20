@@ -56,6 +56,27 @@ export const POLLING_STATUSES: BookingStatus[] = [
   'PAYMENT_AUTHORIZED',
   'BOOKING_PENDING',
   'CONFIRMED',
+  'CAPTURED',
+  'CANCELLATION_REQUESTED',
   'VOID_OR_REFUND_PENDING',
   'AWAITING_PAYMENT',
 ];
+
+/** Ödeme öncesi iptal (sözleşme: doğrudan CANCELLED, ücret yok). */
+export const PRE_PAYMENT_CANCELLABLE: BookingStatus[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_FAILED',
+  'PRICE_CHANGED',
+];
+/** Kesinleşmiş ve tahsil edilmiş rezervasyonda iptal/değişiklik talebi açılabilir. */
+export const POST_CONFIRM_REQUESTABLE: BookingStatus[] = ['CAPTURED', 'FULFILLED'];
+
+export type CancellationMode = 'beforePayment' | 'afterConfirm' | null;
+export function cancellationMode(b: {
+  status: BookingStatus;
+  isConfirmed: boolean;
+}): CancellationMode {
+  if (PRE_PAYMENT_CANCELLABLE.includes(b.status)) return 'beforePayment';
+  if (b.isConfirmed === true && POST_CONFIRM_REQUESTABLE.includes(b.status)) return 'afterConfirm';
+  return null;
+}
