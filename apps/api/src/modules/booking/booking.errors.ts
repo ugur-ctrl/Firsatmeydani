@@ -44,7 +44,7 @@ export const providerUnavailable = () =>
     503,
     'PROVIDER_UNAVAILABLE',
     'Sağlayıcıya şu anda ulaşılamıyor',
-    'Fiyat teyit edilemedi; lütfen biraz sonra tekrar deneyin.',
+    'Fiyat doğrulanamadı. Biraz sonra tekrar deneyin.',
   );
 
 export const idempotencyReused = () =>

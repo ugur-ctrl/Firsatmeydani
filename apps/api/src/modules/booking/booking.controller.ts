@@ -104,6 +104,27 @@ export class BookingController {
     return result.body;
   }
 
+  /** İptal talebi ÖNCESİ tahmini iade (talep oluşturmaz). */
+  @Get(':bookingId/cancellation-quote')
+  @Auth('optional')
+  cancellationQuote(
+    @CurrentPrincipal() principal: Principal | undefined,
+    @Headers('x-guest-access-token') guestToken: string | undefined,
+    @Param('bookingId') bookingId: string,
+  ) {
+    return this.bookings.cancellationQuote(caller(principal, guestToken), bookingId);
+  }
+
+  @Get(':bookingId/cancellation-requests')
+  @Auth('optional')
+  listCancellationRequests(
+    @CurrentPrincipal() principal: Principal | undefined,
+    @Headers('x-guest-access-token') guestToken: string | undefined,
+    @Param('bookingId') bookingId: string,
+  ) {
+    return this.bookings.listCancellations(caller(principal, guestToken), bookingId);
+  }
+
   @Post(':bookingId/cancellation-requests')
   @Auth('optional')
   async cancel(

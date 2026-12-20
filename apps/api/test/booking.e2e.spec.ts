@@ -181,6 +181,7 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       const pc = res.body.priceChange;
       expect(pc.newTotal.amountMinor).toBeGreaterThan(pc.previousTotal.amountMinor);
       expect(res.body.total).toEqual(pc.newTotal);
+      expect(pc.expiresAt).toBe(res.body.expiresAt);
 
       const blocked = await paymentSession(h, res.body.id, auth).expect(409);
       expect(blocked.body.code).toBe('PRICE_CHANGE_NOT_ACCEPTED');

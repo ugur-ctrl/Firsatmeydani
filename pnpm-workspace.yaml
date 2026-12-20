@@ -8,3 +8,6 @@ onlyBuiltDependencies:
 overrides:
   # GHSA-7589-6fvf-x4pw (yüksek): @prisma/config effect@3.20.0'a sabitli; yamalı 3.22.x'e yükseltildi.
   effect: '^3.22.1'
+  # @redocly/respect-core (yalnız geliştirme, openapi:lint) üzerinden gelen @faker-js/faker 7.x yüksek düzey
+  # açık bildirimi; yamalı sürüme yükseltildi. Lint yalnız şema doğrular, faker kullanılmaz.
+  '@faker-js/faker': '>=10.5.0'

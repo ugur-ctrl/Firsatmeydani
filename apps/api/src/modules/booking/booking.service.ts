@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, Clock } from '../../common/clock';
+import { formatTrDateTime } from '../../common/time';
 import { newId, opaqueToken } from '../../common/ids';
 import { ProblemException } from '../../common/problem';
 import { safeEqual, sha256Hex } from '../../common/security/digest';
@@ -125,6 +126,7 @@ export class BookingService {
       summary: bookingSummary(offer, hotelName),
       piiCipher: this.pii.encryptJson(pii, `booking:${id}`),
       piiKeyVersion: this.pii.currentVersion,
+      contactEmailHash: this.pii.blindIndex(input.contact.email),
       expiresAt: null,
       version: 0,
       createdAt: now,
@@ -283,9 +285,9 @@ export class BookingService {
       throw new ProblemException(
         409,
         'PRICE_REVALIDATION_REQUIRED',
-        'Fiyat yeniden teyit edildi',
-        'Fiyat teyidi 15 dakikadan eskiydi ve sağlayıcıdan yeniden alındı. Rezervasyonu yeniden okuyup ' +
-          '(GET /bookings/{id}) güncel tutarla devam edin.',
+        'Fiyat yeniden doğrulandı',
+        'Fiyat 15 dakikadan uzun süre önce doğrulanmıştı ve sağlayıcıda yeniden doğrulandı. Güncel tutarı ' +
+          'kontrol edip devam edin.',
         { bookingStatus: after?.status },
       );
     }
@@ -392,6 +394,9 @@ export class BookingService {
       currency: booking.currency,
       policySummary: estimate.policy,
       previousStatus: booking.status,
+      decidedBy: null,
+      decidedAt: null,
+      decisionNote: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -459,6 +464,55 @@ export class BookingService {
       return c;
     });
     return presentCancellation(row);
+  }
+
+  /**
+   * İptal talebi öncesi tahmin: talep oluşturmaz, durum değiştirmez. Tutar tahminidir; kesin tutar
+   * sağlayıcının iptal yanıtına göre belirlenir.
+   */
+  async cancellationQuote(caller: Caller, bookingId: string) {
+    const b = await this.authorize(caller, bookingId);
+    const now = this.clock.now();
+    const open = (await this.store.tx((r) => r.listCancellations(bookingId))).some((c) =>
+      ['RECEIVED', 'IN_REVIEW', 'APPROVED'].includes(c.status),
+    );
+    const base = {
+      bookingId,
+      quotedAt: now.toISOString(),
+      total: { amountMinor: b.totalMinor, currency: b.currency },
+    };
+    if (PAYABLE.has(b.status) || b.status === 'PRICE_CHANGED') {
+      return {
+        ...base,
+        cancellable: true,
+        estimatedRefund: { amountMinor: 0, currency: b.currency },
+        policySummary: 'Ödeme yapılmadığı için iptal ücretsizdir; iade edilecek tutar yoktur.',
+      };
+    }
+    if (['CAPTURED', 'FULFILLED'].includes(b.status) && !open) {
+      const offer = await this.offers.load(b.offerId).catch(() => null);
+      const estimate = estimateRefund(b, offer, now);
+      return {
+        ...base,
+        cancellable: true,
+        estimatedRefund: { amountMinor: estimate.amountMinor, currency: b.currency },
+        policySummary: estimate.policy,
+      };
+    }
+    return {
+      ...base,
+      cancellable: false,
+      estimatedRefund: null,
+      policySummary: open
+        ? 'Bu rezervasyon için açık bir talep var; sonucu bildirilecek.'
+        : 'Rezervasyonun şu anki durumunda iptal talebi oluşturulamaz.',
+    };
+  }
+
+  async listCancellations(caller: Caller, bookingId: string) {
+    await this.authorize(caller, bookingId);
+    const rows = await this.store.tx((r) => r.listCancellations(bookingId));
+    return { items: [...rows].reverse().map(presentCancellation) };
   }
 
   // ---------------------------------------------------------------- okuma
@@ -556,7 +610,7 @@ export class BookingService {
         this.transitions.transition(r, (await r.findBooking(booking.id))!, 'FAILED', {
           actor: SYSTEM,
           reason: problem.code,
-          note: 'Fiyat sağlayıcıdan teyit edilemedi.',
+          note: 'Fiyat sağlayıcıda doğrulanamadı.',
         }),
       );
       throw problem;
@@ -698,7 +752,7 @@ export function estimateRefund(
   if (free && free > now) {
     return {
       amountMinor: total,
-      policy: `Ücretsiz iptal süresi içinde (son an: ${free.toISOString()}); tam iade.`,
+      policy: `${formatTrDateTime(free)} tarihine kadar ücretsiz iptal; tam iade (tahmini).`,
     };
   }
   const pct = offer.cancellation.penaltyPercent;

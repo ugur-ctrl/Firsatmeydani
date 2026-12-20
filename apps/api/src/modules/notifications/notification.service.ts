@@ -33,6 +33,7 @@ export class NotificationService {
       name,
       bookingId: booking.id,
       summary: booking.summary,
+      product: booking.productType,
       reference: booking.providerReference,
       amount: formatTry(extra.amountMinor ?? booking.totalMinor),
     });

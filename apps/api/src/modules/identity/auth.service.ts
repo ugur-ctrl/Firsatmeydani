@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CLOCK, Clock } from '../../common/clock';
+import { ENV, Env } from '../../config/env';
 import { newId, opaqueToken } from '../../common/ids';
 import { ProblemException } from '../../common/problem';
 import { sha256Hex } from '../../common/security/digest';
@@ -9,6 +10,7 @@ import { Repo, STORE, Store, UniqueViolationError } from '../store/store';
 import type { UserRow } from '../store/store.types';
 import type { LoginInput, RegisterInput } from './auth.schemas';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from './password';
+import { isStaff } from './principal';
 import { ACCESS_TOKEN_TTL_SEC, REFRESH_TOKEN_TTL_MS, TokenService } from './token.service';
 
 export interface UserView {
@@ -17,13 +19,21 @@ export interface UserView {
   fullName: string;
   phone?: string;
   roles: UserRow['roles'];
+  mfaEnabled: boolean;
   createdAt: string;
 }
+
+/**
+ * Oturumun MFA durumu. Müşteri: NOT_REQUIRED. Personel: kurulum yoksa SETUP_REQUIRED, kurulu ama bu
+ * oturum doğrulanmamışsa VERIFICATION_REQUIRED, doğrulanmışsa VERIFIED (yalnız bu durumda /admin uçları açılır).
+ */
+export type MfaStatus = 'NOT_REQUIRED' | 'SETUP_REQUIRED' | 'VERIFICATION_REQUIRED' | 'VERIFIED';
 
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  mfaStatus: MfaStatus;
   user: UserView;
 }
 
@@ -54,6 +64,7 @@ export class AuthService {
     @Inject(STORE) private readonly store: Store,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(PII_CIPHER) private readonly pii: PiiCipher,
+    @Inject(ENV) private readonly env: Env,
     private readonly tokens: TokenService,
   ) {}
 
@@ -75,6 +86,11 @@ export class AuthService {
       kvkkConsentAt: now,
       createdAt: now,
       updatedAt: now,
+      mfaSecretCipher: null,
+      mfaPendingCipher: null,
+      mfaEnabledAt: null,
+      mfaLastStep: null,
+      disabledAt: null,
     };
     try {
       return await this.store.tx(async (r) => {
@@ -102,7 +118,7 @@ export class AuthService {
       ? await verifyPassword(user.passwordHash, input.password)
       : await verifyAgainstDummy(input.password);
     const now = this.clock.now();
-    if (!user || !ok) {
+    if (!user || !ok || user.disabledAt) {
       if (user) {
         await this.store.tx((r) =>
           writeAudit(r, now, { type: 'USER', id: user.id }, 'LOGIN_FAILED', {
@@ -150,13 +166,21 @@ export class AuthService {
         }
         if (row.expiresAt <= now) return { kind: 'invalid' as const };
         const user = await r.findUserById(row.userId);
-        if (!user) return { kind: 'invalid' as const };
-        const tokens = await this.issue(r, user, row.familyId, async (newTokenId) => {
-          if (!(await r.markRefreshTokenUsed(row.id, now, newTokenId))) {
-            // Eşzamanlı ikinci kullanım: yeniden kullanım gibi ele al.
-            throw new ReuseRace(row.familyId, row.userId);
-          }
-        });
+        if (!user || user.disabledAt) return { kind: 'invalid' as const };
+        // MFA'lı aile, kullanıcının MFA'sı hâlâ etkinse MFA'lı kalır.
+        const mfa = row.mfa && !!user.mfaEnabledAt;
+        const tokens = await this.issue(
+          r,
+          user,
+          row.familyId,
+          async (newTokenId) => {
+            if (!(await r.markRefreshTokenUsed(row.id, now, newTokenId))) {
+              // Eşzamanlı ikinci kullanım: yeniden kullanım gibi ele al.
+              throw new ReuseRace(row.familyId, row.userId);
+            }
+          },
+          mfa,
+        );
         return { kind: 'ok' as const, tokens };
       })
       .catch(async (err) => {
@@ -187,7 +211,7 @@ export class AuthService {
 
   async me(userId: string): Promise<UserView> {
     const user = await this.store.tx((r) => r.findUserById(userId));
-    if (!user) {
+    if (!user || user.disabledAt) {
       throw new ProblemException(
         401,
         'UNAUTHORIZED',
@@ -206,17 +230,32 @@ export class AuthService {
       fullName: pii.fullName,
       ...(pii.phone ? { phone: pii.phone } : {}),
       roles: user.roles,
+      mfaEnabled: !!user.mfaEnabledAt,
       createdAt: user.createdAt.toISOString(),
     };
   }
 
-  private async issue(
+  static mfaStatus(user: UserRow, mfa: boolean): MfaStatus {
+    if (!isStaff(user.roles)) return 'NOT_REQUIRED';
+    if (!user.mfaEnabledAt) return 'SETUP_REQUIRED';
+    return mfa ? 'VERIFIED' : 'VERIFICATION_REQUIRED';
+  }
+
+  /**
+   * Erişim + yenileme jetonu üretir. Personel oturumlarının yenileme ömrü kısadır
+   * (`STAFF_REFRESH_TTL_HOURS`); müşteride 30 gün.
+   */
+  async issue(
     r: Repo,
     user: UserRow,
     familyId = newId('rf', 20),
     beforeInsert?: (newTokenId: string) => Promise<void>,
+    mfa = false,
   ): Promise<AuthTokens> {
     const now = this.clock.now();
+    const ttlMs = isStaff(user.roles)
+      ? this.env.STAFF_REFRESH_TTL_HOURS * 3_600_000
+      : REFRESH_TOKEN_TTL_MS;
     const refreshToken = opaqueToken('rt');
     const tokenId = newId('rt');
     await beforeInsert?.(tokenId);
@@ -225,16 +264,18 @@ export class AuthService {
       userId: user.id,
       familyId,
       tokenHash: sha256Hex(refreshToken),
-      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+      expiresAt: new Date(now.getTime() + ttlMs),
       createdAt: now,
       usedAt: null,
       revokedAt: null,
       replacedById: null,
+      mfa,
     });
     return {
-      accessToken: await this.tokens.issueAccess(user.id, user.roles),
+      accessToken: await this.tokens.issueAccess(user.id, user.roles, mfa),
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SEC,
+      mfaStatus: AuthService.mfaStatus(user, mfa),
       user: this.view(user),
     };
   }

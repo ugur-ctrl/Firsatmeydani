@@ -2,7 +2,7 @@
 
 Türkiye odaklı uçak bileti + otel rezervasyon platformu. Fiyat avantajını **açıklanabilir** biçimde gösterir: gerçek müsaitlik, toplam maliyet şeffaflığı, fiyat geçmişi kanıtı, iptal koşulları.
 
-> **Durum: Aşama 1–4 / 5 tamam — arama ve mock sağlayıcılar, rezervasyon/sandbox ödeme/kimlik, Expo mobil + web uygulaması. Sırada Aşama 5 (backoffice, telemetri, runbook).**
+> **Durum: Aşama 1–4 tamam; Aşama 5a (backoffice API, personel MFA, ayrı işçi süreci, telemetri, dağıtım runbook'u) tamam. Sırada Aşama 5b (backoffice arayüzü). Gerçek dağıtım yapılmadı.**
 > Tüm sağlayıcılar **mock**, ödeme yalnız **sandbox**. Hiçbir gerçek tedarikçi, ödeme kuruluşu veya canlı anahtarla bağlantı yoktur.
 
 📊 **[Durum panosu](https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R)**: agent'ların durumu, aşama ilerlemesi, testler ve karar bekleyen konular. Orkestratör her önemli adımda günceller. Sayfa yalnız paylaşılan kişilere açılır.
@@ -65,13 +65,21 @@ Fırsat etiketi yalnız `deal.verifiedDeal == true` iken gösterilir; referans y
 | `POST /v1/bookings/{id}/accept-price`                                   | Değişen fiyatı açıkça onayla                                                                      |
 | `POST /v1/bookings/{id}/payment-session`                                | Sandbox ödeme sayfası adresi (`checkoutUrl`); fiyat 15 dk'dan eskiyse önce yeniden fiyatlar       |
 | `GET /v1/bookings/{id}`, `GET /v1/me/bookings`                          | Durum + zaman çizelgesi; `isConfirmed` yalnız PNR/voucher varken `true`                           |
-| `POST /v1/bookings/{id}/cancellation-requests`                          | İptal (iade tahmini) veya değişiklik talebi                                                       |
+| `GET /v1/bookings/{id}/cancellation-quote`                              | İptal edilirse tahmini iade ve koşul (talep oluşturmaz)                                           |
+| `POST`·`GET /v1/bookings/{id}/cancellation-requests`                    | İptal (iade tahmini) veya değişiklik talebi; talep listesi                                        |
 | `POST /v1/webhooks/payments/sandbox`                                    | HMAC imzalı sandbox ödeme olayları                                                                |
 | `GET /v1/me/notifications`                                              | Mock e-posta kayıtları                                                                            |
 
 Akış: reprice → (fiyat onayı) → provizyon veya tahsilat → sağlayıcı kesin onayı (PNR) → tahsilat → e-bilet. Başarısız
 rezervasyonda ödeme otomatik iptal/iade edilir; sonucu belirsiz adımlar otomatik tekrarlanmaz, manuel incelemeye düşer.
 Ayrıntılar: [docs/REZERVASYON_DURUM_MAKINESI.md](docs/REZERVASYON_DURUM_MAKINESI.md); deneme adımları: [RUNBOOK](docs/RUNBOOK_YEREL.md#sandbox-ödeme-denemesi).
+
+### Backoffice API (Aşama 5a)
+
+`/v1/admin/*`: rezervasyon arama/detay, manuel inceleme ve gerekçeli personel çözümü, dört göz iade onayı, talep
+kararları, sağlayıcı durumu, mutabakat raporu, değiştirilemez denetim kaydı. Yalnız personel rolleri ve TOTP ile
+doğrulanmış oturum (`/v1/auth/mfa/*`). Rol × uç: [docs/YETKI_MATRISI.md](docs/YETKI_MATRISI.md). Saga işleri ayrı
+süreçte çalışabilir: `pnpm --filter @firsatmeydani/api worker` (`RUN_WORKERS_IN_API=false`).
 
 ## Mobil ve web uygulama
 
@@ -117,4 +125,6 @@ docker-compose.yml     Yerel altyapı
 - [Rezervasyon durum makinesi ve saga](docs/REZERVASYON_DURUM_MAKINESI.md)
 - [Ekran akışı (mobil/web)](docs/EKRAN_AKISI.md)
 - [Güvenlik kontrolleri](docs/GUVENLIK.md)
+- [Yetki matrisi (backoffice)](docs/YETKI_MATRISI.md)
+- [Dağıtım runbook'u (hedef mimari, canlıya geçiş listesi — yalnız belge)](docs/RUNBOOK_DAGITIM.md)
 - [ADR-0001: Monorepo ve araç seçimi](docs/adr/0001-monorepo-ve-araclar.md)

@@ -1,2 +1,2 @@
 export const MOCK_NOTICE =
-  'Tüm sağlayıcılar mock (simülasyon) verisidir; gerçek uçuş/otel envanteri ve satış yoktur.';
+  'Test verisi, gerçek satış yok: tüm sağlayıcılar simülasyondur; gerçek uçuş/otel envanteri yoktur.';

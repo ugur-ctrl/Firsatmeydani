@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: Fırsatmeydanı API
-  version: 0.3.0
+  version: 0.4.0
   summary: Uçak ve otel rezervasyon platformu — MVP sözleşmesi
   description: |
     Backend ile frontend arasındaki tek sözleşmedir. Değişiklikler önce orkestratöre bildirilir;
     ana sürüm (major) değişikliği Uğur onayı gerektirir.
 
     Durum: Aşama 2 (arama, teklif, fırsat vitrini) uygulandı; Aşama 4 (kimlik, rezervasyon, sandbox ödeme)
-    sözleşmesi 0.3.0 ile tanımlandı. Tüm sağlayıcılar mock, ödeme yalnız sandbox.
+    sözleşmesi 0.3.0 ile tanımlandı. 0.4.0 (Aşama 5a, geriye uyumlu): personel MFA (TOTP), backoffice uçları
+    (`/admin`, etiket Backoffice), iptal teklifi ve talep listesi, `DealSummary.provider`, `PriceChange.expiresAt`,
+    problem yanıtlarında `requestId`. Tüm sağlayıcılar mock, ödeme yalnız sandbox.
     Gerçek sağlayıcı entegrasyonu yoktur; yanıtlardaki `mock: true` alanları bunu açıkça belirtir.
 
     Kurallar:
@@ -24,6 +26,10 @@ info:
     - Durum değiştiren rezervasyon/ödeme çağrıları `Idempotency-Key` başlığı ister.
     - Kullanıcıya kesin rezervasyon yalnız `Booking.isConfirmed == true` iken bildirilir.
     - Hatalar RFC 9457 `application/problem+json`; `code` makine kodu, `title`/`detail` Türkçe.
+    - Her yanıt `X-Request-Id` başlığı taşır (istemci geçerli bir değer gönderirse aynısı döner); problem
+      yanıtlarında `requestId` alanı ve `instance` içinde de yer alır. Destek talebinde bu kimlik istenir.
+    - `/admin` uçları yalnız personel rolleri (SUPPORT, OPERATIONS, FINANCE, ADMIN) ve MFA ile doğrulanmış oturum
+      içindir; rol matrisi `docs/YETKI_MATRISI.md`. Mobil uygulama bu uçları kullanmaz.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -47,6 +53,8 @@ tags:
     description: Rezervasyon durum makinesi, fiyat değişimi onayı, iptal/değişiklik talebi
   - name: Ödeme
     description: Hosted checkout (yalnız sandbox; kart verisi API'den geçmez)
+  - name: Backoffice
+    description: Personel uçları (rol + MFA zorunlu, her çağrı denetlenir)
   - name: Dahili
     description: Webhook ve sandbox test uçları (istemci uygulama kullanmaz)
 paths:
@@ -296,6 +304,95 @@ paths:
         '204': { description: Oturum kapatıldı }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/ValidationProblem' }
+  /auth/mfa/setup:
+    post:
+      tags: [Kimlik]
+      operationId: startMfaSetup
+      summary: Personel için TOTP kurulumunu başlat
+      description: |
+        Yalnız personel rolleri (SUPPORT, OPERATIONS, FINANCE, ADMIN). RFC 6238 TOTP (SHA-1, 30 sn, 6 hane).
+        Dönen gizli anahtar yalnız bu yanıtta gösterilir; `activateMfa` ile doğrulanana kadar etkin değildir.
+        Müşteri hesabında `403 FORBIDDEN`, zaten etkinse `409 MFA_ALREADY_ENABLED`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Kurulum bilgisi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaSetup' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/mfa/activate:
+    post:
+      tags: [Kimlik]
+      operationId: activateMfa
+      summary: TOTP kurulumunu ilk kodla etkinleştir
+      description: |
+        Başarılıysa 10 adet tek kullanımlık kurtarma kodu (yalnız bu yanıtta, sunucuda özet olarak saklanır) ve
+        MFA ile doğrulanmış yeni jetonlar döner; kullanıcının diğer oturumları kapatılır.
+        Hatalı kod `401 MFA_INVALID_CODE`, kurulum başlatılmamışsa `409 MFA_SETUP_NOT_STARTED`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaCodeRequest' }
+      responses:
+        '200':
+          description: MFA etkin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaActivation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/mfa/verify:
+    post:
+      tags: [Kimlik]
+      operationId: verifyMfa
+      summary: Oturumu TOTP veya kurtarma koduyla doğrula (adım yükseltme)
+      description: |
+        Personel girişinden sonra (`mfaStatus: VERIFICATION_REQUIRED`) çağrılır. Başarılıysa `/admin` uçlarına
+        erişebilen yeni jeton çifti döner. Aynı TOTP kodu ikinci kez kabul edilmez; kurtarma kodu tek kullanımlıktır.
+        Hatalı kod `401 MFA_INVALID_CODE`, MFA kurulmamışsa `409 MFA_NOT_ENABLED`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaVerifyRequest' }
+      responses:
+        '200':
+          description: Doğrulanmış oturum
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthTokens' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/mfa/recovery-codes:
+    post:
+      tags: [Kimlik]
+      operationId: regenerateRecoveryCodes
+      summary: Kurtarma kodlarını yenile (eskiler geçersiz olur)
+      description: MFA ile doğrulanmış personel oturumu gerekir (aksi halde `403 MFA_REQUIRED`).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Yeni kurtarma kodları (yalnız bu yanıtta)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryCodes' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /me:
     get:
       tags: [Kimlik]
@@ -485,6 +582,40 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/ValidationProblem' }
+    get:
+      tags: [Rezervasyon]
+      operationId: listCancellationRequests
+      summary: Rezervasyonun iptal/değişiklik talepleri (yeniden eskiye)
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Talepler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bookings/{bookingId}/cancellation-quote:
+    get:
+      tags: [Rezervasyon]
+      operationId: getCancellationQuote
+      summary: İptal edilirse tahmini iade tutarı ve koşul özeti (talep oluşturmaz)
+      description: |
+        İptal onay ekranı için. `estimatedRefund` mock kurallarla tahminidir; kesin tutar sağlayıcı yanıtına göre
+        belirlenir. İptal bu durumda mümkün değilse `cancellable: false` ve nedeni `policySummary` içinde döner.
+      security: [{ bearerAuth: [] }, { guestToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: İptal teklifi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancellationQuote' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /webhooks/payments/sandbox:
     post:
       tags: [Dahili]
@@ -564,6 +695,370 @@ paths:
           content:
             text/html:
               schema: { type: string }
+  /admin/bookings:
+    get:
+      tags: [Backoffice]
+      operationId: adminSearchBookings
+      summary: Rezervasyon arama ve listeleme (personel)
+      description: |
+        Roller: SUPPORT, OPERATIONS, FINANCE, ADMIN. `q`: işlem no (`bk_…`), iletişim e-postası (tam eşleşme,
+        kör indeksle aranır) veya sağlayıcı rezervasyon kodu (PNR/voucher). Listede iletişim e-postası her rol için
+        maskelidir; açık kişisel veri yalnız detayda ve yetkili rollerde gösterilir.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          description: Virgülle ayrılmış durumlar (ör. `REQUIRES_MANUAL_REVIEW,BOOKING_FAILED`)
+          schema: { type: string }
+        - name: productType
+          in: query
+          schema: { type: string, enum: [FLIGHT, HOTEL] }
+        - name: q
+          in: query
+          schema: { type: string, minLength: 3, maxLength: 254 }
+        - name: createdFrom
+          in: query
+          schema: { type: string, format: date-time }
+        - name: createdTo
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AdminLimit'
+      responses:
+        '200':
+          description: Rezervasyonlar (yeniden eskiye)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBookingList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/bookings/{bookingId}:
+    get:
+      tags: [Backoffice]
+      operationId: adminGetBooking
+      summary: Rezervasyon detayı, ödeme/iade/talep/outbox kayıtları ve denetim izi
+      description: |
+        Roller: SUPPORT, OPERATIONS, FINANCE, ADMIN. `pii.access`: SUPPORT ve ADMIN için `FULL` (görüntüleme
+        `PII_VIEWED` olarak denetlenir), OPERATIONS ve FINANCE için `MASKED` (ad, iletişim, kimlik/pasaport maskeli;
+        doğum tarihi gösterilmez).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Detay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBookingDetail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/manual-review:
+    get:
+      tags: [Backoffice]
+      operationId: adminManualReviewQueue
+      summary: Manuel inceleme kuyruğu (REQUIRES_MANUAL_REVIEW) ve kalıcı başarısız outbox olayları
+      description: Roller SUPPORT, OPERATIONS, ADMIN.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AdminLimit'
+      responses:
+        '200':
+          description: Kuyruk (yeniden eskiye)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManualReviewQueue' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/bookings/{bookingId}/resolution:
+    post:
+      tags: [Backoffice]
+      operationId: adminResolveBooking
+      summary: Manuel incelemedeki rezervasyonu personel geçişiyle sonuçlandır
+      description: |
+        Roller OPERATIONS, ADMIN. Yalnız `REQUIRES_MANUAL_REVIEW` durumundan, durum makinesinin personele açık
+        (staffOnly) geçişleri. Gerekçe zorunludur (en az 10 karakter) ve denetim izine yazılır.
+        Kurallar: `CONFIRMED` için `providerReference` zorunlu ve bloke/tahsil edilmiş ödeme gerekir
+        (`409 PAYMENT_NOT_HELD`); `CAPTURED`/`FULFILLED` için asıl ödeme tahsil edilmiş olmalı;
+        `VOID_OR_REFUND_PENDING` telafiyi (iptal/iade) kuyruğa alır (`409 NOTHING_TO_COMPENSATE`);
+        `REFUNDED`/`CANCELLED`/`FAILED` para hâlâ tutuluyorsa reddedilir (`409 MONEY_STILL_HELD`).
+        Uygun olmayan geçiş `409 INVALID_BOOKING_STATE`, sürüm uyuşmazlığı `409 BOOKING_VERSION_CONFLICT`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveBookingRequest' }
+      responses:
+        '200':
+          description: Güncel detay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBookingDetail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/bookings/{bookingId}/refunds:
+    post:
+      tags: [Backoffice]
+      operationId: adminRequestRefund
+      summary: Personel iade talebi (FINANCE onayına düşer)
+      description: |
+        Roller SUPPORT, OPERATIONS, ADMIN. Talep `AWAITING_APPROVAL` durumunda oluşur; tutar tahsil edilip henüz
+        iade edilmemiş tutarı aşamaz (`422 REFUND_EXCEEDS_CAPTURED`). Para hareketi yalnız onaydan sonra,
+        sandbox ödeme adapteri üzerinden başlar. Rezervasyon durumu uygun değilse `409 INVALID_BOOKING_STATE`,
+        tahsil edilmiş ödeme yoksa `409 PAYMENT_NOT_CAPTURED`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffRefundRequest' }
+      responses:
+        '201':
+          description: İade talebi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRefund' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/refunds:
+    get:
+      tags: [Backoffice]
+      operationId: adminListRefunds
+      summary: İade kuyruğu
+      description: Roller OPERATIONS, FINANCE, ADMIN. Varsayılan filtre `AWAITING_APPROVAL,PENDING,FAILED`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          description: Virgülle ayrılmış iade durumları
+          schema: { type: string }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AdminLimit'
+      responses:
+        '200':
+          description: İadeler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRefundList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/refunds/{refundId}/approve:
+    post:
+      tags: [Backoffice]
+      operationId: adminApproveRefund
+      summary: İadeyi onayla (dört göz)
+      description: |
+        Roller FINANCE, ADMIN. Talebi açan kişi onaylayamaz (`403 FOUR_EYES_REQUIRED`). Onayla iade `PENDING` olur
+        ve sandbox ödeme adapterine iletilir. Bekleyen talep değilse `409 REFUND_NOT_AWAITING_APPROVAL`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RefundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffNoteRequest' }
+      responses:
+        '200':
+          description: İade
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRefund' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/refunds/{refundId}/reject:
+    post:
+      tags: [Backoffice]
+      operationId: adminRejectRefund
+      summary: İadeyi reddet (dört göz)
+      description: Roller FINANCE, ADMIN. Talebi açan kişi reddedemez (`403 FOUR_EYES_REQUIRED`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RefundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffNoteRequest' }
+      responses:
+        '200':
+          description: İade
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRefund' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/cancellation-requests:
+    get:
+      tags: [Backoffice]
+      operationId: adminListCancellationRequests
+      summary: İptal/değişiklik talepleri
+      description: Roller SUPPORT, OPERATIONS, ADMIN. Varsayılan filtre açık talepler (`RECEIVED,IN_REVIEW,APPROVED`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          description: Virgülle ayrılmış talep durumları
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string, enum: [CANCEL, CHANGE] }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AdminLimit'
+      responses:
+        '200':
+          description: Talepler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCancellationRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/cancellation-requests/{requestId}/decision:
+    post:
+      tags: [Backoffice]
+      operationId: adminDecideCancellationRequest
+      summary: Talep kararı (onay, ret, tamamlama)
+      description: |
+        Roller OPERATIONS, ADMIN. CHANGE: `IN_REVIEW` → `APPROVED`/`REJECTED`, `APPROVED` → `COMPLETED`.
+        CANCEL: sağlayıcı/iade akışı otomatik yürür; yalnız incelemeye düşmüş (`IN_REVIEW`) talepler `REJECTED`
+        veya (rezervasyon manuel çözüldükten sonra) `COMPLETED` yapılabilir. Uygun değilse `409 INVALID_REQUEST_STATE`.
+        Müşteriye `REQUEST_UPDATED` bildirimi (mock e-posta) yazılır.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancellationDecisionRequest' }
+      responses:
+        '200':
+          description: Güncel talep
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCancellationRequest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/providers:
+    get:
+      tags: [Backoffice]
+      operationId: adminProviders
+      summary: Sağlayıcı durumu, devre kesici ve dayanıklılık ayrıntısı
+      description: Roller SUPPORT, OPERATIONS, ADMIN. Tüm sağlayıcılar mock'tur.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Sağlayıcılar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminProvidersResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/reconciliation:
+    get:
+      tags: [Backoffice]
+      operationId: adminReconciliation
+      summary: Mutabakat raporu (sandbox ödeme kayıtları ↔ rezervasyonlar)
+      description: |
+        Roller FINANCE, ADMIN. Dönem içinde oluşturulan rezervasyonların ödeme/iade kayıtlarını rezervasyon
+        durumlarıyla karşılaştırır ve uyuşmazlıkları listeler. Aralık en fazla 31 gün. Veriler sandbox'tır
+        (`mock: true`); gerçek ödeme kuruluşu mutabakat dosyası PSP seçimine bağlıdır.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Rapor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationReport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/audit-events:
+    get:
+      tags: [Backoffice]
+      operationId: adminAuditEvents
+      summary: Denetim kaydı sorgusu (yalnız okunur)
+      description: |
+        Yalnız ADMIN. Denetim kayıtları değiştirilemez ve silinemez (API'de ucu yoktur; veritabanında tetikleyiciyle
+        engellenir). Yeniden eskiye sıralı.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: entityType
+          in: query
+          schema: { type: string, enum: [booking, user, refund, cancellation, outbox, admin] }
+        - name: entityId
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: actorId
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: action
+          in: query
+          schema: { type: string, pattern: '^[A-Z_]{3,64}$' }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AdminLimit'
+      responses:
+        '200':
+          description: Denetim kayıtları
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth:
@@ -606,6 +1101,21 @@ components:
       required: true
       description: Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`).
       schema: { type: string, pattern: '^(fo|ro)_[0-9a-f]{32}$' }
+    AdminLimit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    RefundId:
+      name: refundId
+      in: path
+      required: true
+      schema: { type: string, maxLength: 64 }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { type: string, maxLength: 64 }
   responses:
     Problem:
       description: Hata (RFC 9457 problem details)
@@ -614,6 +1124,13 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     ValidationProblem:
       description: İstek doğrulanamadı (code=VALIDATION_ERROR, alan bazlı Türkçe mesajlar `errors` içinde)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    StaffForbidden:
+      description: |
+        Personel erişimi reddedildi. `code`: `FORBIDDEN` (rol yetkisi yok) veya `MFA_REQUIRED`
+        (oturum MFA ile doğrulanmamış; `/auth/mfa/setup` ya da `/auth/mfa/verify`). Her ret denetim kaydına yazılır.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1259,6 +1776,9 @@ components:
         checkOut: { type: string, format: date }
         board: { $ref: '#/components/schemas/Board' }
         providerId: { type: string }
+        provider:
+          allOf: [{ $ref: '#/components/schemas/ProviderRef' }]
+          description: Sağlayıcı adı ve mock bayrağı (0.4.0; `providerId` geriye uyumluluk için korunur)
         displayPrice: { $ref: '#/components/schemas/Money' }
     DealItem:
       type: object
@@ -1383,7 +1903,12 @@ components:
             type: string,
             description: 'Makine tarafından okunabilir hata kodu (ör. VALIDATION_ERROR, OFFER_NOT_FOUND)',
           }
-        instance: { type: string, description: İsteğin yolu }
+        instance:
+          type: string
+          description: 'İsteğin yolu ve istek kimliği, ör. `/v1/bookings/bk_…?requestId=…`'
+        requestId:
+          type: string
+          description: '`X-Request-Id` ile aynı; destek ve log eşleştirmesi için'
         errors:
           type: array
           description: Alan bazlı doğrulama hataları (VALIDATION_ERROR)
@@ -1409,7 +1934,11 @@ components:
       required: [email, password, fullName, kvkkConsent]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, minLength: 10, maxLength: 128 }
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          description: 'En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10)'
         fullName: { type: string, minLength: 2, maxLength: 120 }
         phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
         kvkkConsent:
@@ -1439,6 +1968,11 @@ components:
           { type: string, description: 'Opak, 30 gün, her kullanımda yenilenir (rotasyon)' }
         expiresIn: { type: integer, description: Erişim jetonu ömrü (saniye) }
         user: { $ref: '#/components/schemas/User' }
+        mfaStatus: { $ref: '#/components/schemas/MfaStatus' }
+        recoveryCodesRemaining:
+          type: integer
+          minimum: 0
+          description: Yalnız kurtarma koduyla `verifyMfa` yanıtında; kalan kullanılmamış kod sayısı
     UserRole:
       type: string
       enum: [CUSTOMER, SUPPORT, OPERATIONS, FINANCE, ADMIN]
@@ -1451,6 +1985,7 @@ components:
         fullName: { type: string }
         phone: { type: string }
         roles: { type: array, items: { $ref: '#/components/schemas/UserRole' } }
+        mfaEnabled: { type: boolean, description: TOTP etkin mi (yalnız personel için anlamlı) }
         createdAt: { type: string, format: date-time }
     Notification:
       type: object
@@ -1580,6 +2115,10 @@ components:
         previousTotal: { $ref: '#/components/schemas/Money' }
         newTotal: { $ref: '#/components/schemas/Money' }
         detectedAt: { type: string, format: date-time }
+        expiresAt:
+          type: string
+          format: date-time
+          description: Yeni fiyatın kabul edilebileceği son an (status PRICE_CHANGED iken); sonrasında rezervasyon düşer
     BookingTimelineEntry:
       type: object
       required: [status, at]
@@ -1680,6 +2219,537 @@ components:
         estimatedRefund: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
         policySummary: { type: string, description: İade/iptal koşulunun Türkçe özeti }
         createdAt: { type: string, format: date-time }
+    MfaStatus:
+      type: string
+      enum: [NOT_REQUIRED, SETUP_REQUIRED, VERIFICATION_REQUIRED, VERIFIED]
+      description: |
+        NOT_REQUIRED: müşteri hesabı. SETUP_REQUIRED: personel, TOTP kurulmamış (`/auth/mfa/setup`).
+        VERIFICATION_REQUIRED: personel, bu oturum doğrulanmamış (`/auth/mfa/verify`). VERIFIED: `/admin` erişimi açık.
+    MfaSetup:
+      type: object
+      additionalProperties: false
+      required: [secret, otpauthUri]
+      properties:
+        secret: { type: string, description: Base32 gizli anahtar (yalnız bu yanıtta) }
+        otpauthUri:
+          {
+            type: string,
+            description: 'Doğrulayıcı uygulama için `otpauth://totp/...` adresi (QR)',
+          }
+    MfaCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    MfaVerifyRequest:
+      oneOf:
+        - $ref: '#/components/schemas/MfaCodeRequest'
+        - type: object
+          additionalProperties: false
+          required: [recoveryCode]
+          properties:
+            recoveryCode:
+              type: string
+              pattern: '^[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}$'
+    RecoveryCodes:
+      type: object
+      additionalProperties: false
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items: { type: string, pattern: '^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$' }
+    MfaActivation:
+      type: object
+      additionalProperties: false
+      required: [recoveryCodes, tokens]
+      properties:
+        recoveryCodes:
+          type: array
+          items: { type: string, pattern: '^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$' }
+        tokens: { $ref: '#/components/schemas/AuthTokens' }
+    CancellationRequestList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CancellationRequest' } }
+    CancellationQuote:
+      type: object
+      additionalProperties: false
+      required: [bookingId, quotedAt, total, cancellable, estimatedRefund, policySummary]
+      properties:
+        bookingId: { type: string }
+        quotedAt: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Money' }
+        cancellable: { type: boolean }
+        estimatedRefund:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+          description: Tahmini iade (mock kurallar); iptal mümkün değilse null
+        policySummary:
+          { type: string, description: Koşulun veya iptal edilememe nedeninin Türkçe özeti }
+    NullableDateTime:
+      type: [string, 'null']
+      format: date-time
+    AdminBooking:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          status,
+          paymentStatus,
+          paymentFlow,
+          productType,
+          provider,
+          providerReference,
+          total,
+          summary,
+          customer,
+          contactEmailMasked,
+          version,
+          expiresAt,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        paymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+        paymentFlow: { type: string, enum: [AUTHORIZE_THEN_CAPTURE, CAPTURE_THEN_COMPENSATE] }
+        productType: { type: string, enum: [FLIGHT, HOTEL] }
+        provider: { $ref: '#/components/schemas/ProviderRef' }
+        providerReference: { type: [string, 'null'] }
+        total: { $ref: '#/components/schemas/Money' }
+        summary: { type: string }
+        customer:
+          type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [USER, GUEST] }
+            userId: { type: string }
+        contactEmailMasked: { type: string, description: Her rol için maskeli iletişim e-postası }
+        version:
+          { type: integer, minimum: 0, description: İyimser kilit sürümü (`expectedVersion`) }
+        expiresAt: { $ref: '#/components/schemas/NullableDateTime' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminBookingList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminBooking' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminPerson:
+      type: object
+      required: [type, firstName, lastName]
+      description: MASKED erişimde ad/soyad maskeli, kimlik/pasaport numarası kısmi, doğum tarihi yok.
+      properties:
+        type: { type: string, description: 'Yolcu için ADT/CHD/INF, misafir için ADULT/CHILD' }
+        firstName: { type: string }
+        lastName: { type: string }
+        birthDate: { type: string, format: date }
+        nationalId: { type: string }
+        passport:
+          type: object
+          required: [number]
+          properties:
+            number: { type: string }
+            expiryDate: { type: string, format: date }
+            issuingCountry: { type: string }
+    AdminPii:
+      type: object
+      additionalProperties: false
+      required: [access, contact]
+      properties:
+        access:
+          type: string
+          enum: [FULL, MASKED]
+          description: FULL yalnız SUPPORT ve ADMIN (görüntüleme `PII_VIEWED` olarak denetlenir)
+        contact:
+          type: object
+          required: [email]
+          properties:
+            email: { type: string }
+            phone: { type: string }
+        travellers: { type: array, items: { $ref: '#/components/schemas/AdminPerson' } }
+        guests: { type: array, items: { $ref: '#/components/schemas/AdminPerson' } }
+    AdminTransition:
+      type: object
+      additionalProperties: false
+      required: [from, to, actor, reason, at]
+      properties:
+        from: { oneOf: [{ $ref: '#/components/schemas/BookingStatus' }, { type: 'null' }] }
+        to: { $ref: '#/components/schemas/BookingStatus' }
+        actor: { type: string, description: 'ör. SYSTEM, USER:usr_…, PSP, STAFF:usr_…' }
+        reason: { type: [string, 'null'] }
+        at: { type: string, format: date-time }
+    AdminPayment:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          sessionId,
+          status,
+          primary,
+          amount,
+          captured,
+          refunded,
+          pspReference,
+          failureCode,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        sessionId: { type: string }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        primary:
+          { type: boolean, description: Rezervasyonun asıl ödemesi (çift ödemede ikincisi false) }
+        amount: { $ref: '#/components/schemas/Money' }
+        captured: { $ref: '#/components/schemas/Money' }
+        refunded: { $ref: '#/components/schemas/Money' }
+        pspReference: { type: [string, 'null'] }
+        failureCode: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RefundStatus:
+      type: string
+      enum: [AWAITING_APPROVAL, PENDING, SUCCEEDED, FAILED, REJECTED]
+      description: AWAITING_APPROVAL ve REJECTED yalnız personel iadelerinde (dört göz onayı).
+    AdminRefund:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          bookingId,
+          paymentId,
+          status,
+          amount,
+          reason,
+          pspReference,
+          requestedBy,
+          decidedBy,
+          decidedAt,
+          note,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        bookingId: { type: string }
+        paymentId: { type: string }
+        status: { $ref: '#/components/schemas/RefundStatus' }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string }
+        pspReference: { type: [string, 'null'] }
+        requestedBy:
+          { type: [string, 'null'], description: Personel kimliği (sistem iadelerinde null) }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        note: { type: [string, 'null'], description: Personel notu (kişisel veri maskelenmiş) }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminRefundList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminRefund' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminCancellationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          bookingId,
+          type,
+          reason,
+          status,
+          estimatedRefund,
+          policySummary,
+          previousStatus,
+          decidedBy,
+          decidedAt,
+          decisionNote,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id: { type: string }
+        bookingId: { type: string }
+        type: { type: string, enum: [CANCEL, CHANGE] }
+        reason: { type: string }
+        status: { type: string, enum: [RECEIVED, IN_REVIEW, APPROVED, REJECTED, COMPLETED] }
+        estimatedRefund: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+        policySummary: { type: string }
+        previousStatus:
+          { oneOf: [{ $ref: '#/components/schemas/BookingStatus' }, { type: 'null' }] }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { $ref: '#/components/schemas/NullableDateTime' }
+        decisionNote: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminCancellationRequestList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminCancellationRequest' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminOutboxEvent:
+      type: object
+      additionalProperties: false
+      required:
+        [id, topic, status, attempts, maxAttempts, nextAttemptAt, lastError, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        topic: { type: string }
+        status: { type: string, enum: [PENDING, PROCESSING, DONE, DEAD] }
+        attempts: { type: integer, minimum: 0 }
+        maxAttempts: { type: integer, minimum: 1 }
+        nextAttemptAt: { type: string, format: date-time }
+        lastError: { type: [string, 'null'] }
+        aggregateId:
+          { type: string, description: Yalnız dead-letter listesinde (rezervasyon kimliği) }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminNotification:
+      type: object
+      additionalProperties: false
+      required: [id, template, subject, recipientMasked, mock, createdAt]
+      properties:
+        id: { type: string }
+        template: { type: string }
+        subject: { type: string }
+        recipientMasked: { type: string }
+        mock: { type: boolean, const: true }
+        createdAt: { type: string, format: date-time }
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [id, at, actorType, actorId, action, entityType, entityId, data]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actorType: { type: string, enum: [USER, GUEST, SYSTEM, PSP, STAFF] }
+        actorId: { type: [string, 'null'] }
+        action:
+          { type: string, description: 'ör. BOOKING_STATUS_CHANGED, STAFF_RESOLUTION, PII_VIEWED' }
+        entityType: { type: string }
+        entityId: { type: string }
+        data: { type: [object, 'null'], description: Kişisel veri içermez (maskeli) }
+    AuditEventList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminBookingDetail:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          booking,
+          view,
+          pii,
+          transitions,
+          allowedResolutions,
+          payments,
+          refunds,
+          cancellations,
+          outbox,
+          notifications,
+          audit,
+        ]
+      properties:
+        booking: { $ref: '#/components/schemas/AdminBooking' }
+        view:
+          allOf: [{ $ref: '#/components/schemas/Booking' }]
+          description: Müşterinin gördüğü rezervasyon görünümü
+        pii: { $ref: '#/components/schemas/AdminPii' }
+        transitions: { type: array, items: { $ref: '#/components/schemas/AdminTransition' } }
+        allowedResolutions:
+          type: array
+          description: '`adminResolveBooking` ile seçilebilecek hedef durumlar (yalnız REQUIRES_MANUAL_REVIEW iken dolu)'
+          items: { $ref: '#/components/schemas/BookingStatus' }
+        payments: { type: array, items: { $ref: '#/components/schemas/AdminPayment' } }
+        refunds: { type: array, items: { $ref: '#/components/schemas/AdminRefund' } }
+        cancellations:
+          type: array
+          items: { $ref: '#/components/schemas/AdminCancellationRequest' }
+        outbox: { type: array, items: { $ref: '#/components/schemas/AdminOutboxEvent' } }
+        notifications: { type: array, items: { $ref: '#/components/schemas/AdminNotification' } }
+        audit: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } }
+    ManualReviewQueue:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor, deadLetters]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [booking, reason, since, allowedResolutions]
+            properties:
+              booking: { $ref: '#/components/schemas/AdminBooking' }
+              reason: { type: [string, 'null'], description: İncelemeye düşme nedeni (makine kodu) }
+              since: { type: string, format: date-time }
+              allowedResolutions:
+                type: array
+                items: { $ref: '#/components/schemas/BookingStatus' }
+        nextCursor: { type: [string, 'null'] }
+        deadLetters:
+          type: array
+          description: Tüm denemeleri tükenmiş outbox olayları (en fazla 50)
+          items: { $ref: '#/components/schemas/AdminOutboxEvent' }
+    StaffReason:
+      type: string
+      minLength: 10
+      maxLength: 500
+      description: Zorunlu personel gerekçesi; denetim izine yazılır (kişisel veri maskelenir).
+    ResolveBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [toStatus, reason]
+      properties:
+        toStatus:
+          type: string
+          enum:
+            [CONFIRMED, CAPTURED, FULFILLED, VOID_OR_REFUND_PENDING, REFUNDED, CANCELLED, FAILED]
+        reason: { $ref: '#/components/schemas/StaffReason' }
+        providerReference:
+          type: string
+          pattern: '^[A-Za-z0-9-]{4,64}$'
+          description: CONFIRMED için zorunlu (sağlayıcıda doğrulanmış PNR/voucher)
+        expectedVersion:
+          type: integer
+          minimum: 0
+          description: Personelin gördüğü `AdminBooking.version`; eşleşmezse 409 BOOKING_VERSION_CONFLICT
+    StaffRefundRequest:
+      type: object
+      additionalProperties: false
+      required: [amount, reasonCode, note]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        reasonCode: { type: string, enum: [GOODWILL, PROVIDER_REFUND, SERVICE_FAILURE, OTHER] }
+        note: { $ref: '#/components/schemas/StaffReason' }
+    StaffNoteRequest:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note: { $ref: '#/components/schemas/StaffReason' }
+    CancellationDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [APPROVE, REJECT, COMPLETE] }
+        note: { $ref: '#/components/schemas/StaffReason' }
+    AdminProvidersResponse:
+      type: object
+      additionalProperties: false
+      required: [checkedAt, mock, providers]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        mock: { type: boolean, const: true }
+        providers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              [
+                id,
+                name,
+                type,
+                mock,
+                status,
+                latencyMs,
+                errorCode,
+                circuit,
+                capabilities,
+                resilience,
+              ]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              type: { type: string, enum: [FLIGHT, HOTEL] }
+              mock: { type: boolean }
+              status: { type: string, enum: [up, degraded, down, unknown] }
+              latencyMs: { type: [integer, 'null'], minimum: 0 }
+              errorCode: { type: [string, 'null'] }
+              circuit: { type: string, enum: [CLOSED, OPEN, HALF_OPEN] }
+              capabilities:
+                type: object
+                additionalProperties: false
+                required: [supported, unsupported]
+                properties:
+                  supported: { type: array, items: { $ref: '#/components/schemas/Capability' } }
+                  unsupported: { type: array, items: { $ref: '#/components/schemas/Capability' } }
+              resilience:
+                type: object
+                additionalProperties: false
+                required: [consecutiveFailures, rateLimitTokens]
+                properties:
+                  consecutiveFailures: { type: integer, minimum: 0 }
+                  rateLimitTokens: { type: number, minimum: 0 }
+    ReconciliationMismatch:
+      type: object
+      additionalProperties: false
+      required: [kind, severity, bookingId, bookingStatus, paymentId, refundId, detail]
+      properties:
+        kind:
+          type: string
+          enum:
+            [
+              CAPTURED_ON_CLOSED_BOOKING,
+              AUTHORIZATION_OPEN_ON_CLOSED_BOOKING,
+              BOOKING_PAID_WITHOUT_CAPTURE,
+              AMOUNT_MISMATCH,
+              DUPLICATE_PAYMENT_HELD,
+              REFUND_FAILED,
+              REFUND_STUCK,
+            ]
+        severity: { type: string, enum: [HIGH, MEDIUM] }
+        bookingId: { type: string }
+        bookingStatus: { $ref: '#/components/schemas/BookingStatus' }
+        paymentId: { type: [string, 'null'] }
+        refundId: { type: [string, 'null'] }
+        detail: { type: string }
+    ReconciliationReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, generatedAt, truncated, mock, totals, mismatches]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        generatedAt: { type: string, format: date-time }
+        truncated: { type: boolean, description: 5000 rezervasyon sınırına ulaşıldıysa true }
+        mock: { type: boolean, const: true }
+        totals:
+          type: object
+          additionalProperties: false
+          required: [bookings, payments, refunds, captured, refunded, net, authorizedOpen]
+          properties:
+            bookings: { type: integer, minimum: 0 }
+            payments: { type: integer, minimum: 0 }
+            refunds: { type: integer, minimum: 0 }
+            captured: { $ref: '#/components/schemas/Money' }
+            refunded: { $ref: '#/components/schemas/Money' }
+            net: { $ref: '#/components/schemas/SignedMoney' }
+            authorizedOpen: { $ref: '#/components/schemas/Money' }
+        mismatches: { type: array, items: { $ref: '#/components/schemas/ReconciliationMismatch' } }
     PaymentWebhookEvent:
       type: object
       required: [eventId, type, sessionId, bookingId, occurredAt]

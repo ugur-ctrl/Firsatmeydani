@@ -24,6 +24,7 @@ import {
 } from '../src/modules/provider-adapters/provider-registry';
 import { PrismaStore } from '../src/modules/store/prisma.store';
 import { OptimisticLockError } from '../src/modules/store/store';
+import { writeAudit } from '../src/modules/audit/audit';
 import { bookingRow } from './support/rows';
 import { mockSet, NOW } from './support/fixtures';
 import { expectMatchesResponse } from './support/openapi';
@@ -35,7 +36,8 @@ const env = loadEnv({
   ...process.env,
   NODE_ENV: 'test',
   MOCK_PROVIDER_PROFILE: 'fast',
-  WORKERS_ENABLED: 'true',
+  OUTBOX_TRANSPORT: 'bullmq',
+  RUN_WORKERS_IN_API: 'true',
   OUTBOX_POLL_MS: '100',
 });
 
@@ -74,7 +76,11 @@ describe('Rezervasyon (PostgreSQL + Redis + BullMQ)', () => {
       await db.cancellationRequest.deleteMany({ where });
       await db.notification.deleteMany({ where });
       await db.outboxEvent.deleteMany({ where: { aggregateId: { in: bookingIds } } });
-      await db.auditEvent.deleteMany({ where: { entityId: { in: [...bookingIds, ...userIds] } } });
+      // Denetim kaydı yalnız saklama (retention) bayrağıyla silinebilir.
+      await db.$transaction([
+        db.$executeRawUnsafe(`SELECT set_config('firsatmeydani.audit_retention', 'on', true)`),
+        db.auditEvent.deleteMany({ where: { entityId: { in: [...bookingIds, ...userIds] } } }),
+      ]);
       await db.booking.deleteMany({ where: { id: { in: bookingIds } } });
     }
     if (userIds.length) {
@@ -224,6 +230,37 @@ describe('Rezervasyon (PostgreSQL + Redis + BullMQ)', () => {
       }),
     ).toBe(false);
     await db.webhookEvent.deleteMany({ where: { eventId } });
+  });
+
+  it('denetim kaydı değiştirilemez: UPDATE/DELETE tetikleyiciyle reddedilir; dört göz CHECK kısıtı', async () => {
+    const store = new PrismaStore(db);
+    const entityId = `bk_itestaudit${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    bookingIds.push(entityId);
+    await store.tx((r) =>
+      writeAudit(r, new Date(), { type: 'SYSTEM', id: 'itest' }, 'ITEST_EVENT', {
+        type: 'booking',
+        id: entityId,
+      }),
+    );
+    await expect(
+      db.$executeRawUnsafe(`UPDATE audit_event SET action = 'X' WHERE entity_id = $1`, entityId),
+    ).rejects.toThrow(/değiştirilemez/);
+    await expect(
+      db.$executeRawUnsafe(`DELETE FROM audit_event WHERE entity_id = $1`, entityId),
+    ).rejects.toThrow(/değiştirilemez/);
+    expect(await db.auditEvent.count({ where: { entityId } })).toBe(1);
+
+    const id = `bk_itest${randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    bookingIds.push(id);
+    await store.tx((r) => r.insertBooking(bookingRow(id)));
+    await expect(
+      db.$executeRawUnsafe(
+        `INSERT INTO refund (id, booking_id, payment_id, amount_minor, currency, status, reason, requested_by, decided_by, created_at, updated_at)
+         VALUES ($1, $2, 'pay_x', 100, 'TRY', 'PENDING', 'GOODWILL', 'usr_a', 'usr_a', now(), now())`,
+        `rf_itest${randomUUID().slice(0, 8)}`,
+        id,
+      ),
+    ).rejects.toThrow(/refund_four_eyes_chk/);
   });
 
   it('Redis rate limiter pencere sayacı', async () => {

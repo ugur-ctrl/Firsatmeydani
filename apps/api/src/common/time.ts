@@ -90,3 +90,24 @@ export function addDays(isoDate: string, days: number): string {
   const t = Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000;
   return new Date(t).toISOString().slice(0, 10);
 }
+
+const TR_MONTHS = [
+  'Oca',
+  'Şub',
+  'Mar',
+  'Nis',
+  'May',
+  'Haz',
+  'Tem',
+  'Ağu',
+  'Eyl',
+  'Eki',
+  'Kas',
+  'Ara',
+];
+
+/** Metin rehberi biçimi: "26 Ara 2026 14:00 (TR saati)". */
+export function formatTrDateTime(date: Date): string {
+  const p = parts(date, TR_TZ);
+  return `${Number(p.day)} ${TR_MONTHS[Number(p.month) - 1]} ${p.year} ${p.hour}:${p.minute} (TR saati)`;
+}

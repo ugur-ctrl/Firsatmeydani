@@ -25,6 +25,10 @@ export function presentBooking(
             previousTotal: { amountMinor: b.previousTotalMinor, currency: b.currency },
             newTotal: { amountMinor: b.totalMinor, currency: b.currency },
             detectedAt: b.priceChangedAt.toISOString(),
+            // Yeni fiyatın onayı için son an (rezervasyon bu andan sonra düşer).
+            ...(b.status === 'PRICE_CHANGED' && b.expiresAt
+              ? { expiresAt: b.expiresAt.toISOString() }
+              : {}),
           }
         : null,
     ...(b.priceVerifiedAt ? { priceVerifiedAt: b.priceVerifiedAt.toISOString() } : {}),

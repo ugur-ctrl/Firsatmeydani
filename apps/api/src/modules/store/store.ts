@@ -1,10 +1,13 @@
 import type {
   AuditEventRow,
+  AuditQuery,
   BookingRow,
+  BookingSearch,
   BookingStatus,
   BookingTransitionRow,
   CancellationRequestRow,
   IdempotencyRow,
+  MfaRecoveryCodeRow,
   NotificationRow,
   OutboxRow,
   Page,
@@ -46,6 +49,19 @@ export interface Repo {
   /** Yalnız henüz kullanılmamış/iptal edilmemiş jetonu kullanıldı işaretler; başarılıysa true. */
   markRefreshTokenUsed(id: string, at: Date, replacedById: string): Promise<boolean>;
   revokeRefreshFamily(familyId: string, at: Date): Promise<number>;
+  /** Kullanıcının tüm etkin yenileme jetonlarını iptal eder (MFA değişimi, hesap kapatma). */
+  revokeUserRefreshTokens(userId: string, at: Date): Promise<number>;
+  updateUser(id: string, patch: Partial<Omit<UserRow, 'id' | 'createdAt'>>): Promise<void>;
+  /**
+   * TOTP adımını koşullu yazar: yalnız kayıtlı adım yoksa veya daha küçükse günceller (tekrar kullanım ve
+   * eşzamanlı kullanım engeli). Başarılıysa true.
+   */
+  advanceMfaStep(userId: string, step: number): Promise<boolean>;
+  /** Kullanıcının kurtarma kodlarını siler ve yenilerini ekler. */
+  replaceRecoveryCodes(userId: string, rows: MfaRecoveryCodeRow[]): Promise<void>;
+  /** Kullanılmamış kodu kullanıldı işaretler; başarılıysa true. */
+  consumeRecoveryCode(userId: string, codeHash: string, at: Date): Promise<boolean>;
+  countUnusedRecoveryCodes(userId: string): Promise<number>;
 
   // Rezervasyon
   insertBooking(b: BookingRow): Promise<void>;
@@ -62,10 +78,14 @@ export interface Repo {
     before: Date,
     limit: number,
   ): Promise<BookingRow[]>;
+  /** Personel araması (yeniden eskiye). */
+  searchBookings(q: BookingSearch, cursor: string | null, limit: number): Promise<Page<BookingRow>>;
   insertTransition(t: BookingTransitionRow): Promise<void>;
   listTransitions(bookingId: string): Promise<BookingTransitionRow[]>;
   insertAudit(e: AuditEventRow): Promise<void>;
   listAudit(entityType: string, entityId: string): Promise<AuditEventRow[]>;
+  /** Audit sorgusu (yeniden eskiye, `at` + id imleci). Audit yalnız eklenir; güncelleme/silme yöntemi yok. */
+  queryAudit(q: AuditQuery, cursor: string | null, limit: number): Promise<Page<AuditEventRow>>;
 
   // Ödeme
   insertPaymentSession(s: PaymentSessionRow): Promise<void>;
@@ -76,14 +96,28 @@ export interface Repo {
   findPayment(id: string): Promise<PaymentRow | null>;
   findPaymentBySession(sessionId: string): Promise<PaymentRow | null>;
   listPayments(bookingId: string): Promise<PaymentRow[]>;
+  listPaymentsByBookings(bookingIds: string[]): Promise<PaymentRow[]>;
   updatePayment(id: string, patch: Partial<PaymentRow>): Promise<void>;
   insertRefund(r: RefundRow): Promise<void>;
   findRefundByPsp(pspReference: string): Promise<RefundRow | null>;
   listRefunds(bookingId: string): Promise<RefundRow[]>;
+  listRefundsByBookings(bookingIds: string[]): Promise<RefundRow[]>;
+  findRefund(id: string): Promise<RefundRow | null>;
+  listRefundsByStatus(
+    statuses: RefundRow['status'][],
+    cursor: string | null,
+    limit: number,
+  ): Promise<Page<RefundRow>>;
   updateRefund(id: string, patch: Partial<RefundRow>): Promise<void>;
   insertCancellation(c: CancellationRequestRow): Promise<void>;
   findCancellation(id: string): Promise<CancellationRequestRow | null>;
   listCancellations(bookingId: string): Promise<CancellationRequestRow[]>;
+  listCancellationsByStatus(
+    statuses: CancellationRequestRow['status'][],
+    type: CancellationRequestRow['type'] | null,
+    cursor: string | null,
+    limit: number,
+  ): Promise<Page<CancellationRequestRow>>;
   updateCancellation(id: string, patch: Partial<CancellationRequestRow>): Promise<void>;
 
   // Idempotency
@@ -104,6 +138,7 @@ export interface Repo {
     patch: Partial<OutboxRow>,
   ): Promise<boolean>;
   listOutbox(aggregateId: string): Promise<OutboxRow[]>;
+  listDeadOutbox(limit: number): Promise<OutboxRow[]>;
   /** PROCESSING'de takılı kalanları (süreç çöktü) PENDING'e döndürür. */
   requeueStuckOutbox(olderThan: Date, now: Date): Promise<number>;
 

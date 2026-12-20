@@ -153,10 +153,28 @@ export abstract class MockAdapterBase extends BaseAdapter {
   protected async doHold(ref: string, ctx?: CallContext): Promise<AdapterResult<HoldResult>> {
     await this.simulate('hold', ctx);
     if (!this.quoteForBooking(ref)) throw new ProviderError(this.id, 'NOT_FOUND', 'teklif yok');
-    const holdId = `MOCK-HOLD-${shortHash(`${this.id}|${ref}|${this.clock.now().toISOString()}`, 10).toUpperCase()}`;
     const expiresAt = new Date(this.clock.now().getTime() + 20 * 60_000);
+    const holdId = this.holdIdFor(ref, expiresAt);
     this.holds.set(holdId, { ref, expiresAt });
     return ok({ holdId, expiresAt });
+  }
+
+  /**
+   * Hold kimliği kendini doğrular (süre + teklif özeti): API süreci hold alıp ayrı işçi süreci book
+   * çağırdığında da (farklı bellek) mock doğrulama çalışır. Gerçek sağlayıcıda hold sağlayıcıda tutulur.
+   */
+  private holdIdFor(ref: string, expiresAt: Date): string {
+    const exp = expiresAt.getTime().toString(36).toUpperCase();
+    return `MOCK-HOLD-${exp}-${shortHash(`${this.id}|${ref}|${exp}`, 10).toUpperCase()}`;
+  }
+
+  private resolveHold(holdId: string, ref: string): { ref: string; expiresAt: Date } | null {
+    const known = this.holds.get(holdId);
+    if (known) return known;
+    const m = /^MOCK-HOLD-([0-9A-Z]+)-[0-9A-Z]+$/.exec(holdId);
+    if (!m) return null;
+    const expiresAt = new Date(parseInt(m[1], 36));
+    return this.holdIdFor(ref, expiresAt) === holdId ? { ref, expiresAt } : null;
   }
 
   protected async doBook(
@@ -167,7 +185,7 @@ export abstract class MockAdapterBase extends BaseAdapter {
     if (existing) return ok(this.publicBooking(this.bookings.get(existing)!));
     await this.simulate('book', ctx);
     if (req.holdId) {
-      const hold = this.holds.get(req.holdId);
+      const hold = this.resolveHold(req.holdId, req.providerOfferRef);
       if (!hold || hold.ref !== req.providerOfferRef || hold.expiresAt <= this.clock.now()) {
         throw new ProviderError(this.id, 'BAD_REQUEST', 'hold geçersiz veya süresi dolmuş');
       }

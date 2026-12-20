@@ -84,6 +84,8 @@ export interface RateLimitOptions {
   windowSec: number;
   /** IP'ye ek olarak gövdedeki bu alanın özeti de anahtara katılır (ör. e-posta başına giriş denemesi). */
   bodyKey?: string;
+  /** IP yerine oturumdaki kullanıcı başına sayar (kimlik guard'ından sonra çalışır; oturum yoksa IP). */
+  perUser?: boolean;
 }
 
 const RATE_LIMIT_META = 'firsatmeydani:rate-limit';
@@ -107,7 +109,8 @@ export class RateLimitGuard implements CanActivate {
     const res = ctx.switchToHttp().getResponse<Response>();
     const ip = req.ip ?? req.socket?.remoteAddress ?? 'unknown';
     for (const rule of rules) {
-      let key = `${rule.name}:ip:${ip}`;
+      const userId = (req as Request & { principal?: { userId: string } }).principal?.userId;
+      let key = rule.perUser && userId ? `${rule.name}:user:${userId}` : `${rule.name}:ip:${ip}`;
       if (rule.bodyKey) {
         const v = (req.body as Record<string, unknown> | undefined)?.[rule.bodyKey];
         if (typeof v !== 'string') continue;

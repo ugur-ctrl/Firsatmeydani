@@ -10,7 +10,9 @@ import {
 } from './store';
 import type {
   AuditEventRow,
+  AuditQuery,
   BookingRow,
+  BookingSearch,
   BookingTransitionRow,
   IdempotencyRow,
   NotificationRow,
@@ -40,6 +42,41 @@ function cursorWhere(cursor: string | null) {
   if (!c) return {};
   return {
     OR: [{ createdAt: { lt: c.createdAt } }, { createdAt: c.createdAt, id: { lt: c.id } }],
+  };
+}
+
+function bookingWhere(q: BookingSearch): Prisma.BookingWhereInput {
+  const createdAt =
+    q.createdFrom || q.createdTo
+      ? {
+          ...(q.createdFrom ? { gte: q.createdFrom } : {}),
+          ...(q.createdTo ? { lt: q.createdTo } : {}),
+        }
+      : undefined;
+  return {
+    ...(q.statuses?.length ? { status: { in: q.statuses } } : {}),
+    ...(q.productType ? { productType: q.productType } : {}),
+    ...(q.id ? { id: q.id } : {}),
+    ...(q.userId ? { userId: q.userId } : {}),
+    ...(q.contactEmailHash ? { contactEmailHash: q.contactEmailHash } : {}),
+    ...(q.providerReference ? { providerReference: q.providerReference } : {}),
+    ...(createdAt ? { createdAt } : {}),
+  };
+}
+
+function auditWhere(q: AuditQuery, cursor: string | null): Prisma.AuditEventWhereInput {
+  const c = decodeCursor(cursor);
+  const at =
+    q.from || q.to
+      ? { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lt: q.to } : {}) }
+      : undefined;
+  return {
+    ...(q.entityType ? { entityType: q.entityType } : {}),
+    ...(q.entityId ? { entityId: q.entityId } : {}),
+    ...(q.actorId ? { actorId: q.actorId } : {}),
+    ...(q.action ? { action: q.action } : {}),
+    ...(at ? { at } : {}),
+    ...(c ? { OR: [{ at: { lt: c.createdAt } }, { at: c.createdAt, id: { lt: c.id } }] } : {}),
   };
 }
 
@@ -88,6 +125,34 @@ function repo(tx: Tx): Repo {
           data: { revokedAt: at },
         })
       ).count,
+    revokeUserRefreshTokens: async (userId, at) =>
+      (
+        await tx.refreshToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: at },
+        })
+      ).count,
+    updateUser: async (id, patch) => void (await tx.user.update({ where: { id }, data: patch })),
+    advanceMfaStep: async (userId, step) =>
+      (
+        await tx.user.updateMany({
+          where: { id: userId, OR: [{ mfaLastStep: null }, { mfaLastStep: { lt: step } }] },
+          data: { mfaLastStep: step },
+        })
+      ).count === 1,
+    replaceRecoveryCodes: async (userId, rows) => {
+      await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+      if (rows.length) await tx.mfaRecoveryCode.createMany({ data: rows });
+    },
+    consumeRecoveryCode: async (userId, codeHash, at) =>
+      (
+        await tx.mfaRecoveryCode.updateMany({
+          where: { userId, codeHash, usedAt: null },
+          data: { usedAt: at },
+        })
+      ).count === 1,
+    countUnusedRecoveryCodes: async (userId) =>
+      tx.mfaRecoveryCode.count({ where: { userId, usedAt: null } }),
 
     insertBooking: async (b) => void (await tx.booking.create({ data: b })),
     findBooking: async (id) =>
@@ -115,6 +180,15 @@ function repo(tx: Tx): Repo {
         orderBy: { expiresAt: 'asc' },
         take: limit,
       })) as BookingRow[],
+    searchBookings: async (q, cursor, limit) =>
+      pageOf(
+        (await tx.booking.findMany({
+          where: { AND: [bookingWhere(q), cursorWhere(cursor)] },
+          orderBy: ORDER,
+          take: limit + 1,
+        })) as BookingRow[],
+        limit,
+      ),
     insertTransition: async (t) => void (await tx.bookingTransition.create({ data: t })),
     listTransitions: async (bookingId) =>
       (await tx.bookingTransition.findMany({
@@ -128,6 +202,19 @@ function repo(tx: Tx): Repo {
         where: { entityType, entityId },
         orderBy: { at: 'asc' },
       })) as AuditEventRow[],
+    queryAudit: async (q, cursor, limit) => {
+      const rows = (await tx.auditEvent.findMany({
+        where: auditWhere(q, cursor),
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+      })) as AuditEventRow[];
+      const items = rows.slice(0, limit);
+      const last = items[items.length - 1];
+      return {
+        items,
+        nextCursor: rows.length > limit && last ? encodeCursor(last.at, last.id) : null,
+      };
+    },
 
     insertPaymentSession: async (s) => void (await tx.paymentSession.create({ data: s })),
     findPaymentSession: async (id) =>
@@ -156,6 +243,11 @@ function repo(tx: Tx): Repo {
         where: { bookingId },
         orderBy: { createdAt: 'asc' },
       })) as PaymentRow[],
+    listPaymentsByBookings: async (ids) =>
+      (await tx.payment.findMany({
+        where: { bookingId: { in: ids } },
+        orderBy: { createdAt: 'asc' },
+      })) as PaymentRow[],
     updatePayment: async (id, patch) =>
       void (await tx.payment.update({
         where: { id },
@@ -169,6 +261,21 @@ function repo(tx: Tx): Repo {
         where: { bookingId },
         orderBy: { createdAt: 'asc' },
       })) as RefundRow[],
+    listRefundsByBookings: async (ids) =>
+      (await tx.refund.findMany({
+        where: { bookingId: { in: ids } },
+        orderBy: { createdAt: 'asc' },
+      })) as RefundRow[],
+    findRefund: async (id) => (await tx.refund.findUnique({ where: { id } })) as RefundRow | null,
+    listRefundsByStatus: async (statuses, cursor, limit) =>
+      pageOf(
+        (await tx.refund.findMany({
+          where: { status: { in: statuses }, ...cursorWhere(cursor) },
+          orderBy: ORDER,
+          take: limit + 1,
+        })) as RefundRow[],
+        limit,
+      ),
     updateRefund: async (id, patch) =>
       void (await tx.refund.update({ where: { id }, data: patch })),
     insertCancellation: async (c) => void (await tx.cancellationRequest.create({ data: c })),
@@ -179,6 +286,15 @@ function repo(tx: Tx): Repo {
         where: { bookingId },
         orderBy: { createdAt: 'asc' },
       })) as CancellationRequestRow[],
+    listCancellationsByStatus: async (statuses, type, cursor, limit) =>
+      pageOf(
+        (await tx.cancellationRequest.findMany({
+          where: { status: { in: statuses }, ...(type ? { type } : {}), ...cursorWhere(cursor) },
+          orderBy: ORDER,
+          take: limit + 1,
+        })) as CancellationRequestRow[],
+        limit,
+      ),
     updateCancellation: async (id, patch) =>
       void (await tx.cancellationRequest.update({ where: { id }, data: patch })),
 
@@ -218,6 +334,12 @@ function repo(tx: Tx): Repo {
       (await tx.outboxEvent.findMany({
         where: { aggregateId },
         orderBy: { createdAt: 'asc' },
+      })) as OutboxRow[],
+    listDeadOutbox: async (limit) =>
+      (await tx.outboxEvent.findMany({
+        where: { status: 'DEAD' },
+        orderBy: { updatedAt: 'desc' },
+        take: limit,
       })) as OutboxRow[],
     requeueStuckOutbox: async (olderThan, now) =>
       (

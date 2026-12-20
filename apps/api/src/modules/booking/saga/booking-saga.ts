@@ -16,7 +16,7 @@ import { Repo, STORE, Store, txWithRetry } from '../../store/store';
 import type { BookingRow, OutboxRow, PaymentRow } from '../../store/store.types';
 import { BOOKING_CONFIG, BookingConfig } from '../booking.config';
 import type { BookingPii } from '../booking.pii';
-import { canTransition, TERMINAL } from '../state-machine';
+import { Actor, canTransition, TERMINAL } from '../state-machine';
 import { BookingTransitions, OutboxTopic, SYSTEM } from '../transitions';
 import { HandlerResult, OutboxHandler, RetryableError } from './outbox.types';
 
@@ -199,14 +199,23 @@ export class BookingSaga {
     await this.queueEmail(r, b.id, 'BOOKING_FAILED');
   }
 
-  private async confirm(
+  /**
+   * Sağlayıcı kesin onayı (PNR/voucher) → CONFIRMED ve tahsilat adımı. Personel manuel mutabakatta
+   * (REQUIRES_MANUAL_REVIEW → CONFIRMED) aynı yolu kendi kimliği ve gerekçesiyle kullanır.
+   */
+  async confirm(
     r: Repo,
     booking: BookingRow,
     pb: { providerReference: string; totalMinor: number; currency: string },
-  ): Promise<void> {
-    let b = await this.transitions.transition(r, booking, 'CONFIRMED', {
+    by: { actor: Actor; reason: string; data?: object } = {
       actor: SYSTEM,
       reason: 'PROVIDER_CONFIRMED',
+    },
+  ): Promise<void> {
+    let b = await this.transitions.transition(r, booking, 'CONFIRMED', {
+      actor: by.actor,
+      reason: by.reason,
+      data: by.data,
       patch: {
         providerReference: pb.providerReference,
         providerBookingRef: pb.providerReference,
@@ -237,7 +246,7 @@ export class BookingSaga {
     }
   }
 
-  private queueEmail(
+  queueEmail(
     r: Repo,
     bookingId: string,
     template: TemplateId,
@@ -466,7 +475,11 @@ export class BookingSaga {
     const reason = String(event.payload.reason ?? 'COMPENSATION');
     const p = await this.store.tx((r) => r.findPayment(paymentId));
     if (!p) return;
-    const refundId = `rf_${event.id.slice(3)}`;
+    // Personel iadesinde (onaylı) iade kaydı önceden vardır; aksi halde kimlik olay kimliğinden türetilir.
+    const refundId =
+      typeof event.payload.refundId === 'string'
+        ? event.payload.refundId
+        : `rf_${event.id.slice(3)}`;
     try {
       if (p.status === 'AUTHORIZED') {
         const out = await this.gateway.void(p.pspReference!, `pay:${p.id}:void`);
@@ -511,6 +524,10 @@ export class BookingSaga {
               status: 'PENDING',
               reason,
               pspReference: null,
+              requestedBy: null,
+              decidedBy: null,
+              decidedAt: null,
+              note: null,
               createdAt: now,
               updatedAt: now,
             });
@@ -572,6 +589,10 @@ export class BookingSaga {
         amountMinor: refund.amountMinor,
       },
     );
+    if (refund.requestedBy) {
+      // Personel iadesi (rezervasyon durumu değişmez): kullanıcıyı ayrıca bilgilendir.
+      await this.queueEmail(r, bookingId, 'REFUND_ISSUED', { amountMinor: refund.amountMinor });
+    }
     await this.settle(r, bookingId);
   }
 

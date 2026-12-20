@@ -9,11 +9,14 @@ import {
 } from './store';
 import type {
   AuditEventRow,
+  AuditQuery,
   BookingRow,
+  BookingSearch,
   BookingStatus,
   BookingTransitionRow,
   CancellationRequestRow,
   IdempotencyRow,
+  MfaRecoveryCodeRow,
   NotificationRow,
   OutboxRow,
   Page,
@@ -28,6 +31,7 @@ import type {
 interface Tables {
   users: Map<string, UserRow>;
   refreshTokens: Map<string, RefreshTokenRow>;
+  recoveryCodes: Map<string, MfaRecoveryCodeRow>;
   bookings: Map<string, BookingRow>;
   transitions: BookingTransitionRow[];
   audit: AuditEventRow[];
@@ -45,6 +49,7 @@ function empty(): Tables {
   return {
     users: new Map(),
     refreshTokens: new Map(),
+    recoveryCodes: new Map(),
     bookings: new Map(),
     transitions: [],
     audit: [],
@@ -61,28 +66,53 @@ function empty(): Tables {
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-function page<T extends { createdAt: Date; id: string }>(
+function page<T extends { id: string }>(
   rows: T[],
   cursor: string | null,
   limit: number,
+  dateOf: (r: T) => Date = (r) => (r as unknown as { createdAt: Date }).createdAt,
 ): Page<T> {
   const sorted = [...rows].sort(
-    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
+    (a, b) => dateOf(b).getTime() - dateOf(a).getTime() || (a.id < b.id ? 1 : -1),
   );
   const c = decodeCursor(cursor);
   const after = c
     ? sorted.filter(
         (r) =>
-          r.createdAt.getTime() < c.createdAt.getTime() ||
-          (r.createdAt.getTime() === c.createdAt.getTime() && r.id < c.id),
+          dateOf(r).getTime() < c.createdAt.getTime() ||
+          (dateOf(r).getTime() === c.createdAt.getTime() && r.id < c.id),
       )
     : sorted;
   const items = after.slice(0, limit).map(clone);
   const last = items[items.length - 1];
   return {
     items,
-    nextCursor: after.length > limit && last ? encodeCursor(last.createdAt, last.id) : null,
+    nextCursor: after.length > limit && last ? encodeCursor(dateOf(last), last.id) : null,
   };
+}
+
+function matchesBooking(b: BookingRow, q: BookingSearch): boolean {
+  return (
+    (!q.statuses?.length || q.statuses.includes(b.status)) &&
+    (!q.productType || b.productType === q.productType) &&
+    (!q.id || b.id === q.id) &&
+    (!q.userId || b.userId === q.userId) &&
+    (!q.contactEmailHash || b.contactEmailHash === q.contactEmailHash) &&
+    (!q.providerReference || b.providerReference === q.providerReference) &&
+    (!q.createdFrom || b.createdAt >= q.createdFrom) &&
+    (!q.createdTo || b.createdAt < q.createdTo)
+  );
+}
+
+function matchesAudit(a: AuditEventRow, q: AuditQuery): boolean {
+  return (
+    (!q.entityType || a.entityType === q.entityType) &&
+    (!q.entityId || a.entityId === q.entityId) &&
+    (!q.actorId || a.actorId === q.actorId) &&
+    (!q.action || a.action === q.action) &&
+    (!q.from || a.at >= q.from) &&
+    (!q.to || a.at < q.to)
+  );
 }
 
 /**
@@ -146,6 +176,42 @@ export class InMemoryStore implements Store {
         }
         return n;
       },
+      revokeUserRefreshTokens: async (userId, at) => {
+        let n = 0;
+        for (const r of t().refreshTokens.values()) {
+          if (r.userId === userId && !r.revokedAt) {
+            r.revokedAt = at;
+            n++;
+          }
+        }
+        return n;
+      },
+      updateUser: async (id, patch) => {
+        const u = t().users.get(id);
+        if (u) t().users.set(id, { ...u, ...clone(patch) });
+      },
+      advanceMfaStep: async (userId, step) => {
+        const u = t().users.get(userId);
+        if (!u || (u.mfaLastStep !== null && u.mfaLastStep >= step)) return false;
+        u.mfaLastStep = step;
+        return true;
+      },
+      replaceRecoveryCodes: async (userId, rows) => {
+        for (const [id, c] of t().recoveryCodes)
+          if (c.userId === userId) t().recoveryCodes.delete(id);
+        for (const r of rows) t().recoveryCodes.set(r.id, clone(r));
+      },
+      consumeRecoveryCode: async (userId, codeHash, at) => {
+        for (const c of t().recoveryCodes.values()) {
+          if (c.userId === userId && c.codeHash === codeHash && !c.usedAt) {
+            c.usedAt = at;
+            return true;
+          }
+        }
+        return false;
+      },
+      countUnusedRecoveryCodes: async (userId) =>
+        [...t().recoveryCodes.values()].filter((c) => c.userId === userId && !c.usedAt).length,
 
       insertBooking: async (b) => void t().bookings.set(b.id, clone(b)),
       findBooking: async (id) => clone(t().bookings.get(id) ?? null),
@@ -168,6 +234,12 @@ export class InMemoryStore implements Store {
           .filter((b) => statuses.includes(b.status) && b.expiresAt && b.expiresAt <= before)
           .slice(0, limit)
           .map(clone),
+      searchBookings: async (q, cursor, limit) =>
+        page(
+          [...t().bookings.values()].filter((b) => matchesBooking(b, q)),
+          cursor,
+          limit,
+        ),
       insertTransition: async (tr) => void t().transitions.push(clone(tr)),
       listTransitions: async (bookingId) =>
         t()
@@ -178,6 +250,13 @@ export class InMemoryStore implements Store {
         t()
           .audit.filter((a) => a.entityType === entityType && a.entityId === entityId)
           .map(clone),
+      queryAudit: async (q, cursor, limit) =>
+        page(
+          t().audit.filter((a) => matchesAudit(a, q)),
+          cursor,
+          limit,
+          (a) => a.at,
+        ),
 
       insertPaymentSession: async (s) => void t().sessions.set(s.id, clone(s)),
       findPaymentSession: async (id) => clone(t().sessions.get(id) ?? null),
@@ -198,6 +277,8 @@ export class InMemoryStore implements Store {
         clone([...t().payments.values()].find((p) => p.sessionId === sessionId) ?? null),
       listPayments: async (bookingId) =>
         [...t().payments.values()].filter((p) => p.bookingId === bookingId).map(clone),
+      listPaymentsByBookings: async (ids) =>
+        [...t().payments.values()].filter((p) => ids.includes(p.bookingId)).map(clone),
       updatePayment: async (id, patch) => {
         const p = t().payments.get(id);
         if (p)
@@ -208,6 +289,15 @@ export class InMemoryStore implements Store {
         clone([...t().refunds.values()].find((r) => r.pspReference === psp) ?? null),
       listRefunds: async (bookingId) =>
         [...t().refunds.values()].filter((r) => r.bookingId === bookingId).map(clone),
+      listRefundsByBookings: async (ids) =>
+        [...t().refunds.values()].filter((r) => ids.includes(r.bookingId)).map(clone),
+      findRefund: async (id) => clone(t().refunds.get(id) ?? null),
+      listRefundsByStatus: async (statuses, cursor, limit) =>
+        page(
+          [...t().refunds.values()].filter((r) => statuses.includes(r.status)),
+          cursor,
+          limit,
+        ),
       updateRefund: async (id, patch) => {
         const r = t().refunds.get(id);
         if (r) t().refunds.set(id, { ...r, ...clone(patch) });
@@ -216,6 +306,14 @@ export class InMemoryStore implements Store {
       findCancellation: async (id) => clone(t().cancellations.get(id) ?? null),
       listCancellations: async (bookingId) =>
         [...t().cancellations.values()].filter((c) => c.bookingId === bookingId).map(clone),
+      listCancellationsByStatus: async (statuses, type, cursor, limit) =>
+        page(
+          [...t().cancellations.values()].filter(
+            (c) => statuses.includes(c.status) && (!type || c.type === type),
+          ),
+          cursor,
+          limit,
+        ),
       updateCancellation: async (id, patch) => {
         const c = t().cancellations.get(id);
         if (c) t().cancellations.set(id, { ...c, ...clone(patch) });
@@ -257,6 +355,12 @@ export class InMemoryStore implements Store {
       },
       listOutbox: async (aggregateId) =>
         [...t().outbox.values()].filter((e) => e.aggregateId === aggregateId).map(clone),
+      listDeadOutbox: async (limit) =>
+        [...t().outbox.values()]
+          .filter((e) => e.status === 'DEAD')
+          .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+          .slice(0, limit)
+          .map(clone),
       requeueStuckOutbox: async (olderThan, now) => {
         let n = 0;
         for (const e of t().outbox.values()) {
