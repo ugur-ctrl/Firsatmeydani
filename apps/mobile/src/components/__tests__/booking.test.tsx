@@ -126,6 +126,44 @@ describe('BookingHeadline (isConfirmed kuralı)', () => {
   });
 });
 
+describe('BookingHeadline — iptal sonrası iade', () => {
+  const afterCancel = (o: Partial<Booking>) =>
+    booking({
+      timeline: [
+        { status: 'FULFILLED', at: '2026-12-18T10:02:00.000Z' },
+        { status: 'CANCELLATION_REQUESTED', at: '2026-12-18T10:03:00.000Z' },
+      ],
+      ...o,
+    });
+
+  it('kısmi iade: "rezervasyon yapılamadı" denmez, iptal ve kısmi iade söylenir', async () => {
+    await render(
+      <BookingHeadline
+        booking={afterCancel({ status: 'REFUNDED', paymentStatus: 'PARTIALLY_REFUNDED' })}
+      />,
+    );
+    expect(screen.getByTestId('rezervasyon-durum-mesaji')).toHaveTextContent(
+      tr.bookingStatus.headlineAfterCancel.PARTIALLY_REFUNDED,
+    );
+  });
+
+  it('tam iade: iptal edildi ve tutarın tamamı iade edildi', async () => {
+    await render(
+      <BookingHeadline booking={afterCancel({ status: 'REFUNDED', paymentStatus: 'REFUNDED' })} />,
+    );
+    expect(screen.getByTestId('rezervasyon-durum-mesaji')).toHaveTextContent(
+      tr.bookingStatus.headlineAfterCancel.REFUNDED,
+    );
+  });
+
+  it('iptal talebi yoksa REFUNDED = rezervasyon yapılamadı', async () => {
+    await render(<BookingHeadline booking={booking({ status: 'REFUNDED' })} />);
+    expect(screen.getByTestId('rezervasyon-durum-mesaji')).toHaveTextContent(
+      tr.bookingStatus.headline.REFUNDED!,
+    );
+  });
+});
+
 describe('Timeline', () => {
   it('olayları sırayla Türkçe etiket ve TR saatiyle listeler', async () => {
     await render(<Timeline booking={booking()} />);

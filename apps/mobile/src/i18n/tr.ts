@@ -512,6 +512,16 @@ export const tr = {
       REQUIRES_MANUAL_REVIEW:
         'Rezervasyonunuz ekibimizce inceleniyor; henüz kesin değil. Sonucu burada ve e-postayla bildireceğiz.',
     } as Partial<Record<BookingStatus, string>>,
+    /** İptal talebinden sonra gelen iade durumları (headline.REFUNDED "rezervasyon yapılamadı" der; burada yanlış olur). */
+    headlineAfterCancel: {
+      VOID_OR_REFUND_PENDING:
+        'Rezervasyonunuz iptal edildi. İade işleniyor; tamamlandığında burada göreceksiniz.',
+      REFUNDED: 'Rezervasyonunuz iptal edildi ve tutarın tamamı iade edildi.',
+      PARTIALLY_REFUNDED:
+        'Rezervasyonunuz iptal edildi. Tarife koşullarına göre tutarın bir kısmı iade edildi.',
+      REQUIRES_MANUAL_REVIEW:
+        'İptal talebiniz sağlayıcıda tamamlanamadı; ekibimiz inceliyor. Sonucu burada ve e-postayla bildireceğiz.',
+    },
     confirmedTitle: 'Rezervasyonunuz kesinleşti',
     confirmedCode: (ref: string | null | undefined) => `Rezervasyon kodu (PNR/voucher): ${ref}`,
     confirmedBadge: 'Kesin rezervasyon',

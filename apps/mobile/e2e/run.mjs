@@ -253,8 +253,10 @@ async function run(width, label, date) {
       await shot('iptal-talebi-alindi');
       await page.getByRole('button', { name: 'Rezervasyon durumuna dön' }).click();
       await byId('rezervasyon-durumu').waitFor();
+      // Sonuç: iade/iptal; ya da sağlayıcı iptali başarısızsa (realistic profilde ~%2) manuel inceleme.
+      // Üçü de sözleşmede geçerli son durumlardır; hiçbirinde "kesinleşti" gösterilmemeli.
       await page.waitForFunction(
-        () => /İade edildi|İptal edildi/.test(document.body.innerText),
+        () => /İade edildi|İptal edildi|Ekibimiz inceliyor/.test(document.body.innerText),
         null,
         { timeout: 30000 },
       );
