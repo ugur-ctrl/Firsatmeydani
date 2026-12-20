@@ -230,6 +230,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/mfa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Personel için TOTP kurulumunu başlat
+         * @description Yalnız personel rolleri (SUPPORT, OPERATIONS, FINANCE, ADMIN). RFC 6238 TOTP (SHA-1, 30 sn, 6 hane).
+         *     Dönen gizli anahtar yalnız bu yanıtta gösterilir; `activateMfa` ile doğrulanana kadar etkin değildir.
+         *     Müşteri hesabında `403 FORBIDDEN`, zaten etkinse `409 MFA_ALREADY_ENABLED`.
+         */
+        post: operations["startMfaSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TOTP kurulumunu ilk kodla etkinleştir
+         * @description Başarılıysa 10 adet tek kullanımlık kurtarma kodu (yalnız bu yanıtta, sunucuda özet olarak saklanır) ve
+         *     MFA ile doğrulanmış yeni jetonlar döner; kullanıcının diğer oturumları kapatılır.
+         *     Hatalı kod `401 MFA_INVALID_CODE`, kurulum başlatılmamışsa `409 MFA_SETUP_NOT_STARTED`.
+         */
+        post: operations["activateMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oturumu TOTP veya kurtarma koduyla doğrula (adım yükseltme)
+         * @description Personel girişinden sonra (`mfaStatus: VERIFICATION_REQUIRED`) çağrılır. Başarılıysa `/admin` uçlarına
+         *     erişebilen yeni jeton çifti döner. Aynı TOTP kodu ikinci kez kabul edilmez; kurtarma kodu tek kullanımlıktır.
+         *     Hatalı kod `401 MFA_INVALID_CODE`, MFA kurulmamışsa `409 MFA_NOT_ENABLED`.
+         */
+        post: operations["verifyMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kurtarma kodlarını yenile (eskiler geçersiz olur)
+         * @description MFA ile doğrulanmış personel oturumu gerekir (aksi halde `403 MFA_REQUIRED`).
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -364,7 +450,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Rezervasyonun iptal/değişiklik talepleri (yeniden eskiye) */
+        get: operations["listCancellationRequests"];
         put?: never;
         /**
          * İptal veya değişiklik talebi
@@ -374,6 +461,27 @@ export interface paths {
          *     CHANGE: yalnız kesinleşmiş rezervasyonda, operasyon incelemesine düşer (`IN_REVIEW`). Uygun değilse `409 CANCELLATION_NOT_ALLOWED`.
          */
         post: operations["requestCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookings/{bookingId}/cancellation-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * İptal edilirse tahmini iade tutarı ve koşul özeti (talep oluşturmaz)
+         * @description İptal onay ekranı için. `estimatedRefund` mock kurallarla tahminidir; kesin tutar sağlayıcı yanıtına göre
+         *     belirlenir. İptal bu durumda mümkün değilse `cancellable: false` ve nedeni `policySummary` içinde döner.
+         */
+        get: operations["getCancellationQuote"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -424,6 +532,286 @@ export interface paths {
          *     Oturum kapanmış veya süresi dolmuşsa yeni olay üretilmez (`409`, HTML).
          */
         post: operations["sandboxCheckoutComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rezervasyon arama ve listeleme (personel)
+         * @description Roller: SUPPORT, OPERATIONS, FINANCE, ADMIN. `q`: işlem no (`bk_…`), iletişim e-postası (tam eşleşme,
+         *     kör indeksle aranır) veya sağlayıcı rezervasyon kodu (PNR/voucher). Listede iletişim e-postası her rol için
+         *     maskelidir; açık kişisel veri yalnız detayda ve yetkili rollerde gösterilir.
+         */
+        get: operations["adminSearchBookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rezervasyon detayı, ödeme/iade/talep/outbox kayıtları ve denetim izi
+         * @description Roller: SUPPORT, OPERATIONS, FINANCE, ADMIN. `pii.access`: SUPPORT ve ADMIN için `FULL` (görüntüleme
+         *     `PII_VIEWED` olarak denetlenir), OPERATIONS ve FINANCE için `MASKED` (ad, iletişim, kimlik/pasaport maskeli;
+         *     doğum tarihi gösterilmez).
+         */
+        get: operations["adminGetBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/manual-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manuel inceleme kuyruğu (REQUIRES_MANUAL_REVIEW) ve kalıcı başarısız outbox olayları
+         * @description Roller SUPPORT, OPERATIONS, ADMIN.
+         */
+        get: operations["adminManualReviewQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/bookings/{bookingId}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manuel incelemedeki rezervasyonu personel geçişiyle sonuçlandır
+         * @description Roller OPERATIONS, ADMIN. Yalnız `REQUIRES_MANUAL_REVIEW` durumundan, durum makinesinin personele açık
+         *     (staffOnly) geçişleri. Gerekçe zorunludur (en az 10 karakter) ve denetim izine yazılır.
+         *     Kurallar: `CONFIRMED` için `providerReference` zorunlu ve bloke/tahsil edilmiş ödeme gerekir
+         *     (`409 PAYMENT_NOT_HELD`); `CAPTURED`/`FULFILLED` için asıl ödeme tahsil edilmiş olmalı;
+         *     `VOID_OR_REFUND_PENDING` telafiyi (iptal/iade) kuyruğa alır (`409 NOTHING_TO_COMPENSATE`);
+         *     `REFUNDED`/`CANCELLED`/`FAILED` para hâlâ tutuluyorsa reddedilir (`409 MONEY_STILL_HELD`).
+         *     Uygun olmayan geçiş `409 INVALID_BOOKING_STATE`, sürüm uyuşmazlığı `409 BOOKING_VERSION_CONFLICT`.
+         */
+        post: operations["adminResolveBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/bookings/{bookingId}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Personel iade talebi (FINANCE onayına düşer)
+         * @description Roller SUPPORT, OPERATIONS, ADMIN. Talep `AWAITING_APPROVAL` durumunda oluşur; tutar tahsil edilip henüz
+         *     iade edilmemiş tutarı aşamaz (`422 REFUND_EXCEEDS_CAPTURED`). Para hareketi yalnız onaydan sonra,
+         *     sandbox ödeme adapteri üzerinden başlar. Rezervasyon durumu uygun değilse `409 INVALID_BOOKING_STATE`,
+         *     tahsil edilmiş ödeme yoksa `409 PAYMENT_NOT_CAPTURED`.
+         */
+        post: operations["adminRequestRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * İade kuyruğu
+         * @description Roller OPERATIONS, FINANCE, ADMIN. Varsayılan filtre `AWAITING_APPROVAL,PENDING,FAILED`.
+         */
+        get: operations["adminListRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/refunds/{refundId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İadeyi onayla (dört göz)
+         * @description Roller FINANCE, ADMIN. Talebi açan kişi onaylayamaz (`403 FOUR_EYES_REQUIRED`). Onayla iade `PENDING` olur
+         *     ve sandbox ödeme adapterine iletilir. Bekleyen talep değilse `409 REFUND_NOT_AWAITING_APPROVAL`.
+         */
+        post: operations["adminApproveRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/refunds/{refundId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İadeyi reddet (dört göz)
+         * @description Roller FINANCE, ADMIN. Talebi açan kişi reddedemez (`403 FOUR_EYES_REQUIRED`).
+         */
+        post: operations["adminRejectRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cancellation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * İptal/değişiklik talepleri
+         * @description Roller SUPPORT, OPERATIONS, ADMIN. Varsayılan filtre açık talepler (`RECEIVED,IN_REVIEW,APPROVED`).
+         */
+        get: operations["adminListCancellationRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/cancellation-requests/{requestId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Talep kararı (onay, ret, tamamlama)
+         * @description Roller OPERATIONS, ADMIN. CHANGE: `IN_REVIEW` → `APPROVED`/`REJECTED`, `APPROVED` → `COMPLETED`.
+         *     CANCEL: sağlayıcı/iade akışı otomatik yürür; yalnız incelemeye düşmüş (`IN_REVIEW`) talepler `REJECTED`
+         *     veya (rezervasyon manuel çözüldükten sonra) `COMPLETED` yapılabilir. Uygun değilse `409 INVALID_REQUEST_STATE`.
+         *     Müşteriye `REQUEST_UPDATED` bildirimi (mock e-posta) yazılır.
+         */
+        post: operations["adminDecideCancellationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sağlayıcı durumu, devre kesici ve dayanıklılık ayrıntısı
+         * @description Roller SUPPORT, OPERATIONS, ADMIN. Tüm sağlayıcılar mock'tur.
+         */
+        get: operations["adminProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mutabakat raporu (sandbox ödeme kayıtları ↔ rezervasyonlar)
+         * @description Roller FINANCE, ADMIN. Dönem içinde oluşturulan rezervasyonların ödeme/iade kayıtlarını rezervasyon
+         *     durumlarıyla karşılaştırır ve uyuşmazlıkları listeler. Aralık en fazla 31 gün. Veriler sandbox'tır
+         *     (`mock: true`); gerçek ödeme kuruluşu mutabakat dosyası PSP seçimine bağlıdır.
+         */
+        get: operations["adminReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Denetim kaydı sorgusu (yalnız okunur)
+         * @description Yalnız ADMIN. Denetim kayıtları değiştirilemez ve silinemez (API'de ucu yoktur; veritabanında tetikleyiciyle
+         *     engellenir). Yeniden eskiye sıralı.
+         */
+        get: operations["adminAuditEvents"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -864,6 +1252,8 @@ export interface components {
             checkOut?: string;
             board?: components["schemas"]["Board"];
             providerId: string;
+            /** @description Sağlayıcı adı ve mock bayrağı (0.4.0; `providerId` geriye uyumluluk için korunur) */
+            provider?: components["schemas"]["ProviderRef"];
             displayPrice: components["schemas"]["Money"];
         };
         DealItem: {
@@ -955,8 +1345,10 @@ export interface components {
             detail?: string;
             /** @description Makine tarafından okunabilir hata kodu (ör. VALIDATION_ERROR, OFFER_NOT_FOUND) */
             code?: string;
-            /** @description İsteğin yolu */
+            /** @description İsteğin yolu ve istek kimliği, ör. `/v1/bookings/bk_…?requestId=…` */
             instance?: string;
+            /** @description `X-Request-Id` ile aynı; destek ve log eşleştirmesi için */
+            requestId?: string;
             /** @description Alan bazlı doğrulama hataları (VALIDATION_ERROR) */
             errors?: {
                 path: string;
@@ -972,6 +1364,7 @@ export interface components {
         RegisterRequest: {
             /** Format: email */
             email: string;
+            /** @description En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10) */
             password: string;
             fullName: string;
             phone?: string;
@@ -998,6 +1391,9 @@ export interface components {
             /** @description Erişim jetonu ömrü (saniye) */
             expiresIn: number;
             user: components["schemas"]["User"];
+            mfaStatus?: components["schemas"]["MfaStatus"];
+            /** @description Yalnız kurtarma koduyla `verifyMfa` yanıtında; kalan kullanılmamış kod sayısı */
+            recoveryCodesRemaining?: number;
         };
         /** @enum {string} */
         UserRole: "CUSTOMER" | "SUPPORT" | "OPERATIONS" | "FINANCE" | "ADMIN";
@@ -1008,6 +1404,8 @@ export interface components {
             fullName: string;
             phone?: string;
             roles: components["schemas"]["UserRole"][];
+            /** @description TOTP etkin mi (yalnız personel için anlamlı) */
+            mfaEnabled?: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1092,6 +1490,11 @@ export interface components {
             newTotal: components["schemas"]["Money"];
             /** Format: date-time */
             detectedAt: string;
+            /**
+             * Format: date-time
+             * @description Yeni fiyatın kabul edilebileceği son an (status PRICE_CHANGED iken); sonrasında rezervasyon düşer
+             */
+            expiresAt?: string;
         };
         BookingTimelineEntry: {
             status: components["schemas"]["BookingStatus"];
@@ -1181,6 +1584,341 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /**
+         * @description NOT_REQUIRED: müşteri hesabı. SETUP_REQUIRED: personel, TOTP kurulmamış (`/auth/mfa/setup`).
+         *     VERIFICATION_REQUIRED: personel, bu oturum doğrulanmamış (`/auth/mfa/verify`). VERIFIED: `/admin` erişimi açık.
+         * @enum {string}
+         */
+        MfaStatus: "NOT_REQUIRED" | "SETUP_REQUIRED" | "VERIFICATION_REQUIRED" | "VERIFIED";
+        MfaSetup: {
+            /** @description Base32 gizli anahtar (yalnız bu yanıtta) */
+            secret: string;
+            /** @description Doğrulayıcı uygulama için `otpauth://totp/...` adresi (QR) */
+            otpauthUri: string;
+        };
+        MfaCodeRequest: {
+            code: string;
+        };
+        MfaVerifyRequest: components["schemas"]["MfaCodeRequest"] | {
+            recoveryCode: string;
+        };
+        RecoveryCodes: {
+            recoveryCodes: string[];
+        };
+        MfaActivation: {
+            recoveryCodes: string[];
+            tokens: components["schemas"]["AuthTokens"];
+        };
+        CancellationRequestList: {
+            items: components["schemas"]["CancellationRequest"][];
+        };
+        CancellationQuote: {
+            bookingId: string;
+            /** Format: date-time */
+            quotedAt: string;
+            total: components["schemas"]["Money"];
+            cancellable: boolean;
+            /** @description Tahmini iade (mock kurallar); iptal mümkün değilse null */
+            estimatedRefund: components["schemas"]["Money"] | null;
+            /** @description Koşulun veya iptal edilememe nedeninin Türkçe özeti */
+            policySummary: string;
+        };
+        /** Format: date-time */
+        NullableDateTime: string | null;
+        AdminBooking: {
+            id: string;
+            status: components["schemas"]["BookingStatus"];
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /** @enum {string} */
+            paymentFlow: "AUTHORIZE_THEN_CAPTURE" | "CAPTURE_THEN_COMPENSATE";
+            /** @enum {string} */
+            productType: "FLIGHT" | "HOTEL";
+            provider: components["schemas"]["ProviderRef"];
+            providerReference: string | null;
+            total: components["schemas"]["Money"];
+            summary: string;
+            customer: {
+                /** @enum {string} */
+                kind: "USER" | "GUEST";
+                userId?: string;
+            };
+            /** @description Her rol için maskeli iletişim e-postası */
+            contactEmailMasked: string;
+            /** @description İyimser kilit sürümü (`expectedVersion`) */
+            version: number;
+            expiresAt: components["schemas"]["NullableDateTime"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminBookingList: {
+            items: components["schemas"]["AdminBooking"][];
+            nextCursor: string | null;
+        };
+        /** @description MASKED erişimde ad/soyad maskeli, kimlik/pasaport numarası kısmi, doğum tarihi yok. */
+        AdminPerson: {
+            /** @description Yolcu için ADT/CHD/INF, misafir için ADULT/CHILD */
+            type: string;
+            firstName: string;
+            lastName: string;
+            /** Format: date */
+            birthDate?: string;
+            nationalId?: string;
+            passport?: {
+                number: string;
+                /** Format: date */
+                expiryDate?: string;
+                issuingCountry?: string;
+            };
+        };
+        AdminPii: {
+            /**
+             * @description FULL yalnız SUPPORT ve ADMIN (görüntüleme `PII_VIEWED` olarak denetlenir)
+             * @enum {string}
+             */
+            access: "FULL" | "MASKED";
+            contact: {
+                email: string;
+                phone?: string;
+            };
+            travellers?: components["schemas"]["AdminPerson"][];
+            guests?: components["schemas"]["AdminPerson"][];
+        };
+        AdminTransition: {
+            from: components["schemas"]["BookingStatus"] | null;
+            to: components["schemas"]["BookingStatus"];
+            /** @description ör. SYSTEM, USER:usr_…, PSP, STAFF:usr_… */
+            actor: string;
+            reason: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        AdminPayment: {
+            id: string;
+            sessionId: string;
+            status: components["schemas"]["PaymentStatus"];
+            /** @description Rezervasyonun asıl ödemesi (çift ödemede ikincisi false) */
+            primary: boolean;
+            amount: components["schemas"]["Money"];
+            captured: components["schemas"]["Money"];
+            refunded: components["schemas"]["Money"];
+            pspReference: string | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description AWAITING_APPROVAL ve REJECTED yalnız personel iadelerinde (dört göz onayı).
+         * @enum {string}
+         */
+        RefundStatus: "AWAITING_APPROVAL" | "PENDING" | "SUCCEEDED" | "FAILED" | "REJECTED";
+        AdminRefund: {
+            id: string;
+            bookingId: string;
+            paymentId: string;
+            status: components["schemas"]["RefundStatus"];
+            amount: components["schemas"]["Money"];
+            reason: string;
+            pspReference: string | null;
+            /** @description Personel kimliği (sistem iadelerinde null) */
+            requestedBy: string | null;
+            decidedBy: string | null;
+            decidedAt: components["schemas"]["NullableDateTime"];
+            /** @description Personel notu (kişisel veri maskelenmiş) */
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminRefundList: {
+            items: components["schemas"]["AdminRefund"][];
+            nextCursor: string | null;
+        };
+        AdminCancellationRequest: {
+            id: string;
+            bookingId: string;
+            /** @enum {string} */
+            type: "CANCEL" | "CHANGE";
+            reason: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "IN_REVIEW" | "APPROVED" | "REJECTED" | "COMPLETED";
+            estimatedRefund: components["schemas"]["Money"] | null;
+            policySummary: string;
+            previousStatus: components["schemas"]["BookingStatus"] | null;
+            decidedBy: string | null;
+            decidedAt: components["schemas"]["NullableDateTime"];
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminCancellationRequestList: {
+            items: components["schemas"]["AdminCancellationRequest"][];
+            nextCursor: string | null;
+        };
+        AdminOutboxEvent: {
+            id: string;
+            topic: string;
+            /** @enum {string} */
+            status: "PENDING" | "PROCESSING" | "DONE" | "DEAD";
+            attempts: number;
+            maxAttempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            lastError: string | null;
+            /** @description Yalnız dead-letter listesinde (rezervasyon kimliği) */
+            aggregateId?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminNotification: {
+            id: string;
+            template: string;
+            subject: string;
+            recipientMasked: string;
+            /** @constant */
+            mock: true;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AuditEvent: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            actorType: "USER" | "GUEST" | "SYSTEM" | "PSP" | "STAFF";
+            actorId: string | null;
+            /** @description ör. BOOKING_STATUS_CHANGED, STAFF_RESOLUTION, PII_VIEWED */
+            action: string;
+            entityType: string;
+            entityId: string;
+            /** @description Kişisel veri içermez (maskeli) */
+            data: Record<string, never> | null;
+        };
+        AuditEventList: {
+            items: components["schemas"]["AuditEvent"][];
+            nextCursor: string | null;
+        };
+        AdminBookingDetail: {
+            booking: components["schemas"]["AdminBooking"];
+            /** @description Müşterinin gördüğü rezervasyon görünümü */
+            view: components["schemas"]["Booking"];
+            pii: components["schemas"]["AdminPii"];
+            transitions: components["schemas"]["AdminTransition"][];
+            /** @description `adminResolveBooking` ile seçilebilecek hedef durumlar (yalnız REQUIRES_MANUAL_REVIEW iken dolu) */
+            allowedResolutions: components["schemas"]["BookingStatus"][];
+            payments: components["schemas"]["AdminPayment"][];
+            refunds: components["schemas"]["AdminRefund"][];
+            cancellations: components["schemas"]["AdminCancellationRequest"][];
+            outbox: components["schemas"]["AdminOutboxEvent"][];
+            notifications: components["schemas"]["AdminNotification"][];
+            audit: components["schemas"]["AuditEvent"][];
+        };
+        ManualReviewQueue: {
+            items: {
+                booking: components["schemas"]["AdminBooking"];
+                /** @description İncelemeye düşme nedeni (makine kodu) */
+                reason: string | null;
+                /** Format: date-time */
+                since: string;
+                allowedResolutions: components["schemas"]["BookingStatus"][];
+            }[];
+            nextCursor: string | null;
+            /** @description Tüm denemeleri tükenmiş outbox olayları (en fazla 50) */
+            deadLetters: components["schemas"]["AdminOutboxEvent"][];
+        };
+        /** @description Zorunlu personel gerekçesi; denetim izine yazılır (kişisel veri maskelenir). */
+        StaffReason: string;
+        ResolveBookingRequest: {
+            /** @enum {string} */
+            toStatus: "CONFIRMED" | "CAPTURED" | "FULFILLED" | "VOID_OR_REFUND_PENDING" | "REFUNDED" | "CANCELLED" | "FAILED";
+            reason: components["schemas"]["StaffReason"];
+            /** @description CONFIRMED için zorunlu (sağlayıcıda doğrulanmış PNR/voucher) */
+            providerReference?: string;
+            /** @description Personelin gördüğü `AdminBooking.version`; eşleşmezse 409 BOOKING_VERSION_CONFLICT */
+            expectedVersion?: number;
+        };
+        StaffRefundRequest: {
+            amount: components["schemas"]["Money"];
+            /** @enum {string} */
+            reasonCode: "GOODWILL" | "PROVIDER_REFUND" | "SERVICE_FAILURE" | "OTHER";
+            note: components["schemas"]["StaffReason"];
+        };
+        StaffNoteRequest: {
+            note: components["schemas"]["StaffReason"];
+        };
+        CancellationDecisionRequest: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT" | "COMPLETE";
+            note: components["schemas"]["StaffReason"];
+        };
+        AdminProvidersResponse: {
+            /** Format: date-time */
+            checkedAt: string;
+            /** @constant */
+            mock: true;
+            providers: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                type: "FLIGHT" | "HOTEL";
+                mock: boolean;
+                /** @enum {string} */
+                status: "up" | "degraded" | "down" | "unknown";
+                latencyMs: number | null;
+                errorCode: string | null;
+                /** @enum {string} */
+                circuit: "CLOSED" | "OPEN" | "HALF_OPEN";
+                capabilities: {
+                    supported: components["schemas"]["Capability"][];
+                    unsupported: components["schemas"]["Capability"][];
+                };
+                resilience: {
+                    consecutiveFailures: number;
+                    rateLimitTokens: number;
+                };
+            }[];
+        };
+        ReconciliationMismatch: {
+            /** @enum {string} */
+            kind: "CAPTURED_ON_CLOSED_BOOKING" | "AUTHORIZATION_OPEN_ON_CLOSED_BOOKING" | "BOOKING_PAID_WITHOUT_CAPTURE" | "AMOUNT_MISMATCH" | "DUPLICATE_PAYMENT_HELD" | "REFUND_FAILED" | "REFUND_STUCK";
+            /** @enum {string} */
+            severity: "HIGH" | "MEDIUM";
+            bookingId: string;
+            bookingStatus: components["schemas"]["BookingStatus"];
+            paymentId: string | null;
+            refundId: string | null;
+            detail: string;
+        };
+        ReconciliationReport: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description 5000 rezervasyon sınırına ulaşıldıysa true */
+            truncated: boolean;
+            /** @constant */
+            mock: true;
+            totals: {
+                bookings: number;
+                payments: number;
+                refunds: number;
+                captured: components["schemas"]["Money"];
+                refunded: components["schemas"]["Money"];
+                net: components["schemas"]["SignedMoney"];
+                authorizedOpen: components["schemas"]["Money"];
+            };
+            mismatches: components["schemas"]["ReconciliationMismatch"][];
+        };
         PaymentWebhookEvent: {
             eventId: string;
             /** @enum {string} */
@@ -1213,6 +1951,18 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description Personel erişimi reddedildi. `code`: `FORBIDDEN` (rol yetkisi yok) veya `MFA_REQUIRED`
+         *     (oturum MFA ile doğrulanmamış; `/auth/mfa/setup` ya da `/auth/mfa/verify`). Her ret denetim kaydına yazılır.
+         */
+        StaffForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Hiçbir sağlayıcı yanıt vermedi (code=ALL_PROVIDERS_FAILED; durumlar `providers` içinde) */
         AllProvidersFailed: {
             headers: {
@@ -1234,6 +1984,9 @@ export interface components {
         Limit: number;
         /** @description Kanonik teklif kimliği (uçuş `fo_`, oda `ro_`). */
         OfferId: string;
+        AdminLimit: number;
+        RefundId: string;
+        RequestId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1584,6 +2337,112 @@ export interface operations {
             422: components["responses"]["ValidationProblem"];
         };
     };
+    startMfaSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kurulum bilgisi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaSetup"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    activateMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description MFA etkin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaActivation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    verifyMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Doğrulanmış oturum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokens"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Yeni kurtarma kodları (yalnız bu yanıtta) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -1795,6 +2654,30 @@ export interface operations {
             422: components["responses"]["ValidationProblem"];
         };
     };
+    listCancellationRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Talepler */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     requestCancellation: {
         parameters: {
             query?: never;
@@ -1829,6 +2712,30 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
+        };
+    };
+    getCancellationQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İptal teklifi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationQuote"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     sandboxPaymentWebhook: {
@@ -1917,6 +2824,394 @@ export interface operations {
                     "text/html": string;
                 };
             };
+        };
+    };
+    adminSearchBookings: {
+        parameters: {
+            query?: {
+                /** @description Virgülle ayrılmış durumlar (ör. `REQUIRES_MANUAL_REVIEW,BOOKING_FAILED`) */
+                status?: string;
+                productType?: "FLIGHT" | "HOTEL";
+                q?: string;
+                createdFrom?: string;
+                createdTo?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["AdminLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rezervasyonlar (yeniden eskiye) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBookingList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminGetBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBookingDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminManualReviewQueue: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["AdminLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kuyruk (yeniden eskiye) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualReviewQueue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminResolveBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Güncel detay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBookingDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminRequestRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: components["parameters"]["BookingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description İade talebi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefund"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminListRefunds: {
+        parameters: {
+            query?: {
+                /** @description Virgülle ayrılmış iade durumları */
+                status?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["AdminLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İadeler */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefundList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminApproveRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refundId: components["parameters"]["RefundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description İade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefund"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminRejectRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refundId: components["parameters"]["RefundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description İade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefund"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminListCancellationRequests: {
+        parameters: {
+            query?: {
+                /** @description Virgülle ayrılmış talep durumları */
+                status?: string;
+                type?: "CANCEL" | "CHANGE";
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["AdminLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Talepler */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCancellationRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminDecideCancellationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Güncel talep */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCancellationRequest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sağlayıcılar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProvidersResponse"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminReconciliation: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rapor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationReport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminAuditEvents: {
+        parameters: {
+            query?: {
+                entityType?: "booking" | "user" | "refund" | "cancellation" | "outbox" | "admin";
+                entityId?: string;
+                actorId?: string;
+                action?: string;
+                from?: string;
+                to?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["AdminLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Denetim kayıtları */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
         };
     };
 }
