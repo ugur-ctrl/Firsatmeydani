@@ -62,7 +62,7 @@ Aşama 1'de giderilen bulgu: `zod` < 4.6.6 yüksek önem dereceli açık (GHSA-m
 
 | Madde                                         | Durum   | Not                                                                                                |
 | --------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| V2.1.1 parola ≥ 12 karakter                   | Kısmi   | Şu an ≥ 10; 12'ye çıkarma Aşama 5 kararı (sözleşmede `minLength: 10`)                              |
+| V2.1.1 parola ≥ 12 karakter                   | Kısmi   | ≥ 10 (Uğur kararı, ASVS önerisi 12); bkz. Aşama 5 bölümü                                           |
 | V2.1.7 sızmış parola denetimi                 | Açık    | HIBP benzeri kontrol yok (dış servis gerektirir)                                                   |
 | V2.2.1 kaba kuvvet koruması                   | Var     | IP + e-posta başına hız sınırı                                                                     |
 | V2.4.1 güçlü parola özeti                     | Var     | argon2id                                                                                           |
@@ -82,13 +82,60 @@ Aşama 1'de giderilen bulgu: `zod` < 4.6.6 yüksek önem dereceli açık (GHSA-m
 | V13.1.x/13.2.x API güvenliği                  | Var     | Tek OpenAPI sözleşmesi, RFC 9457 hatalar, ajv yanıt doğrulaması                                    |
 | V14.4.x güvenlik başlıkları                   | Kısmi   | Ödeme sayfasında CSP (`frame-ancestors 'none'`)/`Referrer-Policy`/`no-store`; genel helmet Aşama 5 |
 
-Açık konular (Aşama 5): yönetici MFA ve backoffice uçları (manuel mutabakat), ayrı işçi süreci, ters vekil arkasında
-`trust proxy` (hız sınırı için doğru istemci IP'si), sır yöneticisi/KMS, OpenTelemetry, gerçek e-posta gönderimi
-(şu an yalnız `mock: true` kayıt), PSP seçimi sonrası gerçek webhook imza şeması.
+Aşama 4'te açık bırakılan konuların durumu aşağıdaki Aşama 5 bölümündedir.
 
-Sonraki aşamalarda eklenecek: yönetici MFA, OpenTelemetry, KMS.
+## Aşama 5a — backoffice, personel MFA, gözlemlenebilirlik, sertleştirme
 
-Sonraki aşamalarda eklenecek: RBAC + yönetici MFA, PII şifreleme, rate limit, webhook HMAC, OWASP ASVS kontrol listesi, audit trail, OpenTelemetry.
+| Kontrol                      | Uygulama                                                                                                                                                                                                                          | Yer                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Personel MFA                 | TOTP (RFC 6238, SHA-1, 30 sn, 6 hane, ±1 adım). Sır AES-256-GCM ile şifreli (AAD `mfa:<kullanıcı>`). Aynı veya daha eski adımın kodu koşullu güncellemeyle reddedilir (tekrar kullanım yok)                                       | `identity/totp.ts`, `mfa.service.ts`                           |
+| Kurtarma kodları             | 10 adet, 80 bit, yalnız bir kez gösterilir; DB'de SHA-256 özeti, tek kullanımlık (koşullu `UPDATE … WHERE used_at IS NULL`); yenileme eskileri siler                                                                              | `mfa.service.ts`, `mfa_recovery_code`                          |
+| Backoffice erişimi           | `@StaffOnly(...)`: oturum + rol + JWT `amr` içinde `otp` + DB'de MFA etkin + hesap devre dışı değil. Rol her istekte DB'den okunur (rol geri alınınca jeton beklemeden 403). Ret `ADMIN_ACCESS_DENIED` olarak denetlenir          | `identity/auth.guard.ts`                                       |
+| Yetki matrisi                | Tek tablo `ADMIN_ROLES`; testler aynı tabloyla her rol × her ucu dener                                                                                                                                                            | `admin/admin.controller.ts`, `docs/YETKI_MATRISI.md`           |
+| Personel oturumu             | MFA etkinleştirmede tüm eski yenileme jetonları iptal; personel yenileme ömrü `STAFF_REFRESH_TTL_HOURS` (varsayılan 12 sa); MFA'sız jetonun yenilemesi MFA kazandırmaz                                                            | `auth.service.ts`                                              |
+| PII görünürlüğü              | Açık PII yalnız SUPPORT/ADMIN (detay ekranında, `PII_VIEWED` denetimi); OPERATIONS/FINANCE maskeli; listelerde herkes maskeli. E-posta araması HMAC kör indeksle (düz e-posta saklanmaz)                                          | `admin/admin.presenter.ts`, `common/security/pii-cipher.ts`    |
+| Personel işlemleri           | Durum çözümü, iade, talep kararı için zorunlu gerekçe (≥ 10 karakter, PII maskelenerek saklanır); iyimser kilit (`expectedVersion`); para tutulurken kapatma yok                                                                  | `admin/staff-resolution.service.ts`                            |
+| Dört göz                     | Personel iadesi `AWAITING_APPROVAL` → yalnız FINANCE/ADMIN onaylar; talep eden onaylayamaz (kod + DB `refund_four_eyes_chk`)                                                                                                      | `admin/admin-refunds.service.ts`, migration `20261219100000_…` |
+| Değiştirilemez denetim kaydı | `audit_event` için UPDATE/DELETE/TRUNCATE tetikleyiciyle reddedilir; silme yalnız aynı işlemde `firsatmeydani.audit_retention = on` ile (saklama süresi işi). API'de güncelleme/silme ucu yok. Her admin çağrısı `ADMIN_API_CALL` | migration `20261219100000_…`, `admin-audit.interceptor.ts`     |
+| Hız sınırı (admin)           | Kullanıcı başına: okuma 120/dk, yazma 30/dk, mutabakat 10/dk; MFA doğrulama 5/dk, kurulum 5/10 dk                                                                                                                                 | `admin.controller.ts`, `auth.controller.ts`                    |
+| Ters vekil                   | `TRUST_PROXY` (false / atlama sayısı / adres listesi); `true` güvensiz olduğu için reddedilir                                                                                                                                     | `bootstrap.ts`                                                 |
+| Güvenlik başlıkları          | helmet: CSP `default-src 'none'; frame-ancestors 'none'`, HSTS, `nosniff`, `Referrer-Policy: no-referrer`, CORP same-site, `x-powered-by` kapalı; `/v1/(auth\|me\|admin\|bookings)` için `Cache-Control: no-store`                | `bootstrap.ts`                                                 |
+| İstek kimliği                | `X-Request-Id` (geçerli istemci değeri korunur, yoksa UUID); her log satırında ve problem yanıtında (`requestId`, `instance`)                                                                                                     | `observability/request-context.ts`, `common/problem.ts`        |
+| Log                          | pino JSON; `authorization`, çerez, misafir jetonu, parola/jeton/sır alanları `[MASKELENDİ]`; mesajlarda e-posta/telefon/TCKN maskelenir; erişim logunda sorgu dizgisi yok                                                         | `observability/logger.ts`                                      |
+| OpenTelemetry                | Varsayılan kapalı (uç nokta yoksa SDK başlamaz). Açıkken: sorgu dizgisi span'e yazılmaz, SQL parametreleri kaydedilmez, sağlık uçları izlenmez                                                                                    | `observability/telemetry.ts`                                   |
+| Parola alt sınırı            | `PASSWORD_MIN_LENGTH` (10–64, varsayılan 10); **Uğur kararı: 10 karakter kalacak, ASVS önerisi 12**                                                                                                                               | `config/env.ts`, `auth.schemas.ts`                             |
+| Personel hesabı              | Yalnız CLI ile (geliştirme/test; üretimde çalışmaz), yalnız ayrılmış test alan adları; rastgele parola bir kez gösterilir                                                                                                         | `prisma/create-staff.ts`                                       |
+| Bağımlılıklar                | OpenTelemetry SDK, pino eklendi. `pnpm audit --audit-level high --prod` temiz. `@faker-js/faker` (yalnız geliştirme, redocly üzerinden) `>=10.5.0`'a zorlandı                                                                     | `pnpm-workspace.yaml`                                          |
+
+### OWASP ASVS 4.0.3 — Aşama 5a güncellemesi
+
+Seviye 1'de kalan maddeler ve Seviye 2'nin MFA/oturum maddeleri:
+
+| Madde                                        | Durum | Not                                                                                                            |
+| -------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------- |
+| V2.1.1 parola ≥ 12 karakter                  | Kısmi | Uğur kararı: alt sınır 10 (ASVS önerisi 12). Değer `PASSWORD_MIN_LENGTH` ile tek yerden yönetilir              |
+| V2.1.7 sızmış parola denetimi                | Açık  | Dış servis (k-anonim HIBP) gerektirir; karar bekliyor                                                          |
+| V2.5.x hesap kurtarma (müşteri)              | Açık  | Parola sıfırlama gerçek e-posta gönderimi gerektirir; e-posta sağlayıcısı seçilmedi                            |
+| V2.7/2.8 (L2) tek kullanımlık doğrulayıcılar | Var   | TOTP; zaman penceresi ±1 adım; tekrar kullanım engeli; hız sınırı                                              |
+| V2.8.4/2.8.5 (L2) TOTP tekrar kullanımı      | Var   | Son kabul edilen adım DB'de; aynı kod ikinci kez 401 (e2e testi)                                               |
+| V2.5.6/2.8.x (L2) kurtarma kodları           | Var   | Özetlenmiş, tek kullanımlık, yenilenebilir; kullanımı denetlenir                                               |
+| V3.3.1/3.3.2 (L2) oturum sonlandırma         | Var   | Çıkışta yenileme iptali; MFA etkinleştirmede tüm oturumlar iptal; devre dışı hesap jetonu anında 401           |
+| V3.3.4 (L2) etkin oturumları görme/kapatma   | Açık  | Personel için oturum listesi ekranı yok (Aşama 5b arayüzüyle değerlendirilecek)                                |
+| V3.7.1 (L2) hassas işlemde yeniden doğrulama | Kısmi | Admin uçları MFA'lı oturum ister; işlem başına adım yükseltme yok. Personel yenileme ömrü 12 saat              |
+| V4.1.5/4.3.1 (L2) yönetim arayüzü MFA        | Var   | Tüm `/v1/admin` uçları MFA'lı personel oturumu ister                                                           |
+| V4.2.2 (L2) CSRF                             | Var   | Taşıyıcı jeton (çerez yok)                                                                                     |
+| V7.1.3/7.2.x (L2) güvenlik olayları logu     | Var   | Giriş, MFA başarı/başarısızlık, yetki reddi, PII görüntüleme, personel işlemleri denetlenir                    |
+| V7.3.3/7.3.4 (L2) log bütünlüğü              | Kısmi | DB denetim kaydı değiştirilemez (tetikleyici); merkezi log toplama ve WORM saklama dağıtımda (RUNBOOK_DAGITIM) |
+| V8.1.1 (L2) önbellekte hassas veri           | Var   | Kimlik/rezervasyon/admin yanıtlarında `no-store`                                                               |
+| V9.1.x TLS                                   | Açık  | TLS sonlandırma dağıtımda (RUNBOOK_DAGITIM); kodda HSTS başlığı var                                            |
+| V14.4.x güvenlik başlıkları                  | Var   | helmet ile tüm yanıtlarda (yukarıdaki tablo)                                                                   |
+| V6.4.x anahtar yönetimi (KMS)                | Açık  | Sır yöneticisi/KMS hedef mimaride (RUNBOOK_DAGITIM); kodda sürümlü anahtar + rotasyon desteği var              |
+
+Bilinen sınırlar:
+
+- Kör indeks (e-posta araması) güncel PII anahtarından türetilir. PII anahtarı döndürülünce yeniden indeksleme işi gerekir (henüz yazılmadı; RUNBOOK_DAGITIM'de rotasyon adımı olarak geçer).
+- Mutabakat raporu sandbox kayıtlarına dayanır; gerçek PSP mutabakat dosyası PSP seçimine bağlı.
+- Gerçek e-posta gönderimi yok (bildirimler `mock: true` kayıt).
 
 ## Mobil/web uygulama (Aşama 3)
 

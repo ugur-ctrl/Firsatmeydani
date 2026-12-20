@@ -1,6 +1,6 @@
 # Yerel çalıştırma runbook'u
 
-Bu doküman **yalnız yerel geliştirme** içindir. Üretim dağıtımı Aşama 5'te ayrı runbook ile ve Uğur'un onayıyla yapılır.
+Bu doküman **yalnız yerel geliştirme** içindir. Hedef üretim mimarisi ve canlıya geçiş listesi `RUNBOOK_DAGITIM.md`'dedir; üretim dağıtımı Uğur'un onayı olmadan yapılmaz.
 
 ## İlk kurulum
 
@@ -28,7 +28,7 @@ Bu doküman **yalnız yerel geliştirme** içindir. Üretim dağıtımı Aşama 
 ## Sandbox ödeme denemesi
 
 Gerçek kart/para yoktur; ödeme sayfası yalnız "Ödeme başarılı / Reddedildi / 3DS başarısız" düğmeleri sunar.
-Migration'lar uygulanmış ve `pnpm dev:api` çalışıyor olmalı (`WORKERS_ENABLED=true` → BullMQ işçileri API sürecinde).
+Migration'lar uygulanmış ve `pnpm dev:api` çalışıyor olmalı (`RUN_WORKERS_IN_API=true` → BullMQ işçileri API sürecinde; `false` ise ayrıca `pnpm --filter @firsatmeydani/api worker`).
 
 ```bash
 API=http://localhost:3000/v1
@@ -55,8 +55,48 @@ Beklenen: `AWAITING_PAYMENT → PAYMENT_AUTHORIZED → BOOKING_PENDING → CONFI
 - `returnUrl` `PAYMENT_RETURN_URL_ALLOWLIST` öneklerinden biriyle başlamalı; aksi `422`.
 - Webhook'u elle göndermek için imza: `t=<unix>,v1=<hex(HMAC-SHA256(SANDBOX_WEBHOOK_SECRET, "<t>.<ham gövde>"))>`.
 - Takılan işler: `SELECT topic, status, attempts, last_error FROM outbox_event ORDER BY created_at DESC LIMIT 20;`
-  `DEAD` olaylar ve `REQUIRES_MANUAL_REVIEW` rezervasyonlar manuel mutabakat kuyruğudur (uçları Aşama 5).
+  `DEAD` olaylar ve `REQUIRES_MANUAL_REVIEW` rezervasyonlar manuel mutabakat kuyruğudur (`GET /v1/admin/manual-review`).
 - İptal: `POST $API/bookings/$ID/cancellation-requests` `{"type":"CANCEL","reason":"PLAN_CHANGED"}` (+ `Idempotency-Key`).
+
+## Ayrı işçi süreci
+
+Üretime benzer düzen: API yalnız outbox'a yazar, saga işlerini ayrı süreç yürütür.
+
+```bash
+RUN_WORKERS_IN_API=false pnpm dev:api          # 1. terminal
+pnpm --filter @firsatmeydani/api worker        # 2. terminal (HTTP dinlemez)
+# Konteynerle: docker compose --profile app up -d --build   (api + worker servisleri)
+```
+
+## Backoffice (personel) denemesi
+
+Personel hesabı yalnız CLI ile açılır (yalnız test alan adları); `/v1/admin` uçları TOTP doğrulaması ister.
+
+```bash
+set -a && . ./.env && set +a
+pnpm --filter @firsatmeydani/api staff:create --email ops1@example.test --role OPERATIONS --name "Test Operasyon"
+# Parolayı not edin (bir kez gösterilir). Giriş → mfaStatus: SETUP_REQUIRED
+T=$(curl -s $API/auth/login -H 'content-type: application/json' -d '{"email":"ops1@example.test","password":"<parola>"}' | jq -r .accessToken)
+curl -s -X POST $API/auth/mfa/setup -H "authorization: Bearer $T" | jq   # otpauthUri'yi doğrulayıcı uygulamaya ekleyin
+curl -s $API/auth/mfa/activate -H "authorization: Bearer $T" -H 'content-type: application/json' -d '{"code":"<6 hane>"}' | jq
+# Yanıttaki recoveryCodes'u saklayın; tokens.accessToken ile:
+curl -s "$API/admin/manual-review" -H "authorization: Bearer <tokens.accessToken>" | jq
+```
+
+Sonraki girişlerde `mfaStatus: VERIFICATION_REQUIRED` döner; `POST /v1/auth/mfa/verify` (`{"code":…}` veya
+`{"recoveryCode":…}`) MFA'lı jeton verir. Rol × uç tablosu: `docs/YETKI_MATRISI.md`.
+
+## Log ve izleme
+
+- Loglar JSON (pino), her satırda `requestId` (yanıt başlığı `X-Request-Id`). Düzey: `LOG_LEVEL`.
+- OpenTelemetry varsayılan kapalı. Yerel Jaeger ile:
+
+```bash
+docker compose --profile otel up -d otel                       # arayüz: http://localhost:16686
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm dev:api
+```
+
+İşiniz bitince `docker compose --profile otel stop otel`.
 
 ## Sık sorunlar
 
@@ -65,7 +105,7 @@ Beklenen: `AWAITING_PAYMENT → PAYMENT_AUTHORIZED → BOOKING_PENDING → CONFI
 - **`Geçersiz ortam yapılandırması`**: API eksik/yanlış env ile bilerek açılmaz; mesajdaki alanı düzelt.
 - **Arama 503 `ALL_PROVIDERS_FAILED`**: `MOCK_PROVIDER_PROFILE=chaos` ise beklenebilir; `realistic` veya `fast` kullanın.
 - **Fırsat vitrini boş**: tohum çalıştırılmamış ya da son 15 dk'da arama yapılmamış olabilir (vitrin yalnız teyitli fırsatları gösterir).
-- **Ödeme sonrası durum `BOOKING_PENDING`'de kalıyor**: `WORKERS_ENABLED=true` ve Redis ayakta mı? Mock sağlayıcı geç onay verebilir (`PROVIDER_POLL_INTERVAL_MS` aralıkla yoklanır).
+- **Ödeme sonrası durum `BOOKING_PENDING`'de kalıyor**: İşçi çalışıyor mu (`RUN_WORKERS_IN_API=true` ya da ayrı `worker` süreci) ve Redis ayakta mı? API ile işçinin `QUEUE_PREFIX` değeri aynı olmalı. Mock sağlayıcı geç onay verebilir (`PROVIDER_POLL_INTERVAL_MS` aralıkla yoklanır).
 - **`PROVIDER_MODE` / `PAYMENT_MODE` hatası**: Yalnız `mock` / `sandbox` kabul edilir. Bu bir güvenlik kapısıdır.
 
 ## Sıfırlama

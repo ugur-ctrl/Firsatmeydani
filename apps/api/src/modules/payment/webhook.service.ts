@@ -10,6 +10,7 @@ import { BookingSaga } from '../booking/saga/booking-saga';
 import { BookingTransitions, PSP } from '../booking/transitions';
 import { Repo, STORE, Store, txWithRetry } from '../store/store';
 import type { PaymentRow } from '../store/store.types';
+import { webhookEvents } from '../../observability/metrics';
 import { verifyWebhookSignature } from './webhook-signature';
 
 export const webhookEventSchema = z.object({
@@ -62,6 +63,7 @@ export class WebhookService {
     const check = verifyWebhookSignature(this.env.SANDBOX_WEBHOOK_SECRET, signature, raw, nowSec);
     if (!check.ok) {
       this.log.warn(`webhook imzası reddedildi: ${check.reason}`);
+      webhookEvents.add(1, { result: 'rejected' });
       throw new ProblemException(
         401,
         'WEBHOOK_SIGNATURE_INVALID',
@@ -73,9 +75,12 @@ export class WebhookService {
     try {
       parsed = webhookEventSchema.parse(JSON.parse(raw.toString()));
     } catch {
+      webhookEvents.add(1, { result: 'invalid_payload' });
       throw new ProblemException(400, 'INVALID_WEBHOOK_PAYLOAD', 'Webhook gövdesi geçersiz');
     }
-    return this.apply(parsed, sha256Hex(raw));
+    const result = await this.apply(parsed, sha256Hex(raw));
+    webhookEvents.add(1, { result: result.toLowerCase(), type: parsed.type });
+    return result;
   }
 
   private apply(event: WebhookEvent, payloadHash: string): Promise<string> {

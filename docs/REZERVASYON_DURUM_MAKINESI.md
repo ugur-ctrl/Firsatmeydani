@@ -141,9 +141,29 @@ provizyon akışında `captured` önce gelirse ödeme tahsil edilmiş sayılır 
 - 5 dk'dan uzun PROCESSING kalan olay yeniden kuyruğa alınır; adımlar tekrar çalıştırmaya dayanıklıdır
   (book için `bookAttemptedAt` koruması, PSP çağrılarında idempotency anahtarı, iade kimliği olay kimliğinden türetilir).
 - Taşıma: `BullOutboxDriver` (Redis/BullMQ kuyrukları `booking-saga`, `payments`, `compensation`, `notifications`;
-  aktarıcı `OUTBOX_POLL_MS`'de bir) API sürecinde; testlerde `SyncOutboxDriver.drain()`. Ayrı işçi süreci Aşama 5.
+  aktarıcı `OUTBOX_POLL_MS`'de bir). `RUN_WORKERS_IN_API=true` ise API sürecinde, `false` ise yalnız ayrı işçi
+  sürecinde (`src/worker.ts`; API outbox'a yazar). Kuyruk öneki `QUEUE_PREFIX`. Testlerde `SyncOutboxDriver.drain()`.
 - **Manuel mutabakat kuyruğu:** `status = REQUIRES_MANUAL_REVIEW` rezervasyonlar + `AuditEvent` (`MANUAL_REVIEW_NEEDED`,
-  `OUTBOX_DEAD_LETTER`) + `outbox_event.status = 'DEAD'`. Çözüm geçişleri `staffOnly`; uçları Aşama 5 backoffice'te.
+  `OUTBOX_DEAD_LETTER`) + `outbox_event.status = 'DEAD'`. Backoffice: `GET /v1/admin/manual-review`.
+
+## Personel çözümü ve iade onayı (Aşama 5a)
+
+`POST /v1/admin/bookings/{id}/resolution` (OPERATIONS, ADMIN; MFA'lı oturum) `staffOnly` kenarları zorunlu gerekçe
+ile işletir. Geçiş aktörü `STAFF:<kullanıcı>`, gerekçe (PII maskeli) `STAFF_RESOLUTION` denetim kaydında; müşteri
+zaman çizelgesinde standart not görünür. Para güvenliği kuralları:
+
+| Hedef                               | Koşul                                                                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `CONFIRMED`                         | Sağlayıcıda doğrulanmış PNR/voucher (`providerReference`) + provizyonu/tahsilatı duran ödeme; ardından normal tahsilat adımı |
+| `CAPTURED` / `FULFILLED`            | PNR var ve asıl ödeme gerçekten tahsil edilmiş                                                                               |
+| `VOID_OR_REFUND_PENDING`            | Tutulan para var; telafi (provizyon iptali veya iade) outbox'a yazılır → `REFUNDED`                                          |
+| `REFUNDED` / `CANCELLED` / `FAILED` | Ödeme kuruluşunda tutulan/bekleyen para yok (aksi `409 MONEY_STILL_HELD`)                                                    |
+
+İyimser kilit: istek `expectedVersion` taşırsa ve rezervasyon değişmişse `409 BOOKING_VERSION_CONFLICT`.
+
+Personel iadesi (iyi niyet, hizmet aksaması vb.): `AWAITING_APPROVAL` → FINANCE/ADMIN onayı (talep eden onaylayamaz,
+`refund_four_eyes_chk`) → `PENDING` + `payment.compensate` outbox olayı → sandbox iade → `SUCCEEDED`/`FAILED`.
+Ret `REJECTED` (para hareketi yok). Kısmi iade rezervasyon durumunu değiştirmez.
 
 ## Test kapsamı
 
@@ -152,3 +172,5 @@ başarı (iki ödeme kipi), fiyat değişimi + onay + PRICE_CHANGED_AGAIN, 15 dk
 zaman aşımı (reprice ve book), çift/sıra dışı webhook, geçersiz/eskimiş imza, çift ödeme (aynı/farklı anahtar), eşzamanlı
 anahtar, başarısız booking → void/iade, tahsilat hatası → dead-letter, geç onay (başarılı ve zaman aşımı), süre dolması +
 geç provizyon, iptal/iade (senkron ve webhook'lu), izinsiz geçiş, IDOR, PII'nin DB'de şifreli olduğu, CHECK kısıtı.
+Aşama 5a: `admin.e2e.spec.ts` (personel çözümü, gerekçe zorunluluğu, dört göz iade, talep kararları, mutabakat),
+`worker.integration.spec.ts` (ayrı işçi süreciyle uçtan uca saga), denetim kaydı değiştirilemezliği.
