@@ -125,6 +125,7 @@ export class BookingService {
       summary: bookingSummary(offer, hotelName),
       piiCipher: this.pii.encryptJson(pii, `booking:${id}`),
       piiKeyVersion: this.pii.currentVersion,
+      contactEmailHash: this.pii.blindIndex(input.contact.email),
       expiresAt: null,
       version: 0,
       createdAt: now,
@@ -392,6 +393,9 @@ export class BookingService {
       currency: booking.currency,
       policySummary: estimate.policy,
       previousStatus: booking.status,
+      decidedBy: null,
+      decidedAt: null,
+      decisionNote: null,
       createdAt: now,
       updatedAt: now,
     };

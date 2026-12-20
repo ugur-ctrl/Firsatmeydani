@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 export const PII_CIPHER = Symbol('PII_CIPHER');
 
@@ -45,6 +45,17 @@ export class PiiCipher {
       decipher.update(Buffer.from(ct, 'base64url')),
       decipher.final(),
     ]).toString('utf8');
+  }
+
+  /**
+   * Kör indeks (aranabilir özet): HMAC-SHA256(HKDF(güncel anahtar, "blind-index"), normalize değer).
+   * Anahtar rotasyonunda indeksler yeniden hesaplanmalıdır (bkz. docs/RUNBOOK_DAGITIM.md).
+   */
+  blindIndex(value: string): string {
+    const key = Buffer.from(
+      hkdfSync('sha256', this.keys.get(this.currentVersion)!, Buffer.alloc(0), 'blind-index', 32),
+    );
+    return createHmac('sha256', key).update(value.trim().toLowerCase(), 'utf8').digest('hex');
   }
 
   encryptJson(value: unknown, aad: string): string {

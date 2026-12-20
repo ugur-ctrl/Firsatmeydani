@@ -285,8 +285,18 @@ model User {
   kvkkConsentAt    DateTime       @map("kvkk_consent_at") @db.Timestamptz(3)
   createdAt        DateTime       @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime       @map("updated_at") @db.Timestamptz(3)
+  /// TOTP (RFC 6238) sırrı, şifreli. Personel rollerinde zorunlu.
+  mfaSecretCipher  String?        @map("mfa_secret_cipher") @db.Text
+  /// Kurulumu tamamlanmamış (henüz doğrulanmamış) TOTP sırrı, şifreli.
+  mfaPendingCipher String?        @map("mfa_pending_cipher") @db.Text
+  mfaEnabledAt     DateTime?      @map("mfa_enabled_at") @db.Timestamptz(3)
+  /// Son kabul edilen TOTP zaman adımı (aynı kodun tekrar kullanımını engeller).
+  mfaLastStep      Int?           @map("mfa_last_step")
+  /// Hesap devre dışı (personel ayrılışı vb.); giriş ve yenileme reddedilir.
+  disabledAt       DateTime?      @map("disabled_at") @db.Timestamptz(3)
   refreshTokens    RefreshToken[]
   bookings         Booking[]
+  recoveryCodes    MfaRecoveryCode[]
 
   @@map("app_user")
 }
@@ -302,11 +312,26 @@ model RefreshToken {
   usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
   revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
   replacedById String?   @map("replaced_by_id") @db.VarChar(40)
+  /// Bu jeton ailesi MFA ile doğrulanmış oturuma ait mi (yenilemede korunur).
+  mfa          Boolean   @default(false)
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([familyId])
   @@index([userId])
   @@map("refresh_token")
+}
+
+/// MFA kurtarma kodu: yalnız SHA-256 özeti (kodlar 80 bit rastgele), tek kullanımlık.
+model MfaRecoveryCode {
+  id        String    @id @db.VarChar(40)
+  userId    String    @map("user_id") @db.VarChar(40)
+  codeHash  String    @unique @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_code")
 }
 
 model Booking {
@@ -342,6 +367,8 @@ model Booking {
   /// { contact, travellers?, guests? } şifreli.
   piiCipher          String                @map("pii_cipher") @db.Text
   piiKeyVersion      Int                   @map("pii_key_version")
+  /// İletişim e-postasının kör indeksi (HMAC-SHA256, PII anahtarından türetilmiş): personel araması için.
+  contactEmailHash   String?               @map("contact_email_hash") @db.Char(64)
   expiresAt          DateTime?             @map("expires_at") @db.Timestamptz(3)
   /// İyimser kilit.
   version            Int                   @default(0)
@@ -356,6 +383,10 @@ model Booking {
 
   @@index([userId, createdAt])
   @@index([status, expiresAt])
+  @@index([status, createdAt])
+  @@index([contactEmailHash])
+  @@index([providerReference])
+  @@index([createdAt])
   @@map("booking")
 }
 
@@ -387,6 +418,9 @@ model AuditEvent {
   data       Json?
 
   @@index([entityType, entityId, at])
+  @@index([at])
+  @@index([actorId, at])
+  @@index([action, at])
   @@map("audit_event")
 }
 
@@ -427,6 +461,7 @@ model Payment {
   refunds       Refund[]
 
   @@index([bookingId])
+  @@index([createdAt])
   @@map("payment")
 }
 
@@ -439,12 +474,18 @@ model Refund {
   status       String   @db.VarChar(16)
   reason       String   @db.VarChar(64)
   pspReference String?  @unique @map("psp_reference") @db.VarChar(128)
+  /// Personel iadesi: talep eden, karar veren (dört göz), karar zamanı ve maskelenmiş not.
+  requestedBy  String?   @map("requested_by") @db.VarChar(64)
+  decidedBy    String?   @map("decided_by") @db.VarChar(64)
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+  note         String?   @db.VarChar(500)
   createdAt    DateTime @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @map("updated_at") @db.Timestamptz(3)
   booking      Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   payment      Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
+  @@index([status, createdAt])
   @@map("refund")
 }
 
@@ -460,11 +501,16 @@ model CancellationRequest {
   currency             String         @db.Char(3)
   policySummary        String         @map("policy_summary") @db.VarChar(500)
   previousStatus       BookingStatus? @map("previous_status")
+  /// Personel kararı (değişiklik talepleri): karar veren, zaman, maskelenmiş not.
+  decidedBy            String?        @map("decided_by") @db.VarChar(64)
+  decidedAt            DateTime?      @map("decided_at") @db.Timestamptz(3)
+  decisionNote         String?        @map("decision_note") @db.VarChar(500)
   createdAt            DateTime       @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime       @map("updated_at") @db.Timestamptz(3)
   booking              Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
+  @@index([status, createdAt])
   @@map("cancellation_request")
 }
 

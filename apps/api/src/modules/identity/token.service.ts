@@ -26,7 +26,7 @@ export class TokenService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  issueAccess(userId: string, roles: UserRole[]): Promise<string> {
+  issueAccess(userId: string, roles: UserRole[], mfa = false): Promise<string> {
     const iat = Math.floor(this.clock.now().getTime() / 1000);
     return Promise.resolve(
       signJwt(this.env.JWT_SECRET, {
@@ -37,6 +37,8 @@ export class TokenService {
         exp: iat + ACCESS_TOKEN_TTL_SEC,
         jti: newId('jt', 16),
         roles,
+        // RFC 8176 kimlik doğrulama yöntemleri: parola, (varsa) tek kullanımlık kod.
+        amr: mfa ? ['pwd', 'otp'] : ['pwd'],
       }),
     );
   }
@@ -52,6 +54,7 @@ export class TokenService {
     const roles = Array.isArray(claims.roles)
       ? (claims.roles.filter((r) => typeof r === 'string' && ROLES.has(r)) as UserRole[])
       : [];
-    return Promise.resolve({ userId: claims.sub, roles });
+    const mfa = Array.isArray(claims.amr) && claims.amr.includes('otp');
+    return Promise.resolve({ userId: claims.sub, roles, mfa });
   }
 }

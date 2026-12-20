@@ -52,6 +52,22 @@ export interface UserRow {
   kvkkConsentAt: Date;
   createdAt: Date;
   updatedAt: Date;
+  /** TOTP sırrı (şifreli, AAD `mfa:<userId>`); `mfaEnabledAt` doluysa etkin. */
+  mfaSecretCipher: string | null;
+  /** Kurulumu sürmekte olan sır (şifreli). */
+  mfaPendingCipher: string | null;
+  mfaEnabledAt: Date | null;
+  /** Son kabul edilen TOTP adımı (tekrar kullanım engeli). */
+  mfaLastStep: number | null;
+  disabledAt: Date | null;
+}
+
+export interface MfaRecoveryCodeRow {
+  id: string;
+  userId: string;
+  codeHash: string;
+  usedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface RefreshTokenRow {
@@ -64,6 +80,8 @@ export interface RefreshTokenRow {
   usedAt: Date | null;
   revokedAt: Date | null;
   replacedById: string | null;
+  /** Aile MFA ile doğrulanmış oturuma mı ait (yenilemede korunur). */
+  mfa: boolean;
 }
 
 export interface BookingRow {
@@ -101,6 +119,8 @@ export interface BookingRow {
   /** { contact, travellers?, guests? } şifreli. */
   piiCipher: string;
   piiKeyVersion: number;
+  /** İletişim e-postasının kör indeksi (personel araması). */
+  contactEmailHash: string | null;
   expiresAt: Date | null;
   /** İyimser kilit. */
   version: number;
@@ -163,7 +183,8 @@ export interface PaymentRow {
   updatedAt: Date;
 }
 
-export type RefundStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
+/** AWAITING_APPROVAL/REJECTED yalnız personel iadelerinde (dört göz onayı). */
+export type RefundStatus = 'AWAITING_APPROVAL' | 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REJECTED';
 
 export interface RefundRow {
   id: string;
@@ -174,6 +195,11 @@ export interface RefundRow {
   status: RefundStatus;
   reason: string;
   pspReference: string | null;
+  requestedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: Date | null;
+  /** Personel notu (PII maskelenmiş). */
+  note: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -192,6 +218,10 @@ export interface CancellationRequestRow {
   currency: string;
   policySummary: string;
   previousStatus: BookingStatus | null;
+  decidedBy: string | null;
+  decidedAt: Date | null;
+  /** Personel karar notu (PII maskelenmiş). */
+  decisionNote: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -252,4 +282,25 @@ export interface NotificationRow {
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+/** Personel rezervasyon araması. Tüm alanlar isteğe bağlı ve VE ile birleşir. */
+export interface BookingSearch {
+  statuses?: BookingStatus[];
+  productType?: ProductType;
+  id?: string;
+  userId?: string;
+  contactEmailHash?: string;
+  providerReference?: string;
+  createdFrom?: Date;
+  createdTo?: Date;
+}
+
+export interface AuditQuery {
+  entityType?: string;
+  entityId?: string;
+  actorId?: string;
+  action?: string;
+  from?: Date;
+  to?: Date;
 }

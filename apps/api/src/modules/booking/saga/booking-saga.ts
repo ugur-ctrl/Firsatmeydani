@@ -511,6 +511,10 @@ export class BookingSaga {
               status: 'PENDING',
               reason,
               pspReference: null,
+              requestedBy: null,
+              decidedBy: null,
+              decidedAt: null,
+              note: null,
               createdAt: now,
               updatedAt: now,
             });

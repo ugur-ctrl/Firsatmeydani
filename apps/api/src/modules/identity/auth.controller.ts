@@ -1,27 +1,40 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query } from '@nestjs/common';
+import { ENV, Env } from '../../config/env';
 import { RateLimit } from '../../common/security/rate-limiter';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { NotificationService } from '../notifications/notification.service';
-import { Auth } from './auth.guard';
+import { Auth, mfaRequired } from './auth.guard';
 import {
   LoginInput,
   loginSchema,
   pageQuerySchema,
+  mfaCodeSchema,
+  MfaVerifyInput,
+  mfaVerifySchema,
   RegisterInput,
-  registerSchema,
+  registerSchemaFor,
   refreshSchema,
 } from './auth.schemas';
+import { MfaService } from './mfa.service';
 import { AuthService } from './auth.service';
 import { CurrentPrincipal, Principal } from './principal';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  private readonly registerPipe: ZodValidationPipe<ReturnType<typeof registerSchemaFor>>;
+
+  constructor(
+    private readonly auth: AuthService,
+    private readonly mfa: MfaService,
+    @Inject(ENV) env: Env,
+  ) {
+    this.registerPipe = new ZodValidationPipe(registerSchemaFor(env.PASSWORD_MIN_LENGTH));
+  }
 
   @Post('register')
   @RateLimit({ name: 'auth-register', limit: 10, windowSec: 600 })
-  register(@Body(new ZodValidationPipe(registerSchema)) body: RegisterInput) {
-    return this.auth.register(body);
+  register(@Body() raw: unknown) {
+    return this.auth.register(this.registerPipe.transform(raw) as RegisterInput);
   }
 
   @Post('login')
@@ -49,6 +62,47 @@ export class AuthController {
     @Body(new ZodValidationPipe(refreshSchema)) body: { refreshToken: string },
   ): Promise<void> {
     await this.auth.logout(principal.userId, body.refreshToken);
+  }
+
+  // ------------------------------------------------------------ MFA (personel)
+
+  @Post('mfa/setup')
+  @HttpCode(200)
+  @Auth('required')
+  @RateLimit({ name: 'auth-mfa-setup', limit: 5, windowSec: 600, perUser: true })
+  mfaSetup(@CurrentPrincipal() principal: Principal) {
+    return this.mfa.setup(principal.userId);
+  }
+
+  @Post('mfa/activate')
+  @HttpCode(200)
+  @Auth('required')
+  @RateLimit({ name: 'auth-mfa', limit: 5, windowSec: 60, perUser: true })
+  mfaActivate(
+    @CurrentPrincipal() principal: Principal,
+    @Body(new ZodValidationPipe(mfaCodeSchema)) body: { code: string },
+  ) {
+    return this.mfa.activate(principal.userId, body.code);
+  }
+
+  @Post('mfa/verify')
+  @HttpCode(200)
+  @Auth('required')
+  @RateLimit({ name: 'auth-mfa', limit: 5, windowSec: 60, perUser: true })
+  mfaVerify(
+    @CurrentPrincipal() principal: Principal,
+    @Body(new ZodValidationPipe(mfaVerifySchema)) body: MfaVerifyInput,
+  ) {
+    return this.mfa.verify(principal.userId, body);
+  }
+
+  @Post('mfa/recovery-codes')
+  @HttpCode(200)
+  @Auth('required')
+  @RateLimit({ name: 'auth-mfa-setup', limit: 5, windowSec: 600, perUser: true })
+  async mfaRecoveryCodes(@CurrentPrincipal() principal: Principal) {
+    if (!principal.mfa) throw mfaRequired();
+    return this.mfa.regenerateRecoveryCodes(principal.userId);
   }
 }
 

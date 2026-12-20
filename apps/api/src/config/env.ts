@@ -84,13 +84,38 @@ const EnvSchema = z
       .default('http://localhost:8081/,http://localhost:19006/,firsatmeydani://'),
     /** Ödeme yapılmazsa rezervasyonun düşeceği süre (dk). */
     BOOKING_PAYMENT_WINDOW_MINUTES: z.coerce.number().int().min(5).max(120).default(20),
-    /** Outbox + BullMQ işçileri API sürecinde başlasın mı (testlerde kapalı). */
-    WORKERS_ENABLED: bool.default(true),
+    /**
+     * Outbox taşıması: `bullmq` (Redis kuyrukları) veya `sync` (yalnız testler: işçi yok, `drain()` elle).
+     */
+    OUTBOX_TRANSPORT: z.enum(['bullmq', 'sync']).default('bullmq'),
+    /**
+     * BullMQ işçileri API sürecinde de çalışsın mı. Üretimde `false` + ayrı işçi süreci
+     * (`pnpm --filter @firsatmeydani/api worker`) önerilir.
+     */
+    RUN_WORKERS_IN_API: bool.default(true),
     /** Outbox tarama aralığı (ms). */
     OUTBOX_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1000),
     /** Sağlayıcı "beklemede" rezervasyonu kontrol aralığı (ms) ve en fazla kontrol sayısı. */
     PROVIDER_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(3_600_000).default(30_000),
     PROVIDER_POLL_MAX: z.coerce.number().int().min(1).max(500).default(20),
+
+    // ---- Aşama 5 ----
+    /**
+     * Express `trust proxy`: ters vekil arkasında istemci IP'si (hız sınırı, audit) için. `false` (varsayılan),
+     * atlama sayısı (`1`) veya güvenilen adres/alt ağ listesi (`loopback, 10.0.0.0/8`).
+     */
+    TRUST_PROXY: z.string().default('false'),
+    /** Parola alt sınırı (tek yer). Uğur'un kararıyla 12'ye çıkarılabilir; sözleşmedeki `minLength` ile uyumlu tutulmalı. */
+    PASSWORD_MIN_LENGTH: z.coerce.number().int().min(10).max(64).default(10),
+    /** Personel yenileme jetonu ömrü (saat). Müşteri jetonu 30 gün. */
+    STAFF_REFRESH_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(12),
+    /** Log düzeyi (pino). */
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    /** Yapılandırılmış JSON log (varsayılan). `pretty` yalnız yerel okuma kolaylığı için tek satır metin. */
+    LOG_FORMAT: z.enum(['json', 'pretty']).default('json'),
+    /** OpenTelemetry OTLP/HTTP uç noktası (ör. http://localhost:4318). Verilmezse izleme/metrik no-op. */
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    OTEL_SERVICE_NAME: z.string().min(1).max(100).default('firsatmeydani-api'),
   })
   .superRefine((env, ctx) => {
     const prod = env.NODE_ENV === 'production';

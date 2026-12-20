@@ -33,6 +33,7 @@ export function bookingRow(id: string): BookingRow {
     summary: 's',
     piiCipher: 'c',
     piiKeyVersion: 1,
+    contactEmailHash: null,
     expiresAt: null,
     version: 0,
     createdAt: now,
