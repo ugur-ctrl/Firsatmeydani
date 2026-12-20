@@ -7,6 +7,10 @@ export interface UserFacingError {
   details: string[];
   code: string;
   retryable: boolean;
+  /** Sunucunun istek kimliği (destek/log eşleştirmesi); hata ekranında gösterilir. */
+  requestId: string | null;
+  /** 429'da `Retry-After` (saniye). */
+  retryAfterSeconds: number | null;
 }
 
 /**
@@ -23,13 +27,22 @@ export function toUserError(err: unknown): UserFacingError {
       tr.errors.byCode[err.code] ??
       tr.errors.byStatus[err.status] ??
       tr.errors.unexpected;
-    return { title, details, code: err.code, retryable: err.isRetryable };
+    return {
+      title,
+      details,
+      code: err.code,
+      retryable: err.isRetryable,
+      requestId: err.requestId,
+      retryAfterSeconds: err.retryAfterSeconds,
+    };
   }
   return {
     title: tr.errors.unexpected,
     details: [],
     code: 'UNKNOWN',
     retryable: true,
+    requestId: null,
+    retryAfterSeconds: null,
   };
 }
 

@@ -266,6 +266,10 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
     ).toBe('CANCELLATION_NOT_ALLOWED');
     s.tick(3000);
     expect((await s.api.getBooking(b.id, g)).status).toBe('FULFILLED');
+    // FG-20: talep öncesi tahmini iade, talepteki tutarla aynı
+    const quote = await s.api.getCancellationQuote(b.id, g);
+    expect(quote).toMatchObject({ cancellable: true, estimatedRefund: tl(225000) });
+    expect((await s.api.listCancellationRequests(b.id, g)).items).toEqual([]);
     const req = await s.api.requestCancellation(
       b.id,
       { type: 'CANCEL', reason: 'PLAN_CHANGED' },
@@ -276,6 +280,13 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
     const mid = await s.api.getBooking(b.id, g);
     expect(mid.status).toBe('CANCELLATION_REQUESTED');
     expect(mid.isConfirmed).toBe(false);
+    expect(await s.api.getCancellationQuote(b.id, g)).toMatchObject({
+      cancellable: false,
+      estimatedRefund: null,
+    });
+    expect((await s.api.listCancellationRequests(b.id, g)).items.map((c) => c.id)).toEqual([
+      req.id,
+    ]);
     expect(
       await codeOf(s.api.requestCancellation(b.id, { type: 'CANCEL', reason: 'OTHER' }, g)),
     ).toBe('CANCELLATION_NOT_ALLOWED');

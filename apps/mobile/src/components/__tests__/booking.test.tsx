@@ -42,12 +42,12 @@ describe('PriceChangeConfirm (PRICE_CHANGED ekranı)', () => {
         onDecline={onDecline}
       />,
     );
-    expect(screen.getByTestId('eski-toplam')).toHaveTextContent('₺2.500,00');
-    expect(screen.getByTestId('yeni-toplam')).toHaveTextContent('₺2.650,00');
-    expect(screen.getByTestId('fiyat-farki')).toHaveTextContent(/Fiyat ₺150,00 arttı/);
+    expect(screen.getByTestId('eski-toplam')).toHaveTextContent('2.500,00\u00a0TL');
+    expect(screen.getByTestId('yeni-toplam')).toHaveTextContent('2.650,00\u00a0TL');
+    expect(screen.getByTestId('fiyat-farki')).toHaveTextContent(/Fiyat 150,00 TL arttı/);
     expect(screen.queryByTestId('fiyat-yeniden-degisti')).toBeNull();
     const accept = screen.getByTestId('fiyati-onayla');
-    expect(accept).toHaveAccessibleName(tr.priceChange.accept('₺2.650,00'));
+    expect(accept).toHaveAccessibleName(tr.priceChange.accept('2.650,00\u00a0TL'));
     await fireEvent.press(accept);
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(onDecline).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe('PriceChangeConfirm (PRICE_CHANGED ekranı)', () => {
         onDecline={jest.fn()}
       />,
     );
-    expect(screen.getByTestId('fiyat-farki')).toHaveTextContent(/₺100,00 düştü/);
+    expect(screen.getByTestId('fiyat-farki')).toHaveTextContent(/100,00 TL düştü/);
   });
 
   it('PRICE_CHANGED_AGAIN sonrası uyarı ve yeni tutarla tekrar sorar', async () => {
@@ -81,7 +81,7 @@ describe('PriceChangeConfirm (PRICE_CHANGED ekranı)', () => {
       tr.priceChange.changedAgain,
     );
     expect(screen.getByTestId('fiyati-onayla')).toHaveAccessibleName(
-      tr.priceChange.accept('₺2.703,00'),
+      tr.priceChange.accept('2.703,00\u00a0TL'),
     );
   });
 });
@@ -109,6 +109,19 @@ describe('BookingHeadline (isConfirmed kuralı)', () => {
     expect(screen.getByTestId('kesin-rezervasyon')).toBeTruthy();
     expect(screen.getByText(tr.bookingStatus.confirmedTitle)).toBeTruthy();
     expect(screen.getByText(/MCK7Q2/)).toBeTruthy();
+  });
+
+  it('FG-01: durum mesajı canlı bölge; başarısızlıkta assertive', async () => {
+    await render(<BookingHeadline booking={booking({ status: 'BOOKING_PENDING' })} />);
+    expect(screen.getByTestId('rezervasyon-durum-mesaji').props.accessibilityLiveRegion).toBe(
+      'polite',
+    );
+    await render(<BookingHeadline booking={booking({ status: 'PAYMENT_FAILED' })} />);
+    const failed = screen.getByTestId('rezervasyon-durum-mesaji');
+    expect(failed.props.accessibilityLiveRegion).toBe('assertive');
+    expect(failed.props.role).toBe('alert');
+    await render(<BookingHeadline booking={booking({ status: 'CAPTURED', isConfirmed: true })} />);
+    expect(screen.getByTestId('kesin-rezervasyon').props.accessibilityLiveRegion).toBe('polite');
   });
 
   it('isConfirmed truthy ama true değilse (ör. "true" dizgesi) kesin sayılmaz', async () => {

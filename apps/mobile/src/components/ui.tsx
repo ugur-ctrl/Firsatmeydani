@@ -69,8 +69,20 @@ export function Screen({
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  return (
+    <View style={[styles.card, style]} testID={testID}>
+      {children}
+    </View>
+  );
 }
 
 export function Row({
@@ -337,10 +349,13 @@ export function Notice({
   children,
   tone = 'info',
   testID,
+  live,
 }: {
   children: ReactNode;
   tone?: 'info' | 'warning' | 'danger' | 'success';
   testID?: string;
+  /** Canlı bölge (FG-01): içerik değişince ekran okuyucu ek dokunma gerekmeden okur. */
+  live?: 'polite' | 'assertive';
 }) {
   const bg = {
     info: colors.primarySoft,
@@ -355,7 +370,13 @@ export function Notice({
     success: colors.success,
   }[tone];
   return (
-    <View style={[styles.notice, { backgroundColor: bg, borderLeftColor: fg }]} testID={testID}>
+    <View
+      style={[styles.notice, { backgroundColor: bg, borderLeftColor: fg }]}
+      testID={testID}
+      accessibilityLiveRegion={live}
+      role={live ? (live === 'assertive' ? 'alert' : 'status') : undefined}
+      aria-live={live}
+    >
       {typeof children === 'string' ? (
         <T color={fg === colors.primaryPressed ? colors.ink : fg}>{children}</T>
       ) : (

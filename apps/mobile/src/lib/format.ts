@@ -9,23 +9,37 @@ export const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 const moneyFormatters = new Map<string, Intl.NumberFormat>();
 
-/** `amountMinor` (kuruş) → "₺1.234,56". Para birimi API'den gelir (görüntüleme TRY). */
-export function formatMoney(money: Pick<Money, 'amountMinor' | 'currency'>): string {
-  let f = moneyFormatters.get(money.currency);
-  if (!f) {
-    f = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: money.currency });
-    moneyFormatters.set(money.currency, f);
-  }
-  return f.format(money.amountMinor / 100);
+/** Tutar ile para birimi arasında bölünmez boşluk: satır sonunda "TL" tek başına kalmaz. */
+const NBSP = '\u00a0';
+
+function unit(currency: string): string {
+  return currency === 'TRY' ? 'TL' : currency;
 }
 
-/** Kuruş yuvarlanmış, kuruşsuz kısa gösterim (filtre eşikleri, fark özetleri). */
+function formatter(digits: number): Intl.NumberFormat {
+  const key = String(digits);
+  let f = moneyFormatters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat('tr-TR', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    moneyFormatters.set(key, f);
+  }
+  return f;
+}
+
+/**
+ * `amountMinor` (kuruş) → "1.234,56 TL" (FG-05, METIN_REHBERI). TRY dışı para birimi ISO koduyla sonda:
+ * "12,50 EUR". Eksi tutarlar "-1.234,56 TL".
+ */
+export function formatMoney(money: Pick<Money, 'amountMinor' | 'currency'>): string {
+  return `${formatter(2).format(money.amountMinor / 100)}${NBSP}${unit(money.currency)}`;
+}
+
+/** Kuruş yuvarlanmış, kuruşsuz kısa gösterim (filtre eşikleri, fark özetleri): "2.500 TL". */
 export function formatMoneyWhole(amountMinor: number, currency = 'TRY'): string {
-  return new Intl.NumberFormat('tr-TR', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Math.round(amountMinor / 100));
+  return `${formatter(0).format(Math.round(amountMinor / 100))}${NBSP}${unit(currency)}`;
 }
 
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;

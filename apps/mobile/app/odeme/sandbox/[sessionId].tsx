@@ -77,6 +77,7 @@ export default function MockSandboxCheckout() {
                 onPress={() => complete.mutate(o.id)}
                 disabled={complete.isPending}
                 testID={`sandbox-${o.id}`}
+                accessibilityHint={o.hint}
               />
               <T variant="small" color={colors.inkMuted}>
                 {o.hint}

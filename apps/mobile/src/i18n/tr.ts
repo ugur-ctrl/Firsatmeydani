@@ -291,7 +291,7 @@ export const tr = {
     perPassenger: (count: number, type: string, ages: string, unit: string, total: string) =>
       `${count} × ${type} (${ages}): ${unit} / kişi = ${total}`,
     fx: (providerTotal: string, from: string, rate: string, asOf: string) =>
-      `Sağlayıcı fiyatı ${providerTotal}; TL karşılığı MOCK kur tablosuyla hesaplandı (1 ${from} = ${rate} TL, ${asOf}). Gerçek piyasa kuru değildir.`,
+      `Sağlayıcı fiyatı ${providerTotal}; TL karşılığı test kur tablosuyla hesaplandı (1 ${from} = ${rate} TL, ${asOf}). Gerçek piyasa kuru değildir.`,
   },
 
   deal: {
@@ -615,6 +615,20 @@ export const tr = {
       'İade tutarı tarife ve iptal koşuluna göre belirlenir; talep sonrası tahmini tutar gösterilir.',
     submitCancel: 'İptal talebi gönder',
     submitChange: 'Değişiklik talebi gönder',
+    quoteTitle: 'İptal koşulu',
+    quoteLoading: 'İptal koşulu yükleniyor',
+    quoteEstimate: (amount: string) =>
+      `Şimdi iptal ederseniz tahmini iade: ${amount}. Kesin tutar inceleme sonrası belirlenir.`,
+    quoteUnavailable: 'İptal koşulu şu an alınamadı. Talebinizi yine de gönderebilirsiniz.',
+    previousTitle: 'Önceki talepleriniz',
+    requestLine: (type: string, status: string, date: string) => `${type} · ${status} · ${date}`,
+    requestStatus: {
+      RECEIVED: 'Alındı',
+      IN_REVIEW: 'İnceleniyor',
+      APPROVED: 'Onaylandı',
+      REJECTED: 'Reddedildi',
+      COMPLETED: 'Tamamlandı',
+    } as Record<string, string>,
   },
 
   account: {
@@ -650,7 +664,7 @@ export const tr = {
     notificationsLoading: 'Bildirimler yükleniyor',
     notificationsEmpty: 'Henüz bildiriminiz yok',
     notificationMeta: (when: string) => `${when} · E-posta`,
-    notSent: 'Gönderilmedi (mock)',
+    notSent: 'Gönderilmedi (test)',
     openBooking: 'Rezervasyonu aç',
   },
 
@@ -670,6 +684,267 @@ export const tr = {
   },
 
   /** Sunucu Türkçe başlık göndermediğinde kullanılan yedek hata metinleri. */
+  /**
+   * Personel paneli (backoffice). Kullanıcı personeldir; yine "siz" hitabı, cümle düzeninde başlık, ünlem yok.
+   * "mock" yerine "test verisi"; provizyon için "ödeme alındı" denmez.
+   */
+  staff: {
+    title: 'Personel paneli',
+    entry: 'Personel girişi',
+    testNotice:
+      'Test ortamı: rezervasyonlar test verisidir, ödemeler deneme (sandbox) ortamındadır. Gerçek kişi verisi girmeyin.',
+    login: {
+      title: 'Personel girişi',
+      intro:
+        'Personel hesabınızla giriş yapın. Oturumunuz yalnız bu sekmede tutulur; sayfayı yenilerseniz yeniden giriş yaparsınız.',
+      email: 'E-posta',
+      password: 'Parola',
+      submit: 'Giriş yap',
+      notStaff: 'Bu hesabın personel yetkisi yok. Müşteri hesabıyla personel paneli kullanılamaz.',
+    },
+    mfa: {
+      setupTitle: 'İki adımlı doğrulamayı kurun',
+      setupIntro:
+        'Panel erişimi için doğrulayıcı uygulama (TOTP) gerekiyor. Kodu doğrulayıcı uygulamanızla tarayın ya da gizli anahtarı elle girin.',
+      setupStart: 'Kurulumu başlat',
+      qrLabel: 'Doğrulayıcı uygulama için QR kodu',
+      secretLabel: 'Gizli anahtar (elle giriş için)',
+      codeLabel: '6 haneli doğrulama kodu',
+      codeHint: 'Doğrulayıcı uygulamanızdaki güncel kodu girin.',
+      codeInvalid: '6 haneli kodu girin.',
+      activate: 'Doğrula ve etkinleştir',
+      recoveryTitle: 'Kurtarma kodlarınız',
+      recoveryIntro:
+        'Bu 10 kod yalnız şimdi gösterilir. Her biri bir kez kullanılabilir. Güvenli bir yere kaydedin; telefonunuza erişemezseniz bunlarla giriş yaparsınız.',
+      recoveryAck: 'Kodları güvenli bir yere kaydettim',
+      verifyTitle: 'Doğrulama kodunu girin',
+      verifyIntro: 'Doğrulayıcı uygulamanızdaki 6 haneli kodu girin.',
+      verify: 'Doğrula',
+      useRecovery: 'Kurtarma koduyla giriş yap',
+      useTotp: 'Doğrulama koduyla giriş yap',
+      recoveryLabel: 'Kurtarma kodu',
+      recoveryHint: 'Biçim: XXXX-XXXX-XXXX-XXXX',
+      recoveryInvalid: 'Kurtarma kodunu XXXX-XXXX-XXXX-XXXX biçiminde girin.',
+      recoveryRemaining: (n: number) =>
+        n <= 3
+          ? `Kalan kurtarma kodu: ${n}. Yeni kod üretmeyi unutmayın.`
+          : `Kalan kurtarma kodu: ${n}.`,
+    },
+    session: {
+      signedInAs: (name: string, roles: string) => `${name} · ${roles}`,
+      logout: 'Çıkış yap',
+      expired: 'Oturumunuzun süresi doldu. Yeniden giriş yapın.',
+      mfaAgain: 'Bu işlem için yeniden doğrulama gerekiyor.',
+    },
+    roles: {
+      CUSTOMER: 'Müşteri',
+      SUPPORT: 'Destek',
+      OPERATIONS: 'Operasyon',
+      FINANCE: 'Finans',
+      ADMIN: 'Yönetici',
+    } as Record<string, string>,
+    nav: {
+      bookings: 'Rezervasyonlar',
+      manualReview: 'Manuel inceleme',
+      refunds: 'İadeler',
+      cancellations: 'İptal ve değişiklik talepleri',
+      providers: 'Sağlayıcılar',
+      reconciliation: 'Mutabakat',
+      audit: 'Denetim kayıtları',
+      home: 'Panel',
+    },
+    forbidden: {
+      title: 'Bu ekran için yetkiniz yok',
+      body: 'Rolünüz bu işlemi kapsamıyor. Gerekiyorsa yöneticinizden yetki isteyin.',
+    },
+    common: {
+      loading: 'Yükleniyor',
+      empty: 'Kayıt yok',
+      more: 'Daha fazla yükle',
+      refresh: 'Yenile',
+      open: 'Aç',
+      back: 'Panele dön',
+      filter: 'Filtre',
+      apply: 'Uygula',
+      none: '—',
+      reasonLabel: 'Gerekçe',
+      reasonHint: 'En az 10 karakter. Gerekçe denetim kaydına yazılır; kişisel veri yazmayın.',
+      reasonTooShort: 'Gerekçe en az 10 karakter olmalı.',
+      testData: 'Test verisi',
+    },
+    bookings: {
+      search: 'Ara (rezervasyon no, PNR veya e-posta)',
+      searchHint: 'En az 3 karakter',
+      status: 'Durum',
+      allStatuses: 'Tümü',
+      line: (summary: string, total: string) => `${summary} · ${total}`,
+      meta: (id: string, email: string, created: string) => `${id} · ${email} · ${created}`,
+      flight: 'Uçuş',
+      hotel: 'Otel',
+    },
+    detail: {
+      title: 'Rezervasyon ayrıntısı',
+      status: 'Durum',
+      payment: 'Ödeme',
+      provider: 'Sağlayıcı',
+      providerRef: 'Rezervasyon kodu (PNR/voucher)',
+      total: 'Toplam',
+      version: (v: number) => `Sürüm ${v}`,
+      created: 'Oluşturulma',
+      piiTitle: 'Kişisel veriler',
+      piiFull: 'Açık görünüm: bu görüntüleme denetim kaydına yazıldı.',
+      piiMasked: 'Rolünüz gereği maskeli görünüm.',
+      contact: 'İletişim',
+      travellers: 'Yolcular',
+      guests: 'Misafirler',
+      person: (type: string, name: string) => `${type} · ${name}`,
+      document: (label: string, value: string) => `${label}: ${value}`,
+      nationalId: 'TC kimlik no',
+      passport: 'Pasaport',
+      birthDate: 'Doğum tarihi',
+      transitions: 'Durum geçmişi',
+      transition: (from: string, to: string, actor: string, at: string) =>
+        `${from} → ${to} · ${actor} · ${at}`,
+      payments: 'Ödemeler',
+      paymentLine: (status: string, amount: string, captured: string, refunded: string) =>
+        `${status} · tutar ${amount} · tahsil ${captured} · iade ${refunded}`,
+      primary: 'asıl ödeme',
+      secondary: 'ikinci ödeme',
+      refunds: 'İadeler',
+      cancellations: 'İptal/değişiklik talepleri',
+      outbox: 'Arka plan işleri',
+      notifications: 'Bildirimler (test, gönderilmez)',
+      audit: 'Son denetim kayıtları',
+    },
+    resolution: {
+      title: 'Manuel çözüm',
+      intro:
+        'Rezervasyon manuel incelemede. Sağlayıcı ve ödeme kayıtlarını kontrol ettikten sonra hedef durumu seçin.',
+      target: 'Hedef durum',
+      providerRef: 'Sağlayıcıda doğrulanmış PNR/voucher',
+      providerRefHint: '4–64 karakter; harf, rakam ve tire.',
+      providerRefRequired:
+        'Onaylandı çözümü için sağlayıcıda doğrulanmış rezervasyon kodu gerekir.',
+      submit: (to: string) => `Çözümü uygula: ${to}`,
+      done: (to: string) => `Rezervasyon "${to}" durumuna alındı.`,
+      conflict:
+        'Rezervasyon bu arada değişti. Güncel hâli yüklendi; kararınızı yeniden gözden geçirin.',
+      noOptions: 'Bu rezervasyon için uygulanabilir manuel çözüm yok.',
+      notAllowed: 'Manuel çözüm yalnız Operasyon ve Yönetici rolleriyle yapılabilir.',
+    },
+    review: {
+      title: 'Manuel inceleme kuyruğu',
+      reason: (code: string) => `Neden: ${code}`,
+      since: (at: string) => `İncelemede: ${at}`,
+      options: (list: string) => `Olası çözümler: ${list}`,
+      empty: 'İncelemede bekleyen rezervasyon yok.',
+      deadLetters: 'Tamamlanamayan arka plan işleri',
+      deadLetter: (topic: string, booking: string, attempts: number) =>
+        `${topic} · ${booking} · ${attempts} deneme`,
+    },
+    refunds: {
+      title: 'İadeler',
+      requestTitle: 'İade talebi oluştur',
+      amount: 'Tutar (TL)',
+      amountHint: (max: string) =>
+        `Örnek: 150,00. En fazla ${max} (tahsil edilip iade edilmemiş tutar).`,
+      amountInvalid: 'Geçerli bir tutar girin (ör. 150,00).',
+      reasonCode: 'İade nedeni',
+      reasonCodes: {
+        GOODWILL: 'Gönül alma',
+        PROVIDER_REFUND: 'Sağlayıcı iadesi',
+        SERVICE_FAILURE: 'Hizmet aksaması',
+        OTHER: 'Diğer',
+      } as Record<string, string>,
+      note: 'Not',
+      submit: 'İade talebi gönder',
+      requested:
+        'İade talebi oluşturuldu. Finans veya yönetici onayından sonra deneme (sandbox) ortamında işlenir.',
+      statuses: {
+        AWAITING_APPROVAL: 'Onay bekliyor',
+        PENDING: 'İşleniyor',
+        SUCCEEDED: 'Tamamlandı',
+        FAILED: 'Başarısız',
+        REJECTED: 'Reddedildi',
+      } as Record<string, string>,
+      filterDefault: 'Açık olanlar',
+      line: (amount: string, status: string, booking: string) =>
+        `${amount} · ${status} · ${booking}`,
+      meta: (reason: string, by: string, at: string) => `${reason} · talep eden ${by} · ${at}`,
+      approve: 'Onayla',
+      reject: 'Reddet',
+      decisionNote: 'Karar notu',
+      ownRequest: 'Bu talebi siz oluşturdunuz. Dört göz kuralı gereği başka bir yetkili onaylar.',
+      approved: 'İade onaylandı ve işleme alındı.',
+      rejected: 'İade talebi reddedildi.',
+      notAllowed: 'İade talebi yalnız Destek, Operasyon ve Yönetici rolleriyle oluşturulabilir.',
+    },
+    cancellations: {
+      title: 'İptal ve değişiklik talepleri',
+      types: { CANCEL: 'İptal', CHANGE: 'Değişiklik' } as Record<string, string>,
+      statuses: {
+        RECEIVED: 'Alındı',
+        IN_REVIEW: 'İnceleniyor',
+        APPROVED: 'Onaylandı',
+        REJECTED: 'Reddedildi',
+        COMPLETED: 'Tamamlandı',
+      } as Record<string, string>,
+      filterOpen: 'Açık talepler',
+      line: (type: string, status: string, booking: string) => `${type} · ${status} · ${booking}`,
+      estimate: (amount: string) => `Tahmini iade: ${amount}`,
+      decisions: { APPROVE: 'Onayla', REJECT: 'Reddet', COMPLETE: 'Tamamlandı say' } as Record<
+        string,
+        string
+      >,
+      decide: 'Karar ver',
+      decided: 'Karar kaydedildi.',
+      notAllowed: 'Talep kararı yalnız Operasyon ve Yönetici rolleriyle verilebilir.',
+    },
+    providers: {
+      title: 'Sağlayıcılar',
+      checkedAt: (at: string) => `Son kontrol: ${at}`,
+      statuses: {
+        up: 'Çalışıyor',
+        degraded: 'Yavaş',
+        down: 'Erişilemiyor',
+        unknown: 'Bilinmiyor',
+      } as Record<string, string>,
+      circuit: (c: string) => `Devre: ${c}`,
+      latency: (ms: number | null) => (ms === null ? 'Gecikme: —' : `Gecikme: ${ms} ms`),
+      failures: (n: number) => `Art arda hata: ${n}`,
+      capabilities: (list: string) => `Desteklenen: ${list}`,
+    },
+    reconciliation: {
+      title: 'Mutabakat',
+      intro:
+        'Rezervasyon ve deneme (sandbox) ödeme kayıtlarının karşılaştırması. Rapor test verisi üzerindedir.',
+      from: 'Başlangıç (GG.AA.YYYY)',
+      to: 'Bitiş (GG.AA.YYYY)',
+      rangeInvalid: 'Tarihleri GG.AA.YYYY biçiminde girin; bitiş başlangıçtan sonra olmalı.',
+      rangeTooLong: 'Aralık en fazla 31 gün olabilir.',
+      run: 'Raporu getir',
+      totals: (bookings: number, payments: number, refunds: number) =>
+        `${bookings} rezervasyon · ${payments} ödeme · ${refunds} iade`,
+      captured: 'Tahsil edilen',
+      refunded: 'İade edilen',
+      net: 'Net',
+      authorizedOpen: 'Açık provizyon',
+      truncated: 'Rapor 5.000 rezervasyon sınırına ulaştı; aralığı daraltın.',
+      mismatches: 'Uyuşmazlıklar',
+      noMismatch: 'Uyuşmazlık yok.',
+      severity: { HIGH: 'Yüksek', MEDIUM: 'Orta' } as Record<string, string>,
+    },
+    audit: {
+      title: 'Denetim kayıtları',
+      intro: 'Salt okunur. Kayıtlarda kişisel veri maskelidir.',
+      entityType: 'Kayıt türü',
+      entityId: 'Kayıt kimliği',
+      action: 'Eylem',
+      line: (action: string, entity: string, actor: string, at: string) =>
+        `${action} · ${entity} · ${actor} · ${at}`,
+    },
+  },
+
   errors: {
     byCode: {
       NETWORK_ERROR: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
@@ -680,7 +955,7 @@ export const tr = {
       PRICE_CHANGED_AGAIN:
         'Fiyat yeniden değişti. Lütfen yeni tutarı kontrol edip tekrar onaylayın.',
       PRICE_REVALIDATION_REQUIRED:
-        'Fiyat teyidinin süresi doldu. Güncel fiyatın teyidi için rezervasyonu yeniden başlatın.',
+        'Fiyatın geçerlilik süresi doldu. Güncel fiyatı yeniden doğrulamak için teklifi yeniden açın.',
       PRICE_CHANGE_NOT_ACCEPTED: 'Devam etmeden önce yeni fiyatı onaylamanız gerekiyor.',
       BOOKING_EXPIRED: 'Ödeme süresi dolduğu için rezervasyon düştü. Yeniden arama yapın.',
       BOOKING_ALREADY_PAID: 'Bu rezervasyonun ödemesi zaten alınmış.',
@@ -693,6 +968,34 @@ export const tr = {
       IDEMPOTENCY_KEY_REUSED:
         'Bu işlem daha önce farklı bilgilerle gönderilmiş. Sayfayı yenileyip tekrar deneyin.',
       UNAUTHORIZED: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',
+      INVALID_CREDENTIALS: 'E-posta veya parola hatalı.',
+      TOO_MANY_REQUESTS: 'Çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.',
+      VALIDATION_ERROR: 'Girdiğiniz bilgilerin bazıları geçersiz. İşaretli alanları kontrol edin.',
+      FORBIDDEN: 'Bu işlem için yetkiniz yok.',
+      MFA_REQUIRED: 'Bu işlem için iki adımlı doğrulama gerekiyor.',
+      MFA_INVALID_CODE: 'Kod doğrulanamadı. Doğrulayıcı uygulamadaki güncel kodu girin.',
+      MFA_ALREADY_ENABLED: 'İki adımlı doğrulama zaten etkin. Doğrulama koduyla giriş yapın.',
+      MFA_NOT_ENABLED: 'İki adımlı doğrulama henüz kurulmamış. Önce kurulumu tamamlayın.',
+      MFA_SETUP_NOT_STARTED: 'Kurulum başlatılmamış ya da süresi doldu. Kurulumu yeniden başlatın.',
+      INVALID_REFRESH_TOKEN: 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.',
+      REFRESH_TOKEN_REUSED: 'Güvenlik nedeniyle oturum kapatıldı. Lütfen yeniden giriş yapın.',
+      BOOKING_NOT_FOUND: 'Rezervasyon bulunamadı.',
+      BOOKING_VERSION_CONFLICT:
+        'Rezervasyon bu arada değişti. Güncel durumu yükleyip kararınızı yeniden gözden geçirin.',
+      INVALID_BOOKING_STATE: 'Bu işlem rezervasyonun şu anki durumunda yapılamaz.',
+      PROVIDER_REFERENCE_MISSING:
+        'Onaylandı çözümü için sağlayıcıda doğrulanmış rezervasyon kodu gerekir.',
+      MONEY_STILL_HELD:
+        'Ödeme kuruluşunda tutulan para var. Önce iade/iptal işleniyor durumuna alın.',
+      PAYMENT_NOT_CAPTURED: 'Asıl ödeme tahsil edilmemiş; bu çözüm uygulanamaz.',
+      PAYMENT_NOT_HELD: 'İade veya iptal edilecek tutulan bir ödeme yok.',
+      NOTHING_TO_COMPENSATE: 'Telafi edilecek ödeme yok.',
+      FOUR_EYES_REQUIRED: 'Dört göz kuralı: kendi oluşturduğunuz iade talebini onaylayamazsınız.',
+      REFUND_EXCEEDS_CAPTURED: 'İade tutarı tahsil edilen ve henüz iade edilmemiş tutarı aşıyor.',
+      REFUND_NOT_AWAITING_APPROVAL: 'Bu iade talebi artık onay beklemiyor.',
+      REFUND_NOT_FOUND: 'İade kaydı bulunamadı.',
+      CANCELLATION_NOT_FOUND: 'Talep bulunamadı.',
+      INVALID_REQUEST_STATE: 'Talep bu karar için uygun durumda değil.',
     } as Record<string, string>,
     byStatus: {
       401: 'Bu işlem için giriş yapmanız gerekiyor.',
@@ -703,6 +1006,8 @@ export const tr = {
       503: 'Hizmet geçici olarak kullanılamıyor. Lütfen tekrar deneyin.',
     } as Record<number, string>,
     unexpected: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
+    requestId: (id: string) => `İstek kimliği: ${id}`,
+    retryIn: (s: number) => `${s} sn sonra tekrar deneyebilirsiniz.`,
   },
 } as const;
 

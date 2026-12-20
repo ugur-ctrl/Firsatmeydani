@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { tr } from '@/i18n/tr';
 import { toUserError } from '@/lib/errors';
@@ -72,8 +72,30 @@ export function EmptyState({
   );
 }
 
+/** `seconds` saniyeden geriye sayar (429 `Retry-After`); 0'a inince tekrar deneme açılır. */
+export function useCountdown(seconds: number | null): number {
+  const [left, setLeft] = useState(seconds ?? 0);
+  useEffect(() => {
+    setLeft(seconds ?? 0);
+    if (!seconds) return;
+    const started = Date.now();
+    const id = setInterval(() => {
+      const rest = Math.max(0, seconds - Math.floor((Date.now() - started) / 1000));
+      setLeft(rest);
+      if (rest === 0) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [seconds]);
+  return left;
+}
+
+/**
+ * Hata kutusu: Türkçe başlık, alan hataları, sunucunun istek kimliği (destek için seçilebilir metin) ve
+ * 429'da `Retry-After` süresi dolana kadar kapalı tekrar dene düğmesi.
+ */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const e = toUserError(error);
+  const wait = useCountdown(e.retryAfterSeconds);
   return (
     <Notice tone="danger" testID="hata">
       <T variant="bodyStrong" color={colors.danger} role="alert">
@@ -84,7 +106,19 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
           • {d}
         </T>
       ))}
-      {onRetry ? <Button kind="secondary" label={tr.common.retry} onPress={onRetry} /> : null}
+      {wait > 0 ? (
+        <T color={colors.danger} testID="hata-bekleme">
+          {tr.errors.retryIn(wait)}
+        </T>
+      ) : null}
+      {e.requestId ? (
+        <T variant="small" color={colors.inkMuted} selectable testID="hata-istek-kimligi">
+          {tr.errors.requestId(e.requestId)}
+        </T>
+      ) : null}
+      {onRetry ? (
+        <Button kind="secondary" label={tr.common.retry} onPress={onRetry} disabled={wait > 0} />
+      ) : null}
     </Notice>
   );
 }

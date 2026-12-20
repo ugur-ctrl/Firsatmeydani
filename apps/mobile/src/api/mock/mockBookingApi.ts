@@ -115,6 +115,32 @@ const emptyDb = (): MockDb => ({
   cancellations: [],
 });
 
+/** Mock iptal kuralı (sunucudaki tahmini iade ile aynı mantık): iade tutarı ve koşul özeti. */
+function refundEstimate(rec: { booking: Booking; refundability: string; penaltyPercent: number }): {
+  refundMinor: number;
+  policySummary: string;
+} {
+  const total = rec.booking.total;
+  if (rec.refundability === 'NON_REFUNDABLE') {
+    return {
+      refundMinor: 0,
+      policySummary:
+        'İade edilemez tarife/oda: iptalde ücret iadesi yapılmaz; vergiler için talep incelenir.',
+    };
+  }
+  const pct =
+    rec.refundability === 'REFUNDABLE' ? rec.penaltyPercent : Math.max(rec.penaltyPercent, 50);
+  return {
+    refundMinor: Math.round((total.amountMinor * (100 - pct)) / 100),
+    policySummary:
+      pct === 0
+        ? 'Ücretsiz iptal koşulu geçerli: tutarın tamamı iade edilir.'
+        : `İptalde tutarın %${pct} kadarı kesilir, kalanı iade edilir.`,
+  };
+}
+
+const OPEN_REQUEST = ['RECEIVED', 'IN_REVIEW', 'APPROVED'];
+
 function problem(status: number, code: string, title: string, extra: Partial<Problem> = {}) {
   return new ApiError(status, {
     type: `https://firsatmeydani.dev/problems/${code.toLowerCase()}`,
@@ -444,7 +470,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           rec,
           {
             status: 'REPRICING',
-            note: 'Fiyat ve yer durumu sağlayıcıda (mock) yeniden teyit ediliyor.',
+            note: 'Fiyat ve yer durumu sağlayıcıda (test) yeniden doğrulanıyor.',
           },
           t,
         );
@@ -462,7 +488,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         } else {
           apply(
             rec,
-            { status: 'AWAITING_PAYMENT', note: 'Fiyat teyit edildi; ödeme bekleniyor.' },
+            { status: 'AWAITING_PAYMENT', note: 'Fiyat doğrulandı; ödeme bekleniyor.' },
             t,
           );
         }
@@ -587,8 +613,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
             },
           );
         const open = d.cancellations.some(
-          (c) =>
-            c.bookingId === bookingId && ['RECEIVED', 'IN_REVIEW', 'APPROVED'].includes(c.status),
+          (c) => c.bookingId === bookingId && OPEN_REQUEST.includes(c.status),
         );
         const base = { id: id('cr'), bookingId, type: body.type, createdAt: iso() };
         const confirmed = b.isConfirmed && ['CAPTURED', 'FULFILLED'].includes(b.status);
@@ -625,23 +650,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
 
         if (!confirmed || open) throw notAllowed();
         const total = b.total;
-        let refundMinor: number;
-        let policySummary: string;
-        if (rec.refundability === 'NON_REFUNDABLE') {
-          refundMinor = 0;
-          policySummary =
-            'İade edilemez tarife/oda: iptalde ücret iadesi yapılmaz; vergiler için talep incelenir.';
-        } else {
-          const pct =
-            rec.refundability === 'REFUNDABLE'
-              ? rec.penaltyPercent
-              : Math.max(rec.penaltyPercent, 50);
-          refundMinor = Math.round((total.amountMinor * (100 - pct)) / 100);
-          policySummary =
-            pct === 0
-              ? 'Ücretsiz iptal koşulu geçerli: tutarın tamamı iade edilir.'
-              : `İptalde tutarın %${pct} kadarı kesilir, kalanı iade edilir.`;
-        }
+        const { refundMinor, policySummary } = refundEstimate(rec);
         const req: CancellationRequest = {
           ...base,
           status: 'RECEIVED',
@@ -680,6 +689,52 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         await save();
         return req;
       });
+    },
+
+    async getCancellationQuote(bookingId, guestToken) {
+      const rec = await findAuthorized(bookingId, guestToken);
+      const b = rec.booking;
+      const d = await db();
+      const open = d.cancellations.some(
+        (c) => c.bookingId === bookingId && OPEN_REQUEST.includes(c.status),
+      );
+      const base = { bookingId, quotedAt: iso(), total: b.total };
+      if (['AWAITING_PAYMENT', 'PAYMENT_FAILED', 'PRICE_CHANGED'].includes(b.status)) {
+        return {
+          ...base,
+          cancellable: true,
+          estimatedRefund: { amountMinor: 0, currency: b.total.currency },
+          policySummary: 'Ödeme yapılmadığı için iptal ücretsizdir; iade edilecek tutar yoktur.',
+        };
+      }
+      if (['CAPTURED', 'FULFILLED'].includes(b.status) && !open) {
+        const { refundMinor, policySummary } = refundEstimate(rec);
+        return {
+          ...base,
+          cancellable: true,
+          estimatedRefund: { amountMinor: refundMinor, currency: b.total.currency },
+          policySummary,
+        };
+      }
+      return {
+        ...base,
+        cancellable: false,
+        estimatedRefund: null,
+        policySummary: open
+          ? 'Bu rezervasyon için açık bir talep var; sonucu bildirilecek.'
+          : 'Rezervasyonun şu anki durumunda iptal talebi oluşturulamaz.',
+      };
+    },
+
+    async listCancellationRequests(bookingId, guestToken) {
+      await findAuthorized(bookingId, guestToken);
+      const d = await db();
+      return {
+        items: d.cancellations
+          .filter((c) => c.bookingId === bookingId)
+          .reverse()
+          .map(clone),
+      };
     },
 
     async getCheckout(sessionId) {
@@ -749,7 +804,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           rec.events = [
             ev(s.stepMs, {
               status: 'BOOKING_PENDING',
-              note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.',
+              note: 'Sağlayıcıdan (test) kesin onay bekleniyor.',
             }),
             ev(confirmAt, {
               status: 'CONFIRMED',
@@ -767,7 +822,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
             }),
             ev(confirmAt + s.stepMs * 2, {
               status: 'FULFILLED',
-              note: 'E-bilet/voucher e-posta ile gönderildi (mock).',
+              note: 'E-bilet/voucher e-posta ile gönderildi (test).',
             }),
           ];
           break;
@@ -786,7 +841,7 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           rec.events = [
             ev(s.stepMs, {
               status: 'BOOKING_PENDING',
-              note: 'Sağlayıcıdan (mock) kesin onay bekleniyor.',
+              note: 'Sağlayıcıdan (test) kesin onay bekleniyor.',
             }),
             ev(s.stepMs * 2, {
               status: 'BOOKING_FAILED',

@@ -13,12 +13,17 @@ const n = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 
 describe('Türkçe para biçimi', () => {
   it('amountMinor (kuruş) → tr-TR TRY', () => {
-    expect(n(formatMoney({ amountMinor: 123456, currency: 'TRY' }))).toBe('₺1.234,56');
-    expect(n(formatMoney({ amountMinor: 5, currency: 'TRY' }))).toBe('₺0,05');
-    expect(n(formatMoney({ amountMinor: 145340000, currency: 'TRY' }))).toBe('₺1.453.400,00');
+    expect(n(formatMoney({ amountMinor: 123456, currency: 'TRY' }))).toBe('1.234,56 TL');
+    expect(n(formatMoney({ amountMinor: 5, currency: 'TRY' }))).toBe('0,05 TL');
+    expect(n(formatMoney({ amountMinor: 145340000, currency: 'TRY' }))).toBe('1.453.400,00 TL');
+    expect(n(formatMoney({ amountMinor: -209600, currency: 'TRY' }))).toBe('-2.096,00 TL');
+  });
+  it('TL bölünmez boşlukla bağlı; TRY dışı ISO kodu sonda', () => {
+    expect(formatMoney({ amountMinor: 209600, currency: 'TRY' })).toBe('2.096,00\u00a0TL');
+    expect(n(formatMoney({ amountMinor: 1250, currency: 'EUR' }))).toBe('12,50 EUR');
   });
   it('kuruşsuz kısa gösterim', () => {
-    expect(n(formatMoneyWhole(250000))).toBe('₺2.500');
+    expect(n(formatMoneyWhole(250000))).toBe('2.500 TL');
   });
 });
 
