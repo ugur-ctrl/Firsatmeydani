@@ -76,7 +76,11 @@ function RefundCard({ refund: r }: { refund: AdminRefund }) {
         <T variant="bodyStrong">{formatMoney(r.amount)}</T>
       </Row>
       <T variant="small" color={colors.inkMuted} selectable>
-        {tr.staff.refunds.meta(r.reason, r.requestedBy ?? 'SYSTEM', formatInstantTR(r.createdAt))}
+        {tr.staff.refunds.meta(
+          tr.staff.refunds.reasonCodes[r.reason.replace(/^STAFF_/, '')] ?? r.reason,
+          r.requestedBy ?? 'SYSTEM',
+          formatInstantTR(r.createdAt),
+        )}
       </T>
       <T variant="small" selectable>
         {r.bookingId}

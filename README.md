@@ -94,7 +94,10 @@ pnpm --filter @firsatmeydani/mobile serve:web  # dist'i http://localhost:8091'de
 pnpm --filter @firsatmeydani/mobile test       # bileşen + birim testleri
 pnpm --filter @firsatmeydani/mobile e2e        # Playwright akışı, mock kip (yerel; bkz. docs/EKRAN_AKISI.md)
 pnpm --filter @firsatmeydani/mobile e2e:live   # aynı akış live kipte (paket EXPO_PUBLIC_BOOKING_API=live ile)
+pnpm --filter @firsatmeydani/mobile e2e:backoffice  # personel paneli: MFA, manuel çözüm, dört göz iade (kök .env yüklü)
 ```
+
+- **Personel paneli:** aynı uygulamada `/personel` (Hesap sekmesi → "Personel girişi"). Hesap `staff:create` ile açılır, ilk girişte TOTP kurulur. Personel jetonu yalnız bellekte tutulur. Ayrıntı: [docs/EKRAN_AKISI.md](docs/EKRAN_AKISI.md#personel-paneli-aşama-5b).
 
 - **Mock/live anahtarı:** `EXPO_PUBLIC_BOOKING_API=mock` (varsayılan) kimlik, rezervasyon ve ödeme uçlarını sözleşmeye birebir uyan cihaz içi mock katmandan alır. `live` aynı uçları gerçek API'den çağırır; ödeme API'nin sandbox checkout sayfasında yapılır (API `.env`'inde `PAYMENT_RETURN_URL_ALLOWLIST` web kökenini içermeli). Arama, teklif, reprice ve fırsatlar her iki modda gerçek API'den gelir.
 - **İstemci:** `packages/api-client` (openapi-typescript + openapi-fetch). Tipler `pnpm --filter @firsatmeydani/api-client generate` ile sözleşmeden üretilir; CI tiplerin güncel olduğunu denetler. Mutasyonlarda `Idempotency-Key` üretilir ve yeniden denemede aynı anahtar kullanılır.

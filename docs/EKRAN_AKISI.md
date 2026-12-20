@@ -189,6 +189,38 @@ problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; su
   görüntü ve sayfa metni `apps/mobile/e2e/sonuclar/` klasörüne yazılır (git dışı). Kayıt ucu hız sınırlıdır (IP başına
   10 kayıt / 10 dk); live akış her koşuda tek hesap açar.
 
+## Personel paneli (Aşama 5b)
+
+Aynı Expo uygulamasında `/personel` altında (Hesap sekmesinde "Personel girişi"). Müşteri oturumundan ayrı istemci ve
+ayrı jeton kullanır (`src/staff/session.ts`). **Personel jetonları yalnız bellekte tutulur**; SecureStore, AsyncStorage,
+localStorage veya çereze yazılmaz. Sekme kapanınca/yenilenince oturum biter.
+
+| Ekran                                                                                                                                                   | Yol                             | Roller (docs/YETKI_MATRISI.md)                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------- |
+| Giriş → MFA kurulum (istemcide QR, gizli anahtar) → 10 kurtarma kodu (bir kez) / MFA doğrulama (TOTP veya kurtarma kodu)                                | `/personel`                     | Personel                                                 |
+| Rezervasyonlar (arama, durum filtresi; e-posta her rolde maskeli)                                                                                       | `/personel/rezervasyonlar`      | Tümü                                                     |
+| Rezervasyon ayrıntısı: kişisel veri (`pii.access` FULL/MASKED), durum geçmişi, ödemeler, iadeler, talepler, arka plan işleri, bildirimler, denetim      | `/personel/rezervasyonlar/[id]` | Tümü                                                     |
+| Manuel çözüm (seçenekler `allowedResolutions`'tan, gerekçe ≥10, `expectedVersion`, CONFIRMED için PNR; 409 `BOOKING_VERSION_CONFLICT` → yenile + uyarı) | ayrıntı içinde                  | Operasyon, Yönetici                                      |
+| İade talebi (tutar ≤ tahsil edilip iade edilmemiş, neden kodu, not)                                                                                     | ayrıntı içinde                  | Destek, Operasyon, Yönetici                              |
+| Manuel inceleme kuyruğu + tükenmiş arka plan işleri                                                                                                     | `/personel/inceleme`            | Destek, Operasyon, Yönetici                              |
+| İadeler (varsayılan filtre AWAITING_APPROVAL, PENDING, FAILED; onay/ret; talep eden onay düğmesini görmez)                                              | `/personel/iadeler`             | Operasyon, Finans, Yönetici (karar: Finans, Yönetici)    |
+| İptal/değişiklik talepleri ve kararları (karar tablosu sunucuyla aynı)                                                                                  | `/personel/iptal-talepleri`     | Destek, Operasyon, Yönetici (karar: Operasyon, Yönetici) |
+| Sağlayıcılar (durum, devre, gecikme; "Test verisi" rozeti)                                                                                              | `/personel/saglayicilar`        | Destek, Operasyon, Yönetici                              |
+| Mutabakat (GG.AA.YYYY, en fazla 31 gün; test verisi)                                                                                                    | `/personel/mutabakat`           | Finans, Yönetici                                         |
+| Denetim kayıtları (salt okunur)                                                                                                                         | `/personel/denetim`             | Yönetici                                                 |
+
+Hatalar: 403 `FORBIDDEN` → "Bu ekran için yetkiniz yok"; 403 `MFA_REQUIRED` → oturum doğrulama adımına döner. Her hata
+kutusu sunucunun `requestId` değerini gösterir; 429'da `Retry-After` dolana kadar "Tekrar dene" kapalıdır. Rolün
+kapsamadığı düğmeler gösterilmez ama yetki her istekte sunucuda yeniden denetlenir.
+
+Süresi dolan erişim jetonu (müşteri ve personel): Bearer'lı istek 401 alırsa yenileme jetonuyla **bir kez** yenilenir ve
+istek tekrarlanır (eşzamanlı 401'ler tek yenilemeyi bekler). Yenileme olmazsa müşteri giriş ekranına, personel giriş
+adımına yönlendirilir (`packages/api-client/src/refresh.ts`).
+
+Uçtan uca: `pnpm --filter @firsatmeydani/mobile e2e:backoffice` (kök `.env` yüklü, API ve web paketi çalışıyor).
+staff:create ile Operasyon + Finans (masaüstünde ayrıca Yönetici) hesapları açar, TOTP'yi testte hesaplar, manuel
+çözüm + dört göz iade akışını 320 px ve 1280 px'de koşar. Ekran görüntüleri: `docs/ekran-goruntuleri/backoffice-*`.
+
 ## Bilinen eksikler
 
 - Sözleşmede `/locations` ucu yok; havalimanı ve bölge listesi uygulamada sabit (`src/data/airports.ts`).
@@ -200,8 +232,8 @@ problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; su
   oturum yönetimi değerlendirilmeli.
 - Takvim kendi bileşenimiz; native tarih seçici kullanılmadı.
 - Otel e2e akışı ve CI'da e2e koşusu yok (Aşama 5).
-- Erişim jetonu süresi (15 dk) dolunca istemci 401'de otomatik yenileme yapmaz. Kullanıcı yeniden giriş yapar veya
-  uygulama açılışında yenileme jetonuyla oturum yenilenir.
 - Live'da fiyat değişimi zorla tetiklenemez (olasılıksal); kesin PRICE_CHANGED / PRICE_CHANGED_AGAIN senaryosu mock
   kipte test edilir.
-- İptal/değişiklik taleplerini listeleyen uç yok; talep sonucu rezervasyon durumu ve bildirimlerden izlenir.
+- Personel oturumu bilerek yalnız bellekte: web'de sayfa yenilenince yeniden giriş + MFA gerekir.
+- Backoffice e2e'si manuel inceleme kaydını SQL ile hazırlar (canlı API'de bunu tetikleyen bir uç yok; sağlayıcı
+  zaman aşımı yalnız süreç içi testte zorlanabiliyor). Komut yalnız `_mobile/_test/_e2e` adlı veritabanına yazar.
