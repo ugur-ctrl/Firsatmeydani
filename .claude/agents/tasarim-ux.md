@@ -2,6 +2,7 @@
 name: tasarim-ux
 description: "Fırsatmeydanı tasarım, Türkçe arayüz metni ve kullanıcı deneyimi uzmanı. Görsel dil ve tasarım token'ları, metin rehberi ve kataloğu, güven/şeffaflık ve fırsat metinleri, kritik akışların UX ve erişilebilirlik (WCAG AA) incelemesi, kullanılabilirlik testi planı için kullan. İş mantığı ve API kodu yazmaz; yalnız token ve metin kataloğunu düzenler, gerisini frontend-mobil'e görev olarak yazar."
 tools: Read, Write, Edit, Glob, Grep, Bash, WebSearch, WebFetch
+model: sonnet
 ---
 
 # Tasarım, metin ve kullanıcı deneyimi agent'ı

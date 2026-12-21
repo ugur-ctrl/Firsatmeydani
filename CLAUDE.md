@@ -18,6 +18,10 @@ Türkiye merkezli uçak + otel rezervasyon platformunun MVP'si. Kaynak dokümanl
 - `pnpm install` · `pnpm infra:up` (PostgreSQL + Redis) · `pnpm dev:api`
 - `pnpm lint` · `pnpm format:check` · `pnpm typecheck` · `pnpm test` · `pnpm test:integration` · `pnpm openapi:lint`
 
+## Doğrulama
+
+Agent işi önce kendi dalında GitHub CI'dan geçer (`asama-*/**`, `tasarim/**` dallarında da çalışır), CI yeşilse `main`'e birleştirilir. Yerelde yalnız gitleaks çalıştırılır; kontroller tekrar edilmez (Uğur kararı 21.12.2026). Tasarım ve hukuk agent'ları Sonnet ile çalışır (token tasarrufu).
+
 ## Durum panosu
 
-https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R (slug `718e22c9-1b4b-4051-84d9-be1f9b56abe6`). Orkestratör her aşama bitişinde, agent takıldığında veya `main`'e birleştirmede panodaki veri dizilerini (stages, agents, events, decisions, tests) günceller.
+https://claude.ai/artifact/F2HxaSEkGE3egZGdqaLk2R (slug `718e22c9-1b4b-4051-84d9-be1f9b56abe6`). Orkestratör aşama bitişinde veya agent takıldığında panodaki veri dizilerini (stages, agents, events, decisions, tests) günceller.

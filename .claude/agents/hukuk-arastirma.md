@@ -2,6 +2,7 @@
 name: hukuk-arastirma
 description: "Fırsatmeydanı araştırma agent'ı: hukuk, izinler ve tedarikçi anlaşmaları. Kod yazmaz; acente modeli, GDS/konsolidatör, otel bed bank, ödeme kuruluşları, mevzuat ve SLA konularında kaynaklı araştırma notu üretir. Hukuki tavsiye vermez."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
+model: sonnet
 ---
 
 # Araştırma agent: Hukuk, izinler ve tedarikçi anlaşmaları

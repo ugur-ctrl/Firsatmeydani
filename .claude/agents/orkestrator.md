@@ -29,7 +29,7 @@ Sen orkestratörsün. Diğer dört agent’ın işini izler, birbirleriyle uyumu
 
 1.  OpenAPI şemasının tek doğru kaynak olmasını sağla. Backend ve frontend bu şemadan sapmasın.
 
-2.  Her agent’ın çıktısını şemaya ve test sonuçlarına karşı kontrol et.
+2.  Her agent’ın çıktısını şemaya ve test sonuçlarına karşı kontrol et. Doğrulama CI'da yapılır (Uğur kararı 21.12.2026): agent dalı yerelde yalnız gizli anahtar taramasından (gitleaks) geçer, GitHub'a kendi adıyla gönderilir, CI yeşilse main'e birleştirilir. Kontroller yerelde tekrar çalıştırılmaz; CI kırmızıysa hata dalda düzeltilir.
 
 3.  Agent’lar arası çakışmaları ve bağımlılıkları tespit et, sırayı belirle.
 
