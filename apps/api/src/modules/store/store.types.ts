@@ -70,6 +70,27 @@ export interface MfaRecoveryCodeRow {
   createdAt: Date;
 }
 
+/** Parola sıfırlama jetonu (yalnız SHA-256 özeti saklanır). */
+export interface PasswordResetTokenRow {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  createdAt: Date;
+  usedAt: Date | null;
+}
+
+/** Etkin oturum = süresi dolmamış, iptal edilmemiş, henüz kullanılmamış yenileme jetonu olan jeton ailesi. */
+export interface SessionRow {
+  /** Jeton ailesi kimliği (erişim jetonunda `sid`). */
+  id: string;
+  userId: string;
+  createdAt: Date;
+  lastActiveAt: Date;
+  expiresAt: Date;
+  mfa: boolean;
+}
+
 export interface RefreshTokenRow {
   id: string;
   userId: string;
@@ -121,6 +142,8 @@ export interface BookingRow {
   piiKeyVersion: number;
   /** İletişim e-postasının kör indeksi (personel araması). */
   contactEmailHash: string | null;
+  /** Kör indeksin hesaplandığı PII anahtar sürümü (null: bilinmiyor). */
+  contactEmailHashVersion: number | null;
   expiresAt: Date | null;
   /** İyimser kilit. */
   version: number;
@@ -290,7 +313,8 @@ export interface BookingSearch {
   productType?: ProductType;
   id?: string;
   userId?: string;
-  contactEmailHash?: string;
+  /** Kör indeks; anahtar rotasyonu sürerken güncel + önceki anahtarın indeksleri birlikte aranır. */
+  contactEmailHash?: string | string[];
   providerReference?: string;
   createdFrom?: Date;
   createdTo?: Date;

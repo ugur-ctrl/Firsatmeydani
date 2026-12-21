@@ -58,7 +58,13 @@ function bookingWhere(q: BookingSearch): Prisma.BookingWhereInput {
     ...(q.productType ? { productType: q.productType } : {}),
     ...(q.id ? { id: q.id } : {}),
     ...(q.userId ? { userId: q.userId } : {}),
-    ...(q.contactEmailHash ? { contactEmailHash: q.contactEmailHash } : {}),
+    ...(q.contactEmailHash
+      ? {
+          contactEmailHash: Array.isArray(q.contactEmailHash)
+            ? { in: q.contactEmailHash }
+            : q.contactEmailHash,
+        }
+      : {}),
     ...(q.providerReference ? { providerReference: q.providerReference } : {}),
     ...(createdAt ? { createdAt } : {}),
   };
@@ -90,13 +96,20 @@ function isUniqueViolation(err: unknown): boolean {
 export class PrismaStore implements Store {
   constructor(private readonly db: PrismaService) {}
 
-  tx<T>(fn: (r: Repo) => Promise<T>): Promise<T> {
-    return this.db.$transaction((tx) => fn(repo(tx)), { timeout: 15_000, maxWait: 5_000 });
+  async tx<T>(fn: (r: Repo) => Promise<T>): Promise<T> {
+    const hooks: (() => void)[] = [];
+    const result = await this.db.$transaction((tx) => fn(repo(tx, hooks)), {
+      timeout: 15_000,
+      maxWait: 5_000,
+    });
+    for (const h of hooks) h();
+    return result;
   }
 }
 
-function repo(tx: Tx): Repo {
+function repo(tx: Tx, hooks: (() => void)[]): Repo {
   return {
+    afterCommit: (fn) => void hooks.push(fn),
     insertUser: async (u) => {
       try {
         await tx.user.create({ data: u });
@@ -125,13 +138,66 @@ function repo(tx: Tx): Repo {
           data: { revokedAt: at },
         })
       ).count,
-    revokeUserRefreshTokens: async (userId, at) =>
+    revokeUserRefreshTokens: async (userId, at, exceptFamilyId) =>
       (
         await tx.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
+          where: {
+            userId,
+            revokedAt: null,
+            ...(exceptFamilyId ? { familyId: { not: exceptFamilyId } } : {}),
+          },
           data: { revokedAt: at },
         })
       ).count,
+    listActiveSessions: async (userId, now) => {
+      const active = await tx.refreshToken.findMany({
+        where: { userId, revokedAt: null, usedAt: null, expiresAt: { gt: now } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      if (!active.length) return [];
+      const starts = await tx.refreshToken.groupBy({
+        by: ['familyId'],
+        where: { familyId: { in: active.map((a) => a.familyId) } },
+        _min: { createdAt: true },
+      });
+      const startOf = new Map(starts.map((s) => [s.familyId, s._min.createdAt]));
+      return active.map((a) => ({
+        id: a.familyId,
+        userId,
+        createdAt: startOf.get(a.familyId) ?? a.createdAt,
+        lastActiveAt: a.createdAt,
+        expiresAt: a.expiresAt,
+        mfa: a.mfa,
+      }));
+    },
+    isSessionActive: async (familyId, now) =>
+      (await tx.refreshToken.count({
+        where: { familyId, revokedAt: null, usedAt: null, expiresAt: { gt: now } },
+      })) > 0,
+    insertPasswordResetToken: async (row) => {
+      try {
+        await tx.passwordResetToken.create({ data: row });
+      } catch (err) {
+        if (isUniqueViolation(err))
+          throw new UniqueViolationError('password_reset_token.token_hash');
+        throw err;
+      }
+    },
+    invalidatePasswordResets: async (userId, at) =>
+      (
+        await tx.passwordResetToken.updateMany({
+          where: { userId, usedAt: null },
+          data: { usedAt: at },
+        })
+      ).count,
+    consumePasswordResetToken: async (tokenHash, now) => {
+      const r = await tx.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (r.count !== 1) return null;
+      return tx.passwordResetToken.findUnique({ where: { tokenHash } });
+    },
     updateUser: async (id, patch) => void (await tx.user.update({ where: { id }, data: patch })),
     advanceMfaStep: async (userId, step) =>
       (
@@ -180,6 +246,23 @@ function repo(tx: Tx): Repo {
         orderBy: { expiresAt: 'asc' },
         take: limit,
       })) as BookingRow[],
+    listBookingsForReindex: async (currentVersion, afterId, limit) =>
+      (await tx.booking.findMany({
+        where: {
+          OR: [
+            { contactEmailHashVersion: null },
+            { contactEmailHashVersion: { not: currentVersion } },
+          ],
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        },
+        orderBy: { id: 'asc' },
+        take: limit,
+      })) as BookingRow[],
+    setContactEmailHash: async (id, hash, version) =>
+      void (await tx.booking.updateMany({
+        where: { id },
+        data: { contactEmailHash: hash, contactEmailHashVersion: version },
+      })),
     searchBookings: async (q, cursor, limit) =>
       pageOf(
         (await tx.booking.findMany({

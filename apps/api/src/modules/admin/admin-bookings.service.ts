@@ -45,7 +45,7 @@ export class AdminBookingsService {
     };
     if (q.q) {
       if (BOOKING_ID.test(q.q)) search.id = q.q;
-      else if (q.q.includes('@')) search.contactEmailHash = this.pii.blindIndex(q.q);
+      else if (q.q.includes('@')) search.contactEmailHash = this.pii.blindIndexes(q.q);
       else search.providerReference = q.q.toUpperCase();
     }
     return search;

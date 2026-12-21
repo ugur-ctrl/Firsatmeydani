@@ -38,7 +38,11 @@ import {
   resolveSchema,
   StaffRefundInput,
   staffRefundSchema,
+  StaffSessionRevokeInput,
+  staffSessionRevokeSchema,
+  userIdParamSchema,
 } from './admin.schemas';
+import { SessionService } from '../identity/session.service';
 import { ReconciliationService } from './reconciliation.service';
 import { StaffResolutionService } from './staff-resolution.service';
 
@@ -61,6 +65,8 @@ export const ADMIN_ROLES = {
   providers: ['SUPPORT', 'OPERATIONS', 'ADMIN'],
   reconciliation: ['FINANCE', 'ADMIN'],
   auditEvents: ['ADMIN'],
+  listStaffSessions: ['ADMIN'],
+  revokeStaffSessions: ['ADMIN'],
 } as const;
 
 const READ_LIMIT = { name: 'admin-read', limit: 120, windowSec: 60, perUser: true };
@@ -75,6 +81,7 @@ export class AdminController {
     private readonly refunds: AdminRefundsService,
     private readonly requests: AdminRequestsService,
     private readonly reconciliation: ReconciliationService,
+    private readonly sessions: SessionService,
     @Inject(STORE) private readonly store: Store,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(PROVIDER_REGISTRY) private readonly registry: ProviderRegistry,
@@ -207,6 +214,27 @@ export class AdminController {
     @Query(new ZodValidationPipe(reconciliationQuerySchema)) q: { from: string; to: string },
   ) {
     return this.reconciliation.report(new Date(q.from), new Date(q.to));
+  }
+
+  /** ADMIN: personelin açık oturumları (ASVS V3.3.4). */
+  @Get('staff/:userId/sessions')
+  @StaffOnly(...ADMIN_ROLES.listStaffSessions)
+  @RateLimit(READ_LIMIT)
+  listStaffSessions(@Param('userId', new ZodValidationPipe(userIdParamSchema)) userId: string) {
+    return this.sessions.listForStaff(userId);
+  }
+
+  /** ADMIN: personelin bir/tüm oturumlarını gerekçeyle kapatır; audit `STAFF_SESSIONS_REVOKED`. */
+  @Post('staff/:userId/sessions/revoke')
+  @HttpCode(200)
+  @StaffOnly(...ADMIN_ROLES.revokeStaffSessions)
+  @RateLimit(WRITE_LIMIT)
+  revokeStaffSessions(
+    @CurrentPrincipal() p: Principal,
+    @Param('userId', new ZodValidationPipe(userIdParamSchema)) userId: string,
+    @Body(new ZodValidationPipe(staffSessionRevokeSchema)) body: StaffSessionRevokeInput,
+  ) {
+    return this.sessions.revokeForStaff(p, userId, body);
   }
 
   /** Audit kaydı yalnız okunur: güncelleme/silme ucu yoktur; veritabanında da tetikleyiciyle engellenir. */

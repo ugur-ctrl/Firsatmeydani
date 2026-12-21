@@ -272,7 +272,7 @@ export class AuthService {
       mfa,
     });
     return {
-      accessToken: await this.tokens.issueAccess(user.id, user.roles, mfa),
+      accessToken: await this.tokens.issueAccess(user.id, user.roles, mfa, familyId),
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SEC,
       mfaStatus: AuthService.mfaStatus(user, mfa),

@@ -17,7 +17,8 @@ export type OutboxTopic =
   | 'booking.provider_cancel'
   | 'payment.capture'
   | 'payment.compensate'
-  | 'notification.email';
+  | 'notification.email'
+  | 'notification.account_email';
 
 export interface OutboxOptions {
   delayMs?: number;
@@ -58,7 +59,9 @@ export class BookingTransitions {
       note: opts.note ?? STATUS_NOTES[to],
       at: now,
     });
-    bookingTransitions.add(1, { from: booking.status, to, actor: opts.actor.type });
+    // Metrik yalnız commit sonrası sayılır (geri alınan veya yeniden denenen transaction sayılmaz).
+    const from = booking.status;
+    r.afterCommit(() => bookingTransitions.add(1, { from, to, actor: opts.actor.type }));
     await writeAudit(
       r,
       now,

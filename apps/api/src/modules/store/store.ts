@@ -12,8 +12,10 @@ import type {
   OutboxRow,
   Page,
   PaymentRow,
+  PasswordResetTokenRow,
   PaymentSessionRow,
   RefreshTokenRow,
+  SessionRow,
   RefundRow,
   UserRow,
   WebhookEventRow,
@@ -40,6 +42,12 @@ export type BookingPatch = Partial<Omit<BookingRow, 'id' | 'version' | 'createdA
 
 /** Tek transaction içindeki işlemler. Tüm yazımlar aynı commit'te kalıcılaşır veya hiçbiri. */
 export interface Repo {
+  /**
+   * Transaction başarıyla commit edildikten sonra çalışacak yan etkisiz iş (metrik sayacı vb.).
+   * Geri alınan transaction'da çalışmaz.
+   */
+  afterCommit(fn: () => void): void;
+
   // Kimlik
   insertUser(u: UserRow): Promise<void>;
   findUserById(id: string): Promise<UserRow | null>;
@@ -49,8 +57,23 @@ export interface Repo {
   /** Yalnız henüz kullanılmamış/iptal edilmemiş jetonu kullanıldı işaretler; başarılıysa true. */
   markRefreshTokenUsed(id: string, at: Date, replacedById: string): Promise<boolean>;
   revokeRefreshFamily(familyId: string, at: Date): Promise<number>;
-  /** Kullanıcının tüm etkin yenileme jetonlarını iptal eder (MFA değişimi, hesap kapatma). */
-  revokeUserRefreshTokens(userId: string, at: Date): Promise<number>;
+  /**
+   * Kullanıcının tüm etkin yenileme jetonlarını iptal eder (MFA değişimi, parola sıfırlama, hesap kapatma).
+   * `exceptFamilyId` verilirse o oturum korunur ("diğer oturumları kapat").
+   */
+  revokeUserRefreshTokens(userId: string, at: Date, exceptFamilyId?: string): Promise<number>;
+  /** Kullanıcının etkin oturumları (yeniden eskiye, son etkinliğe göre). */
+  listActiveSessions(userId: string, now: Date): Promise<SessionRow[]>;
+  /** Jeton ailesinde etkin (iptal edilmemiş, kullanılmamış, süresi dolmamış) jeton var mı. */
+  isSessionActive(familyId: string, now: Date): Promise<boolean>;
+  insertPasswordResetToken(t: PasswordResetTokenRow): Promise<void>;
+  /** Kullanıcının kullanılmamış sıfırlama jetonlarını geçersiz kılar (yeni istek, başarılı sıfırlama). */
+  invalidatePasswordResets(userId: string, at: Date): Promise<number>;
+  /**
+   * Jetonu koşullu olarak kullanıldı işaretler (kullanılmamış ve süresi dolmamışsa). Başarılıysa satırı döner;
+   * aksi halde null (tek kullanım ve eşzamanlı kullanım engeli).
+   */
+  consumePasswordResetToken(tokenHash: string, now: Date): Promise<PasswordResetTokenRow | null>;
   updateUser(id: string, patch: Partial<Omit<UserRow, 'id' | 'createdAt'>>): Promise<void>;
   /**
    * TOTP adımını koşullu yazar: yalnız kayıtlı adım yoksa veya daha küçükse günceller (tekrar kullanım ve
@@ -78,6 +101,14 @@ export interface Repo {
     before: Date,
     limit: number,
   ): Promise<BookingRow[]>;
+  /** Kör indeksi güncel anahtarla hesaplanmamış rezervasyonlar (kimliğe göre artan; toplu yeniden indeksleme). */
+  listBookingsForReindex(
+    currentVersion: number,
+    afterId: string | null,
+    limit: number,
+  ): Promise<BookingRow[]>;
+  /** Yalnız kör indeksi yazar (sürüm/iyimser kilit değişmez; iş verisine dokunmaz). */
+  setContactEmailHash(id: string, hash: string, version: number): Promise<void>;
   /** Personel araması (yeniden eskiye). */
   searchBookings(q: BookingSearch, cursor: string | null, limit: number): Promise<Page<BookingRow>>;
   insertTransition(t: BookingTransitionRow): Promise<void>;

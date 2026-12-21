@@ -140,7 +140,9 @@ export const reconciliationQuerySchema = z
   });
 
 export const auditQuerySchema = z.strictObject({
-  entityType: z.enum(['booking', 'user', 'refund', 'cancellation', 'outbox', 'admin']).optional(),
+  entityType: z
+    .enum(['booking', 'user', 'refund', 'cancellation', 'outbox', 'admin', 'reconciliation'])
+    .optional(),
   entityId: z.string().max(64).optional(),
   actorId: z.string().max(64).optional(),
   action: z
@@ -153,3 +155,18 @@ export const auditQuerySchema = z.strictObject({
   limit,
 });
 export type AuditQueryInput = z.infer<typeof auditQuerySchema>;
+
+/** ADMIN: personel oturumlarını kapatma (gerekçe zorunlu; sessionId verilmezse tüm oturumlar). */
+export const staffSessionRevokeSchema = z.strictObject({
+  reason: staffReason,
+  sessionId: z
+    .string()
+    .regex(/^rf_[A-Za-z0-9]{1,40}$/, { error: 'Geçersiz oturum kimliği.' })
+    .optional(),
+});
+
+export type StaffSessionRevokeInput = z.infer<typeof staffSessionRevokeSchema>;
+
+export const userIdParamSchema = z
+  .string()
+  .regex(/^usr_[A-Za-z0-9]{1,40}$/, { error: 'Geçersiz kullanıcı kimliği.' });

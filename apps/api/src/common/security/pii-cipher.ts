@@ -52,8 +52,24 @@ export class PiiCipher {
    * Anahtar rotasyonunda indeksler yeniden hesaplanmalıdır (bkz. docs/RUNBOOK_DAGITIM.md).
    */
   blindIndex(value: string): string {
+    return this.blindIndexWith(this.currentVersion, value);
+  }
+
+  /**
+   * Arama için tüm anahtarlarla kör indeksler (önce güncel). Rotasyon sürerken henüz yeniden
+   * hesaplanmamış satırlar da bulunur; yeniden indeksleme bitince önceki anahtar anahtarlıktan çıkarılır.
+   */
+  blindIndexes(value: string): string[] {
+    const versions = [
+      this.currentVersion,
+      ...[...this.keys.keys()].filter((v) => v !== this.currentVersion),
+    ];
+    return versions.map((v) => this.blindIndexWith(v, value));
+  }
+
+  private blindIndexWith(version: number, value: string): string {
     const key = Buffer.from(
-      hkdfSync('sha256', this.keys.get(this.currentVersion)!, Buffer.alloc(0), 'blind-index', 32),
+      hkdfSync('sha256', this.keys.get(version)!, Buffer.alloc(0), 'blind-index', 32),
     );
     return createHmac('sha256', key).update(value.trim().toLowerCase(), 'utf8').digest('hex');
   }

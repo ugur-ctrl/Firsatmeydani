@@ -7,6 +7,8 @@ export interface Principal {
   roles: UserRole[];
   /** Oturum TOTP/kurtarma kodu ile doğrulandı mı (personel uçları için zorunlu). */
   mfa: boolean;
+  /** Oturum kimliği (yenileme jetonu ailesi, `sid` iddiası). */
+  sessionId?: string;
 }
 
 export type AuthedRequest = Request & { principal?: Principal };
