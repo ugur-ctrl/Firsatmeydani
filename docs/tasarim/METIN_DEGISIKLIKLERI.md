@@ -95,3 +95,9 @@ değişiklik sonrası 105/105 yeşil. Hiçbir test değiştirilmedi.
    Süre gelirse metne eklenmeli (FG-13).
 3. **"belirgin biçimde altında"** (`deal.showcaseIntro`): eşik (`score ≥ 65`, pratikte ≈%14,6+) kullanıcıya yüzde
    olarak söylenemiyor. Ürün/hukuk "belirgin" ifadesinin yeterince açık olup olmadığına karar vermeli.
+
+## Ek: marka kararı sonrası (21.12.2026)
+
+| Anahtar         | Önce                          | Sonra                                        | Gerekçe                                                                                                                                  |
+| --------------- | ----------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand.tagline` | 'Şeffaf fiyat, açık koşullar' | 'Fırsatlar tek meydanda. Yola şeffaf çıkın.' | Marka A + C sloganlarının birleşimi. "Bütün" mutlak iddia olduğu için çıkarıldı; "çık" → "çıkın" ("siz" dili). Bkz. `GORSEL_DIL.md` §8.6 |

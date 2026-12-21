@@ -18,7 +18,7 @@ orkestratöre gider.
 | FG-02 | P1      | Form hata özeti: üstte, duyurulan, odaklı             | UX-02  | Hayır    |
 | FG-03 | P1      | Web `<html lang="tr">`                                | UX-03  | Hayır    |
 | FG-04 | P1      | Fırsat kartında sağlayıcı adı ve mock bayrağı         | UX-04  | **Evet** |
-| FG-05 | P2      | Para biçimi "1.234,56 TL"                             | UX-09  | Hayır    |
+| FG-05 | P2      | Para biçimi "1.234.567,00 TL" — tamamlandı            | UX-09  | Hayır    |
 | FG-06 | P2      | Sekme ikonlarını tek ikon setine geçir                | UX-07  | Hayır    |
 | FG-07 | P2      | 320 px arama ekranını sıkılaştır                      | UX-08  | Hayır    |
 | FG-08 | P2      | Web klavye odak göstergesi                            | UX-12  | Hayır    |
@@ -86,6 +86,9 @@ orkestratöre gider.
 ## P2
 
 ### FG-05 — Para biçimi "1.234,56 TL"
+
+**Durum: tamamlandı** (orkestratör, 21.12.2026). Uğur kararı: her tutar "1.234.567,00 TL", yuvarlak eşiklerde de iki
+ondalık, "₺" yok.
 
 - **Dosya:** `src/lib/format.ts` (`formatMoney`, `formatMoneyWhole`), testler: `format.test.ts`, `offer.test.tsx`,
   `booking.test.tsx` ve E2E.
@@ -215,3 +218,32 @@ düğmenin erişilebilir açıklaması `hint` metnini içeriyor.
 İptal formunda tahmini iade tutarı talep **öncesi** gösterilsin. Bunun için `GET /bookings/{id}` yanıtında ya da ayrı
 bir uçta tahmini iade bilgisi gerekiyor. Orkestratöre şema önerisi. Metin hukukla netleşecek ("tahmini, kesin tutar
 inceleme sonrası").
+
+## Marka: Meydan + Bilet sonrası (21.12.2026)
+
+Renk değerleri `tokens.ts`'e işlendi. Bileşenlerde tek değişiklik: marka işareti `colors.primary` yerine
+`colors.brand` kullanıyor (`src/components/brand.tsx`). Ayrıntı: `GORSEL_DIL.md` §8.
+
+### FG-21 — Marka yazı tipleri (P2)
+
+- **Dosya:** `apps/mobile/package.json`, `app/_layout.tsx`, `src/theme/tokens.ts` (`typography` → `fontFamily`),
+  uygulama içi "Lisanslar" sayfası.
+- **Yapılacak:** `expo-font` ile `@expo-google-fonts/outfit` (600, 700) ve `@expo-google-fonts/inter` (400, 600, 700) yükle. `display`/`title` → Outfit, diğerleri → Inter. `price` ve kırılım satırlarına `fontVariant:
+['tabular-nums']` (FG-12 ile birleşir). Yüklenene kadar açılış ekranı (`SplashScreen.preventAutoHideAsync`). OFL
+  1.1 metinlerini lisans sayfasına ekle. Tasarımcı son kararı vermeden önce yapılırsa yazı tipi kolayca
+  değiştirilebilir kalsın (aile adı tek yerde).
+- **Kabul:** iOS, Android ve web'de başlıklar Outfit, gövde Inter. Türkçe karakterler (İ ı ğ ş ç ö ü) doğru çiziliyor
+  (ekran görüntüsü). `allowFontScaling` ve `MAX_FONT_SCALE` korunuyor. Web ilk yükleme boyutu artışı not edildi.
+
+### FG-22 — Mandalina vurgu ve bilet koçanı motifi (P3, tasarımcı sonrası)
+
+- **Yapılacak:** Tasarımcı çizimi geldiğinde `accent: '#FF8A3D'` token'ını ekle. Teklif kartında yolculuk ile toplam
+  fiyat arasına delikli ayırıcı ekle (dekoratif, `accessibilityElementsHidden`). Mandalina metin rengi olarak
+  kullanılmaz; dolgu üstünde metin `#1F2430`.
+- **Kabul:** Mandalina yalnız dekor ve dolgu olarak kullanılıyor. Kart 320 px'de uzamıyor. Kontrast testi geçiyor.
+
+### FG-23 — Logo SVG'si (P3, tasarımcı sonrası)
+
+`src/components/brand.tsx` içindeki "F" yer tutucusunu tasarımcının SVG amblemi ve kelime markasıyla değiştir
+(`react-native-svg`). Uygulama simgesi ve favicon (`app.json`) güncellenir. Kabul: 16, 32, 180 ve 1024 px boyutlarında
+simge okunaklı.

@@ -1,41 +1,45 @@
 /**
  * Tasarım token'ları — renk, boşluk, köşe, tipografi ve dokunma hedefi tek yerde.
  *
- * Marka kimliği açık karardır (docs/MIMARI_OZET.md #4). Buradaki kimlik GEÇİCİ ve nötrdür:
- * derin mavi birincil renk, yeşil yalnız "doğrulanmış fırsat" anlamında, sistem yazı tipi.
- * Rakip sitelerin renk/logo/metinleri kullanılmaz.
+ * Marka: "Meydan + Bilet" (Uğur kararı 21.12.2026, docs/MIMARI_OZET.md). Ayrıntı, roller ve koyu tema:
+ * docs/tasarim/GORSEL_DIL.md "Marka: Meydan + Bilet". Kesinleşmeden önce tescil taraması ve tasarımcı
+ * çizimi gerekiyor; değerler o aşamada ince ayar görebilir. Rakip sitelerin renk/logo/metinleri kullanılmaz.
  *
- * Kontrast (WCAG 2.1 AA; src/theme/tokens.test.ts ile doğrulanır):
- *   beyaz zeminde ink 15.8 · inkMuted 7.6 · primary 6.7 · deal 6.5 · danger 6.6 (beyaz metin bu
- *   renklerin üstünde de aynı oran) · yumuşak zeminlerde (primarySoft/dealSoft/dangerSoft) ≥5.7 ·
- *   warningText/warningSoft 7.7 · mockText/mockSoft 8.4 · inputBorder 4.2 (UI bileşeni ≥3:1).
+ *   brand   = Kiremit #B5432C — yalnız marka işareti/logo alanı (eylem rengi DEĞİL; hata kırmızısıyla karışmasın).
+ *   primary = Ege turkuazı, arayüz tonu #006E73 (marka değeri #007C80) — düğme, bağlantı, seçim, odak.
+ *   deal    = Zeytin yaprağı #3D6B21 — yalnız "doğrulanmış fırsat" ve kesin sonuç (success).
+ *   danger  = Ahududu #A8174F — kiremitten ayrışan hata rengi. warning = kehribar (mandalinadan ayrı).
+ *   Mandalina (#FF8A3D) vurgu rengi yalnız dekoratif; henüz token değil (bkz. GORSEL_DIL.md).
  *
- * Görsel dil, token tablosu, önerilen koyu tema paleti ve tüm hesaplanmış kontrast oranları:
- * docs/tasarim/GORSEL_DIL.md. Koyu tema henüz uygulanmadı (bkz. docs/tasarim/FRONTEND_GOREVLERI.md).
+ * Kontrast (WCAG 2.1 AA; src/theme/tokens.test.ts ile doğrulanır), beyaz zeminde: ink 15.5 · inkMuted 7.3 ·
+ *   primary 6.0 · deal 6.3 · danger 7.2 · brand 5.5 (beyaz metin bu renklerin üstünde de aynı oran) ·
+ *   krem zeminde (background) en düşük metin oranı 5.2 (brand) · yumuşak zeminlerde ≥5.2 ·
+ *   warningText/warningSoft 7.7 · mockText/mockSoft 7.9 · inputBorder 4.7 (UI bileşeni ≥3:1).
  */
 export const colors = {
-  background: '#F4F6F8',
+  background: '#FBF7F2',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF1F5',
-  ink: '#1A2330',
-  inkMuted: '#4A5565',
+  surfaceAlt: '#F4EDE4',
+  ink: '#1F2430',
+  inkMuted: '#575563',
   inkInverse: '#FFFFFF',
-  border: '#D5DCE4',
-  inputBorder: '#717C8A',
-  primary: '#0B5CAD',
-  primaryPressed: '#084887',
-  primarySoft: '#E3EEF9',
-  deal: '#0E6B47',
-  dealSoft: '#E2F3EB',
+  border: '#E6DCCF',
+  inputBorder: '#7C7269',
+  brand: '#B5432C',
+  primary: '#006E73',
+  primaryPressed: '#00555A',
+  primarySoft: '#E1F1F0',
+  deal: '#3D6B21',
+  dealSoft: '#EAF2E1',
   warningSoft: '#FFF4D6',
   warningText: '#6E4400',
-  danger: '#B42318',
-  dangerSoft: '#FDECEA',
-  success: '#0E6B47',
-  successSoft: '#E2F3EB',
-  mockSoft: '#EEF0F3',
-  mockText: '#3D4652',
-  focus: '#0B5CAD',
+  danger: '#A8174F',
+  dangerSoft: '#FCE9EF',
+  success: '#3D6B21',
+  successSoft: '#EAF2E1',
+  mockSoft: '#EFEAE3',
+  mockText: '#4A4540',
+  focus: '#006E73',
 } as const;
 
 export const spacing = {

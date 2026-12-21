@@ -15,7 +15,7 @@ import type { Board, BookingStatus, PaxType, PaymentStatus } from '@firsatmeydan
 export const tr = {
   brand: {
     name: 'Fırsatmeydanı',
-    tagline: 'Şeffaf fiyat, açık koşullar',
+    tagline: 'Fırsatlar tek meydanda. Yola şeffaf çıkın.',
     mark: 'F',
   },
 
