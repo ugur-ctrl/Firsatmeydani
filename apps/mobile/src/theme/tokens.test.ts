@@ -30,11 +30,17 @@ describe('tasarım token kontrastı (WCAG 2.1 AA)', () => {
     ['warningText', 'warningSoft'],
     ['success', 'successSoft'],
     ['mockText', 'mockSoft'],
+    ['inkInverse', 'brand'],
+    ['brand', 'background'],
+    ['primary', 'background'],
+    ['deal', 'background'],
+    ['danger', 'background'],
   ];
   it.each(text)('%s / %s metin ≥ 4.5:1', (fg, bg) => {
     expect(contrast(colors[fg], colors[bg])).toBeGreaterThanOrEqual(4.5);
   });
   it('form alanı kenarlığı ≥ 3:1', () => {
     expect(contrast(colors.inputBorder, colors.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(colors.inputBorder, colors.background)).toBeGreaterThanOrEqual(3);
   });
 });

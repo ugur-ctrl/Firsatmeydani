@@ -4,7 +4,7 @@ import { tr } from '@/i18n/tr';
 import { colors, radius, spacing } from '@/theme/tokens';
 import { Notice, Row, T } from './ui';
 
-/** GEÇİCİ, nötr kimlik: harf işareti + metin. Marka kararı verilince değişecek (docs/EKRAN_AKISI.md). */
+/** Marka "Meydan + Bilet" yer tutucusu: kiremit harf işareti + metin. Logo tasarımcı çizimiyle gelecek (docs/tasarim/GORSEL_DIL.md). */
 export function Brand() {
   return (
     <View
@@ -18,7 +18,7 @@ export function Brand() {
             width: 40,
             height: 40,
             borderRadius: radius.md,
-            backgroundColor: colors.primary,
+            backgroundColor: colors.brand,
             alignItems: 'center',
             justifyContent: 'center',
           }}
