@@ -28,6 +28,8 @@ const OVERRIDES = {
   QUEUE_PREFIX: PREFIX,
   OUTBOX_POLL_MS: '100',
   LOG_LEVEL: 'warn',
+  // Zamanlanmış mutabakat yalnız kendi testinde açılır.
+  RECONCILIATION_CRON: '',
 };
 const env = loadEnv({ ...process.env, ...OVERRIDES });
 

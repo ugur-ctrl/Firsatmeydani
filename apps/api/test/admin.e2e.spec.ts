@@ -25,6 +25,7 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 type Role = 'SUPPORT' | 'OPERATIONS' | 'FINANCE' | 'ADMIN';
 const STAFF_ROLES: Role[] = ['SUPPORT', 'OPERATIONS', 'FINANCE', 'ADMIN'];
 const NO_BOOKING = 'bk_0000000000000000';
+const NO_STAFF = 'usr_0000000000000000';
 const REASON = 'Sağlayıcı çağrı merkezinden doğrulandı, kayıt no 4411.';
 
 interface Call {
@@ -37,6 +38,21 @@ interface Call {
 }
 
 const CALLS: Call[] = [
+  {
+    key: 'listStaffSessions',
+    handler: 'listStaffSessions',
+    method: 'get',
+    path: '/admin/staff/{userId}/sessions',
+    url: `/v1/admin/staff/${NO_STAFF}/sessions`,
+  },
+  {
+    key: 'revokeStaffSessions',
+    handler: 'revokeStaffSessions',
+    method: 'post',
+    path: '/admin/staff/{userId}/sessions/revoke',
+    url: `/v1/admin/staff/${NO_STAFF}/sessions/revoke`,
+    body: { reason: REASON },
+  },
   {
     key: 'searchBookings',
     handler: 'searchBookings',

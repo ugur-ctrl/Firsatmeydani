@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { systemClock } from '../src/common/clock';
 import { newId } from '../src/common/ids';
+import { isCommonPassword } from '../src/common/security/common-passwords';
 import { PiiCipher } from '../src/common/security/pii-cipher';
 import { loadEnv } from '../src/config/env';
 import { writeAudit } from '../src/modules/audit/audit';
@@ -70,7 +71,12 @@ export async function createStaff(
   now: Date,
   input: StaffInput,
   password = generatePassword(),
+  minLength = 10,
 ): Promise<{ id: string; password: string }> {
+  // Rastgele üretilen parola her zaman geçer; elle verilen parola kayıt/sıfırlama ile aynı kurala tabidir.
+  if (password.length < minLength) throw new Error(`Parola en az ${minLength} karakter olmalı.`);
+  if (isCommonPassword(password))
+    throw new Error('Parola çok yaygın veya kolay tahmin edilebilir.');
   const id = newId('usr');
   const user: UserRow = {
     id,
@@ -114,7 +120,14 @@ async function main(): Promise<void> {
   const db = new PrismaService(env.DATABASE_URL);
   const pii = new PiiCipher(env.PII_KEY_VERSION, env.PII_ENCRYPTION_KEY);
   try {
-    const { id, password } = await createStaff(new PrismaStore(db), pii, systemClock.now(), input);
+    const { id, password } = await createStaff(
+      new PrismaStore(db),
+      pii,
+      systemClock.now(),
+      input,
+      generatePassword(),
+      env.PASSWORD_MIN_LENGTH,
+    );
     process.stdout.write(
       [
         `Personel hesabı oluşturuldu: ${id} (${input.roles.join(', ')})`,

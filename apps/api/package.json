@@ -10,6 +10,7 @@
     "worker": "ts-node-dev --transpile-only src/worker.ts",
     "start:worker": "node dist/worker.js",
     "staff:create": "tsx prisma/create-staff.ts",
+    "pii:reindex": "tsx prisma/reindex-blind-index.ts",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "test": "prisma generate && jest --testPathIgnorePatterns integration",
     "test:integration": "prisma generate && prisma migrate deploy && jest --testPathPattern integration --runInBand",

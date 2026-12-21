@@ -25,6 +25,22 @@ describe('bellek içi depo', () => {
     expect(s.tables.bookings.size).toBe(0);
   });
 
+  it('afterCommit kancaları yalnız commit sonrası, geri almada hiç çalışmaz', async () => {
+    const s = new InMemoryStore();
+    const calls: string[] = [];
+    await expect(
+      s.tx(async (r) => {
+        r.afterCommit(() => calls.push('geri-alinan'));
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    await s.tx(async (r) => {
+      r.afterCommit(() => calls.push('tamam'));
+      expect(calls).toEqual([]);
+    });
+    expect(calls).toEqual(['tamam']);
+  });
+
   it('txWithRetry çakışmada yeniden okur', async () => {
     const s = new InMemoryStore();
     await s.tx((r) => r.insertBooking(bookingRow('bk_3')));

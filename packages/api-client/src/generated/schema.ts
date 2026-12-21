@@ -230,6 +230,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parola sıfırlama bağlantısı iste
+         * @description Hesabın varlığı sızdırılmaz: e-posta kayıtlı olsun olmasın 202 döner. Kayıtlıysa tek kullanımlık,
+         *     30 dakika geçerli bir bağlantı e-posta bildirimi olarak kaydedilir (test sürümünde e-posta gönderilmez;
+         *     `mock: true`). Yeni istek önceki bağlantıyı geçersiz kılar. Hız sınırı: IP ve e-posta başına.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bağlantıdaki jetonla yeni parola belirle
+         * @description Jeton tek kullanımlıktır. Başarılı sıfırlama hesabın tüm oturumlarını kapatır (yeniden giriş gerekir);
+         *     personel hesabında MFA zorunluluğu sürer. Geçersiz/kullanılmış/süresi dolmuş jeton: 400
+         *     `INVALID_RESET_TOKEN`. Yaygın veya kolay tahmin edilebilir parola 422 ile reddedilir.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/mfa/setup": {
         parameters: {
             query?: never;
@@ -345,6 +389,67 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Açık oturumlarım (cihazlar)
+         * @description Oturum = yenileme jetonu ailesi. `current` bu isteğin oturumudur.
+         */
+        get: operations["listMySessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bu oturum dışındaki tüm oturumları kapat
+         * @description Geçerli oturum belirlenemezse (eski jeton) 409 `SESSION_UNKNOWN`; yeniden giriş yapılmalı.
+         */
+        post: operations["revokeMyOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Tek oturumu kapat
+         * @description Oturumun yenileme jetonları iptal edilir. Personel uçları kapatılan oturumun erişim jetonunu hemen
+         *     reddeder (401 `SESSION_REVOKED`); diğer uçlarda erişim jetonu en fazla 15 dk daha geçerli kalır.
+         */
+        delete: operations["revokeMySession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -791,6 +896,47 @@ export interface paths {
         get: operations["adminReconciliation"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{userId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personelin açık oturumları
+         * @description Yalnız ADMIN. Hedef personel değilse 404 `STAFF_NOT_FOUND`.
+         */
+        get: operations["adminListStaffSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{userId}/sessions/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Personelin bir veya tüm oturumlarını kapat
+         * @description Yalnız ADMIN, gerekçe zorunlu. `sessionId` verilmezse tüm oturumlar kapatılır. Denetim kaydı:
+         *     `STAFF_SESSIONS_REVOKED`. Kapatılan oturumun erişim jetonu personel uçlarında hemen reddedilir.
+         */
+        post: operations["adminRevokeStaffSessions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1364,7 +1510,7 @@ export interface components {
         RegisterRequest: {
             /** Format: email */
             email: string;
-            /** @description En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10) */
+            /** @description En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10). Yaygın/kolay tahmin edilebilir parolalar 422 ile reddedilir. */
             password: string;
             fullName: string;
             phone?: string;
@@ -1375,6 +1521,41 @@ export interface components {
             kvkkConsent: true;
             /** @default false */
             marketingConsent?: boolean;
+        };
+        PasswordResetRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordResetConfirm: {
+            /** @description Bağlantının `#token=` parçasındaki değer */
+            token: string;
+            /** @description Kayıttaki kuralın aynısı (alt sınır + yaygın parola reddi) */
+            password: string;
+        };
+        Session: {
+            id: string;
+            /** @description Bu isteğin oturumu */
+            current: boolean;
+            /** @description Oturum MFA ile doğrulandı mı */
+            mfa: boolean;
+            /**
+             * Format: date-time
+             * @description Oturumun açıldığı an
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Son jeton yenileme anı
+             */
+            lastActiveAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        SessionList: {
+            items: components["schemas"]["Session"][];
+        };
+        SessionRevokeResult: {
+            revoked: number;
         };
         LoginRequest: {
             /** Format: email */
@@ -1851,6 +2032,11 @@ export interface components {
             reasonCode: "GOODWILL" | "PROVIDER_REFUND" | "SERVICE_FAILURE" | "OTHER";
             note: components["schemas"]["StaffReason"];
         };
+        StaffSessionRevokeRequest: {
+            reason: components["schemas"]["StaffReason"];
+            /** @description Verilmezse personelin tüm oturumları kapatılır */
+            sessionId?: string;
+        };
         StaffNoteRequest: {
             note: components["schemas"]["StaffReason"];
         };
@@ -1954,6 +2140,7 @@ export interface components {
         /**
          * @description Personel erişimi reddedildi. `code`: `FORBIDDEN` (rol yetkisi yok) veya `MFA_REQUIRED`
          *     (oturum MFA ile doğrulanmamış; `/auth/mfa/setup` ya da `/auth/mfa/verify`). Her ret denetim kaydına yazılır.
+         *     Kapatılmış oturumun jetonu 401 `SESSION_REVOKED` alır.
          */
         StaffForbidden: {
             headers: {
@@ -1987,6 +2174,8 @@ export interface components {
         AdminLimit: number;
         RefundId: string;
         RequestId: string;
+        SessionId: string;
+        UserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2337,6 +2526,55 @@ export interface operations {
             422: components["responses"]["ValidationProblem"];
         };
     };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description İstek alındı (hesap varsa bağlantı gönderildi) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirm"];
+            };
+        };
+        responses: {
+            /** @description Parola değiştirildi; tüm oturumlar kapatıldı */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
     startMfaSetup: {
         parameters: {
             query?: never;
@@ -2487,6 +2725,75 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             422: components["responses"]["ValidationProblem"];
+        };
+    };
+    listMySessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Açık oturumlar (en son kullanılan önce) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    revokeMyOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kapatılan oturum sayısı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRevokeResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    revokeMySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oturum kapatıldı */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
         };
     };
     listMyBookings: {
@@ -3181,10 +3488,68 @@ export interface operations {
             429: components["responses"]["Problem"];
         };
     };
+    adminListStaffSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Açık oturumlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    adminRevokeStaffSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSessionRevokeRequest"];
+            };
+        };
+        responses: {
+            /** @description Kapatılan oturum sayısı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRevokeResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["StaffForbidden"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["Problem"];
+        };
+    };
     adminAuditEvents: {
         parameters: {
             query?: {
-                entityType?: "booking" | "user" | "refund" | "cancellation" | "outbox" | "admin";
+                entityType?: "booking" | "user" | "refund" | "cancellation" | "outbox" | "admin" | "reconciliation";
                 entityId?: string;
                 actorId?: string;
                 action?: string;

@@ -4,3 +4,7 @@ d9493c02b4e3e5b11a003c41aec791930584eab9:.env.example:generic-api-key:38
 0a09fdca4366a13d4f74c93bbf2652496b2a7e65:apps/api/src/config/env.spec.ts:generic-api-key:51
 0a09fdca4366a13d4f74c93bbf2652496b2a7e65:apps/api/src/modules/payment/webhook-signature.spec.ts:generic-api-key:3
 ec89b3e2d84b09003b2b055e7940dc2a65a29f86:apps/api/test/support/staff.ts:generic-api-key:7
+# Aşama 6a test parolaları (sahte, yalnız testlerde)
+e05cf4406c60d45b5ec66bb395fac2eeef981b81:apps/api/test/account.integration.spec.ts:generic-api-key:31
+e05cf4406c60d45b5ec66bb395fac2eeef981b81:apps/api/test/account-security.e2e.spec.ts:generic-api-key:20
+e05cf4406c60d45b5ec66bb395fac2eeef981b81:apps/api/test/account-security.e2e.spec.ts:generic-api-key:182

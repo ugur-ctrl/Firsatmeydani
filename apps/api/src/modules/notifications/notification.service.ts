@@ -5,8 +5,15 @@ import { maskEmail } from '../../common/security/mask';
 import { PII_CIPHER, PiiCipher } from '../../common/security/pii-cipher';
 import type { BookingPii } from '../booking/booking.pii';
 import { Repo, STORE, Store } from '../store/store';
-import type { BookingRow, NotificationRow } from '../store/store.types';
-import { formatTry, render, TemplateId } from './templates';
+import type { BookingRow, NotificationRow, UserRow } from '../store/store.types';
+import {
+  AccountTemplateId,
+  AccountTemplateVars,
+  formatTry,
+  render,
+  renderAccount,
+  TemplateId,
+} from './templates';
 
 /**
  * E-posta bildirimi MOCK'tur: hiçbir e-posta gönderilmez. İleti Notification tablosuna `mock: true`
@@ -50,6 +57,32 @@ export class NotificationService {
         `notification:${id}`,
       ),
       recipientMasked: maskEmail(pii.contact.email),
+      mock: true,
+      createdAt: this.clock.now(),
+    };
+    await r.insertNotification(row);
+    return row;
+  }
+
+  /** Hesap bildirimi (parola sıfırlama vb.): rezervasyona bağlı değildir, alıcı hesabın e-postasıdır. */
+  async recordAccount(
+    r: Repo,
+    user: UserRow,
+    template: AccountTemplateId,
+    vars: Omit<AccountTemplateVars, 'name'> = {},
+  ): Promise<NotificationRow> {
+    const pii = this.pii.decryptJson<{ fullName?: string }>(user.piiCipher, `user:${user.id}`);
+    const msg = renderAccount(template, { name: pii.fullName ?? 'Değerli müşterimiz', ...vars });
+    const id = newId('ntf');
+    const row: NotificationRow = {
+      id,
+      userId: user.id,
+      bookingId: null,
+      channel: 'EMAIL',
+      template,
+      subject: msg.subject,
+      bodyCipher: this.pii.encryptJson({ to: user.email, body: msg.body }, `notification:${id}`),
+      recipientMasked: maskEmail(user.email),
       mock: true,
       createdAt: this.clock.now(),
     };

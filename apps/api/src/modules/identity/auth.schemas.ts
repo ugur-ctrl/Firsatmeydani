@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COMMON_PASSWORD_MESSAGE, isCommonPassword } from '../../common/security/common-passwords';
 
 const email = z.email({ error: 'Geçerli bir e-posta adresi girin.' }).max(254);
 export const phoneSchema = z.string().regex(/^\+[1-9][0-9]{7,14}$/, {
@@ -11,13 +12,19 @@ export const phoneSchema = z.string().regex(/^\+[1-9][0-9]{7,14}$/, {
  */
 export const PASSWORD_MIN_LENGTH_DEFAULT = 10;
 
+/** Yeni parola kuralı (kayıt, sıfırlama): alt sınır + yaygın/sızmış parola listesi (çevrimdışı). */
+export function newPasswordSchema(passwordMin: number) {
+  return z
+    .string()
+    .min(passwordMin, { error: `Parola en az ${passwordMin} karakter olmalı.` })
+    .max(128)
+    .refine((p) => !isCommonPassword(p), { error: COMMON_PASSWORD_MESSAGE });
+}
+
 export function registerSchemaFor(passwordMin: number) {
   return z.strictObject({
     email,
-    password: z
-      .string()
-      .min(passwordMin, { error: `Parola en az ${passwordMin} karakter olmalı.` })
-      .max(128),
+    password: newPasswordSchema(passwordMin),
     fullName: z.string().trim().min(2).max(120),
     phone: phoneSchema.optional(),
     kvkkConsent: z.literal(true, { error: 'KVKK aydınlatma metni onaylanmalı.' }),
@@ -30,6 +37,21 @@ export const registerSchema = registerSchemaFor(PASSWORD_MIN_LENGTH_DEFAULT);
 export const loginSchema = z.strictObject({
   email: z.email().max(254),
   password: z.string().min(1).max(128),
+});
+
+export const passwordResetRequestSchema = z.strictObject({ email: z.email().max(254) });
+
+/** Sıfırlama jetonu: `pr_` + 43 karakter base64url (32 bayt). */
+const resetToken = z.string().regex(/^pr_[A-Za-z0-9_-]{43}$/, { error: 'Bağlantı geçersiz.' });
+
+export function passwordResetConfirmSchemaFor(passwordMin: number) {
+  return z.strictObject({ token: resetToken, password: newPasswordSchema(passwordMin) });
+}
+
+export type PasswordResetConfirmInput = z.infer<ReturnType<typeof passwordResetConfirmSchemaFor>>;
+
+export const sessionIdParamSchema = z.string().regex(/^rf_[A-Za-z0-9]{1,40}$/, {
+  error: 'Geçersiz oturum kimliği.',
 });
 
 export const refreshSchema = z.strictObject({ refreshToken: z.string().min(1).max(200) });

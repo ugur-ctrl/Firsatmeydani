@@ -1,3 +1,8 @@
+import {
+  ACCOUNT_EMAIL_TOPIC,
+  accountEmailAad,
+  AccountEmailPayload,
+} from '../../notifications/account-email';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, Clock } from '../../../common/clock';
 import { PII_CIPHER, PiiCipher } from '../../../common/security/pii-cipher';
@@ -57,6 +62,7 @@ export class BookingSaga {
       'payment.capture': (e) => this.capture(e),
       'payment.compensate': (e) => this.compensate(e),
       'notification.email': (e) => this.notify(e),
+      'notification.account_email': (e) => this.notifyAccount(e),
     };
   }
 
@@ -707,6 +713,21 @@ export class BookingSaga {
     });
   }
 
+  /** Hesap e-postası (parola sıfırlama vb.): kullanıcı silinmiş/devre dışıysa sessizce atlanır. */
+  private async notifyAccount(event: OutboxRow): Promise<HandlerResult> {
+    const p = event.payload as unknown as AccountEmailPayload;
+    await this.store.tx(async (r) => {
+      const user = await r.findUserById(event.aggregateId);
+      if (!user || user.disabledAt) return;
+      await this.notifications.recordAccount(r, user, p.template, {
+        ...(p.linkCipher
+          ? { link: this.pii.decrypt(p.linkCipher, accountEmailAad(event.aggregateId)) }
+          : {}),
+        ...(p.validMinutes ? { validMinutes: p.validMinutes } : {}),
+      });
+    });
+  }
+
   /** Dead-letter: deneme hakkı biten olay manuel incelemeye düşer. */
   async onDeadLetter(event: OutboxRow, error: string): Promise<void> {
     await txWithRetry(this.store, async (r) => {
@@ -723,7 +744,8 @@ export class BookingSaga {
           error: error.slice(0, 200),
         },
       );
-      if (event.topic !== 'notification.email') {
+      // Bildirim olayları rezervasyonu manuel incelemeye düşürmez (hesap e-postasında aggregate kullanıcıdır).
+      if (event.topic !== 'notification.email' && event.topic !== ACCOUNT_EMAIL_TOPIC) {
         await this.escalate(r, event.aggregateId, 'OUTBOX_DEAD_LETTER', { topic: event.topic });
       }
     });

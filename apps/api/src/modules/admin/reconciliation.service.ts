@@ -1,7 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CLOCK, Clock } from '../../common/clock';
+import { newId } from '../../common/ids';
+import { ENV, Env } from '../../config/env';
+import { reconciliationMismatches, reconciliationRuns } from '../../observability/metrics';
+import { writeAudit } from '../audit/audit';
 import { TERMINAL } from '../booking/state-machine';
-import { STORE, Store } from '../store/store';
+import { STORE, Store, txWithRetry } from '../store/store';
 import type { BookingRow, PaymentRow, RefundRow } from '../store/store.types';
 
 export type MismatchKind =
@@ -37,6 +41,9 @@ const MONEY_EXPECTED = new Set([
 const HELD = new Set(['AUTHORIZED', 'CAPTURED', 'PARTIALLY_REFUNDED']);
 const REFUND_STUCK_MS = 24 * 3_600_000;
 const MAX_BOOKINGS = 5_000;
+/** Zamanlanmış çalışmada tek tek yazılan uyarı kaydı üst sınırı (fazlası özet kayıtta sayılır). */
+export const MAX_ALERTS_PER_RUN = 200;
+const RECONCILIATION_ACTOR = { type: 'SYSTEM' as const, id: 'reconciliation' };
 
 /**
  * Mutabakat raporu: dönem içinde oluşturulan rezervasyonların ödeme kayıtları (sandbox ödeme kuruluşunun
@@ -45,10 +52,79 @@ const MAX_BOOKINGS = 5_000;
  */
 @Injectable()
 export class ReconciliationService {
+  private readonly log = new Logger('Reconciliation');
+
   constructor(
     @Inject(STORE) private readonly store: Store,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  /**
+   * Zamanlanmış mutabakat (işçide, `RECONCILIATION_CRON`): son `RECONCILIATION_LOOKBACK_HOURS` saatte
+   * oluşturulan rezervasyonlar taranır. Sonuç denetim kaydına yazılır (`RECONCILIATION_COMPLETED` özet +
+   * uyuşmazlık başına `RECONCILIATION_ALERT`), metrikler commit sonrası sayılır, uyuşmazlıkta uyarı logu.
+   * Uyuşmazlık düzelene kadar her çalışmada yeniden raporlanır (sürekli alarm).
+   */
+  async runScheduled(): Promise<{ runId: string; mismatches: number; high: number }> {
+    const now = this.clock.now();
+    const from = new Date(now.getTime() - this.env.RECONCILIATION_LOOKBACK_HOURS * 3_600_000);
+    const rep = await this.report(from, now);
+    const runId = newId('rc');
+    const byKind: Record<string, number> = {};
+    for (const m of rep.mismatches) byKind[m.kind] = (byKind[m.kind] ?? 0) + 1;
+    const high = rep.mismatches.filter((m) => m.severity === 'HIGH').length;
+    await txWithRetry(this.store, async (r) => {
+      await writeAudit(
+        r,
+        now,
+        RECONCILIATION_ACTOR,
+        'RECONCILIATION_COMPLETED',
+        { type: 'reconciliation', id: runId },
+        {
+          from: rep.from,
+          to: rep.to,
+          bookings: rep.totals.bookings,
+          mismatches: rep.mismatches.length,
+          high,
+          byKind,
+          truncated: rep.truncated,
+          alertsWritten: Math.min(rep.mismatches.length, MAX_ALERTS_PER_RUN),
+        },
+      );
+      for (const m of rep.mismatches.slice(0, MAX_ALERTS_PER_RUN)) {
+        await writeAudit(
+          r,
+          now,
+          RECONCILIATION_ACTOR,
+          'RECONCILIATION_ALERT',
+          { type: 'booking', id: m.bookingId },
+          {
+            runId,
+            kind: m.kind,
+            severity: m.severity,
+            bookingStatus: m.bookingStatus,
+            paymentId: m.paymentId,
+            refundId: m.refundId,
+          },
+        );
+      }
+      r.afterCommit(() => {
+        reconciliationRuns.add(1, { result: rep.mismatches.length ? 'mismatch' : 'clean' });
+        for (const m of rep.mismatches) {
+          reconciliationMismatches.add(1, { kind: m.kind, severity: m.severity });
+        }
+      });
+    });
+    if (rep.mismatches.length) {
+      this.log.warn(
+        `Mutabakat uyuşmazlığı: ${rep.mismatches.length} kayıt (${high} yüksek önem), çalışma ${runId}`,
+      );
+    } else {
+      this.log.log(`Mutabakat temiz (${rep.totals.bookings} rezervasyon), çalışma ${runId}`);
+    }
+    return { runId, mismatches: rep.mismatches.length, high };
+  }
 
   async report(from: Date, to: Date) {
     const now = this.clock.now();

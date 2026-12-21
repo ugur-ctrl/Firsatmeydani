@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Fırsatmeydanı API
-  version: 0.4.0
+  version: 0.5.0
   summary: Uçak ve otel rezervasyon platformu — MVP sözleşmesi
   description: |
     Backend ile frontend arasındaki tek sözleşmedir. Değişiklikler önce orkestratöre bildirilir;
@@ -10,7 +10,9 @@ info:
     Durum: Aşama 2 (arama, teklif, fırsat vitrini) uygulandı; Aşama 4 (kimlik, rezervasyon, sandbox ödeme)
     sözleşmesi 0.3.0 ile tanımlandı. 0.4.0 (Aşama 5a, geriye uyumlu): personel MFA (TOTP), backoffice uçları
     (`/admin`, etiket Backoffice), iptal teklifi ve talep listesi, `DealSummary.provider`, `PriceChange.expiresAt`,
-    problem yanıtlarında `requestId`. Tüm sağlayıcılar mock, ödeme yalnız sandbox.
+    problem yanıtlarında `requestId`. 0.5.0 (Aşama 6a, geriye uyumlu): parola sıfırlama
+    (`/auth/password-reset/*`), oturum yönetimi (`/me/sessions`, ADMIN için `/admin/staff/{userId}/sessions`),
+    yaygın parola reddi, denetim sorgusunda `entityType=reconciliation`. Tüm sağlayıcılar mock, ödeme yalnız sandbox.
     Gerçek sağlayıcı entegrasyonu yoktur; yanıtlardaki `mock: true` alanları bunu açıkça belirtir.
 
     Kurallar:
@@ -304,6 +306,43 @@ paths:
         '204': { description: Oturum kapatıldı }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/ValidationProblem' }
+  /auth/password-reset/request:
+    post:
+      tags: [Kimlik]
+      operationId: requestPasswordReset
+      summary: Parola sıfırlama bağlantısı iste
+      description: |
+        Hesabın varlığı sızdırılmaz: e-posta kayıtlı olsun olmasın 202 döner. Kayıtlıysa tek kullanımlık,
+        30 dakika geçerli bir bağlantı e-posta bildirimi olarak kaydedilir (test sürümünde e-posta gönderilmez;
+        `mock: true`). Yeni istek önceki bağlantıyı geçersiz kılar. Hız sınırı: IP ve e-posta başına.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
+      responses:
+        '202': { description: İstek alındı (hesap varsa bağlantı gönderildi) }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/password-reset/confirm:
+    post:
+      tags: [Kimlik]
+      operationId: confirmPasswordReset
+      summary: Bağlantıdaki jetonla yeni parola belirle
+      description: |
+        Jeton tek kullanımlıktır. Başarılı sıfırlama hesabın tüm oturumlarını kapatır (yeniden giriş gerekir);
+        personel hesabında MFA zorunluluğu sürer. Geçersiz/kullanılmış/süresi dolmuş jeton: 400
+        `INVALID_RESET_TOKEN`. Yaygın veya kolay tahmin edilebilir parola 422 ile reddedilir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordResetConfirm' }
+      responses:
+        '204': { description: Parola değiştirildi; tüm oturumlar kapatıldı }
+        '400': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /auth/mfa/setup:
     post:
       tags: [Kimlik]
@@ -423,6 +462,54 @@ paths:
               schema: { $ref: '#/components/schemas/NotificationList' }
         '401': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/ValidationProblem' }
+  /me/sessions:
+    get:
+      tags: [Kimlik]
+      operationId: listMySessions
+      summary: Açık oturumlarım (cihazlar)
+      description: Oturum = yenileme jetonu ailesi. `current` bu isteğin oturumudur.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Açık oturumlar (en son kullanılan önce)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /me/sessions/revoke-others:
+    post:
+      tags: [Kimlik]
+      operationId: revokeMyOtherSessions
+      summary: Bu oturum dışındaki tüm oturumları kapat
+      description: Geçerli oturum belirlenemezse (eski jeton) 409 `SESSION_UNKNOWN`; yeniden giriş yapılmalı.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Kapatılan oturum sayısı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /me/sessions/{sessionId}:
+    delete:
+      tags: [Kimlik]
+      operationId: revokeMySession
+      summary: Tek oturumu kapat
+      description: |
+        Oturumun yenileme jetonları iptal edilir. Personel uçları kapatılan oturumun erişim jetonunu hemen
+        reddeder (401 `SESSION_REVOKED`); diğer uçlarda erişim jetonu en fazla 15 dk daha geçerli kalır.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204': { description: Oturum kapatıldı }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /bookings:
     post:
       tags: [Rezervasyon]
@@ -1019,6 +1106,53 @@ paths:
         '403': { $ref: '#/components/responses/StaffForbidden' }
         '422': { $ref: '#/components/responses/ValidationProblem' }
         '429': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{userId}/sessions:
+    get:
+      tags: [Backoffice]
+      operationId: adminListStaffSessions
+      summary: Personelin açık oturumları
+      description: Yalnız ADMIN. Hedef personel değilse 404 `STAFF_NOT_FOUND`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Açık oturumlar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /admin/staff/{userId}/sessions/revoke:
+    post:
+      tags: [Backoffice]
+      operationId: adminRevokeStaffSessions
+      summary: Personelin bir veya tüm oturumlarını kapat
+      description: |
+        Yalnız ADMIN, gerekçe zorunlu. `sessionId` verilmezse tüm oturumlar kapatılır. Denetim kaydı:
+        `STAFF_SESSIONS_REVOKED`. Kapatılan oturumun erişim jetonu personel uçlarında hemen reddedilir.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffSessionRevokeRequest' }
+      responses:
+        '200':
+          description: Kapatılan oturum sayısı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionRevokeResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /admin/audit-events:
     get:
       tags: [Backoffice]
@@ -1031,7 +1165,11 @@ paths:
       parameters:
         - name: entityType
           in: query
-          schema: { type: string, enum: [booking, user, refund, cancellation, outbox, admin] }
+          schema:
+            {
+              type: string,
+              enum: [booking, user, refund, cancellation, outbox, admin, reconciliation],
+            }
         - name: entityId
           in: query
           schema: { type: string, maxLength: 64 }
@@ -1116,6 +1254,16 @@ components:
       in: path
       required: true
       schema: { type: string, maxLength: 64 }
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^rf_[A-Za-z0-9]{1,40}$' }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^usr_[A-Za-z0-9]{1,40}$' }
   responses:
     Problem:
       description: Hata (RFC 9457 problem details)
@@ -1131,6 +1279,7 @@ components:
       description: |
         Personel erişimi reddedildi. `code`: `FORBIDDEN` (rol yetkisi yok) veya `MFA_REQUIRED`
         (oturum MFA ile doğrulanmamış; `/auth/mfa/setup` ya da `/auth/mfa/verify`). Her ret denetim kaydına yazılır.
+        Kapatılmış oturumun jetonu 401 `SESSION_REVOKED` alır.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1938,7 +2087,7 @@ components:
           type: string
           minLength: 10
           maxLength: 128
-          description: 'En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10)'
+          description: 'En az 10 karakter (sunucuda `PASSWORD_MIN_LENGTH`, varsayılan 10). Yaygın/kolay tahmin edilebilir parolalar 422 ile reddedilir.'
         fullName: { type: string, minLength: 2, maxLength: 120 }
         phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
         kvkkConsent:
@@ -1946,6 +2095,49 @@ components:
           const: true
           description: KVKK aydınlatma metninin okunduğu beyanı (metin hukukla netleşecek)
         marketingConsent: { type: boolean, default: false }
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    PasswordResetConfirm:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          pattern: '^pr_[A-Za-z0-9_-]{43}$'
+          description: Bağlantının `#token=` parçasındaki değer
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          description: Kayıttaki kuralın aynısı (alt sınır + yaygın parola reddi)
+    Session:
+      type: object
+      additionalProperties: false
+      required: [id, current, mfa, createdAt, lastActiveAt, expiresAt]
+      properties:
+        id: { type: string, pattern: '^rf_[A-Za-z0-9]{1,40}$' }
+        current: { type: boolean, description: Bu isteğin oturumu }
+        mfa: { type: boolean, description: Oturum MFA ile doğrulandı mı }
+        createdAt: { type: string, format: date-time, description: Oturumun açıldığı an }
+        lastActiveAt: { type: string, format: date-time, description: Son jeton yenileme anı }
+        expiresAt: { type: string, format: date-time }
+    SessionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Session' } }
+    SessionRevokeResult:
+      type: object
+      additionalProperties: false
+      required: [revoked]
+      properties:
+        revoked: { type: integer, minimum: 0 }
     LoginRequest:
       type: object
       additionalProperties: false
@@ -2643,6 +2835,16 @@ components:
         amount: { $ref: '#/components/schemas/Money' }
         reasonCode: { type: string, enum: [GOODWILL, PROVIDER_REFUND, SERVICE_FAILURE, OTHER] }
         note: { $ref: '#/components/schemas/StaffReason' }
+    StaffSessionRevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/StaffReason' }
+        sessionId:
+          type: string
+          pattern: '^rf_[A-Za-z0-9]{1,40}$'
+          description: Verilmezse personelin tüm oturumları kapatılır
     StaffNoteRequest:
       type: object
       additionalProperties: false

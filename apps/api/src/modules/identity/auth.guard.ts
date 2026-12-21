@@ -127,8 +127,26 @@ export class StaffGuard implements CanActivate {
       );
       return err;
     };
-    const user = await this.store.tx((r) => r.findUserById(principal.userId));
+    const now = this.clock.now();
+    const { user, sessionActive } = await this.store.tx(async (r) => ({
+      user: await r.findUserById(principal.userId),
+      // ASVS V3.3.4: kapatılan/çıkış yapılan oturumun erişim jetonu süresini beklemeden reddedilir.
+      sessionActive: principal.sessionId
+        ? await r.isSessionActive(principal.sessionId, now)
+        : false,
+    }));
     if (!user || user.disabledAt) throw await deny('DISABLED', unauthorized('Hesap devre dışı.'));
+    if (!sessionActive) {
+      throw await deny(
+        'SESSION_REVOKED',
+        new ProblemException(
+          401,
+          'SESSION_REVOKED',
+          'Oturum kapatıldı',
+          'Bu oturum kapatılmış veya süresi dolmuş; lütfen yeniden giriş yapın.',
+        ),
+      );
+    }
     const required =
       this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_META, [
         ctx.getHandler(),
