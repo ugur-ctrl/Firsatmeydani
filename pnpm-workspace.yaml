@@ -11,3 +11,8 @@ overrides:
   # @redocly/respect-core (yalnız geliştirme, openapi:lint) üzerinden gelen @faker-js/faker 7.x yüksek düzey
   # açık bildirimi; yamalı sürüme yükseltildi. Lint yalnız şema doğrular, faker kullanılmaz.
   '@faker-js/faker': '>=10.5.0'
+  # GHSA-rwwr-mcmf-whxp (yüksek): Expo'nun iOS proje aracı (xcode > simple-plist) plist 3.x istiyor; yamalı 5.x'e
+  # yükseltildi. Yalnız derleme aracı, uygulama paketine girmez.
+  plist: '^5.0.1'
+  # GHSA-f763-mv98-7rv9 (yüksek): prisma CLI üzerinden gelen mysql2; veritabanımız PostgreSQL, kullanılmaz.
+  mysql2: '^3.25.0'
