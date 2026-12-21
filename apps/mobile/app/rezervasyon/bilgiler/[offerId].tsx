@@ -1,6 +1,8 @@
 import type { CreateBookingRequest } from '@firsatmeydani/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import { bookingApi } from '@/api/booking';
 import { api } from '@/api/client';
 import { ErrorState, SkeletonList } from '@/components/states';
@@ -17,6 +19,7 @@ export default function TravellerInfoScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const auth = useAuth();
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const offer = useQuery({ queryKey: ['offer', offerId], queryFn: () => api.getOffer(offerId) });
   const create = useMutation({
     mutationFn: (body: CreateBookingRequest) => bookingApi.createBooking(body),
@@ -53,7 +56,7 @@ export default function TravellerInfoScreen() {
     );
   const d = offer.data;
   return (
-    <Screen testID="yolcu-bilgileri">
+    <Screen testID="yolcu-bilgileri" scrollRef={scrollRef}>
       <Card>
         <T variant="bodyStrong">{tr.bookingForm.selected(formatMoney(d.offer.price.total))}</T>
         <T variant="small" color={colors.inkMuted}>
@@ -67,6 +70,7 @@ export default function TravellerInfoScreen() {
         defaultEmail={auth.user?.email}
         submitting={create.isPending}
         onSubmit={(body) => create.mutate(body)}
+        scrollRef={scrollRef}
       />
     </Screen>
   );

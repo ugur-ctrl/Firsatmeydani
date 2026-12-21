@@ -79,6 +79,13 @@ export default function PaymentScreen() {
       {!payable ? <BookingHeadline booking={b} /> : null}
       <Notice tone="info">{tr.payment.hostedNotice}</Notice>
       {pay.error ? <ErrorState error={pay.error} /> : null}
+      {pay.error instanceof ApiError && pay.error.code === 'PRICE_REVALIDATION_REQUIRED' ? (
+        <Button
+          label={tr.bookingStatus.reopenOffer}
+          onPress={() => router.replace(`/teklif/${b.offerId}`)}
+          testID="teklifi-yeniden-ac"
+        />
+      ) : null}
       {payable ? (
         <Button
           label={tr.payment.go(formatMoney(b.total))}

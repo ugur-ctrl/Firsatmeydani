@@ -11,9 +11,9 @@ import {
   hotelCancellationText,
   stopsText,
 } from '@/lib/terms';
-import { MIN_TOUCH, colors, radius, spacing } from '@/theme/tokens';
+import { colors, MIN_TOUCH, radius, spacing, themedStyles } from '@/theme/tokens';
 import { DealBadge, PriceBreakdown, ProviderLine } from './offer';
-import { Badge, Card, Row, T } from './ui';
+import { Badge, Card, focusRing, Row, T, TicketStub } from './ui';
 
 export function adultUnit(r: FlightResult): Money | null {
   return r.price.perPassenger.find((p) => p.type === 'ADT')?.unitTotal ?? null;
@@ -34,7 +34,7 @@ export function FavoriteButton({
       accessibilityLabel={active ? tr.common.favRemove(label) : tr.common.favAdd(label)}
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={s.fav}
+      style={(st) => [s.fav, focusRing(st)]}
       hitSlop={4}
     >
       <T variant="title" color={active ? colors.danger : colors.inkMuted}>
@@ -72,7 +72,7 @@ export function FlightCard({
             formatMoney(result.price.total),
           )}
           onPress={onPress}
-          style={s.flex}
+          style={(st) => [s.flex, focusRing(st)]}
           testID={`ucus-${result.offerId}`}
         >
           <Row wrap style={{ justifyContent: 'space-between' }}>
@@ -101,6 +101,7 @@ export function FlightCard({
           />
         ) : null}
       </Row>
+      <TicketStub />
       <DealBadge deal={result.deal} currentUnit={adultUnit(result)} compact />
       <PriceBreakdown price={result.price} compact testID={`fiyat-${result.offerId}`} />
       <ProviderLine provider={result.provider} lastVerifiedAt={result.lastVerifiedAt} now={now} />
@@ -131,7 +132,7 @@ export function RoomOfferRow({
         )}
         onPress={onPress}
         testID={`oda-${offer.offerId}`}
-        style={{ gap: spacing.xs }}
+        style={(st) => [{ gap: spacing.xs }, focusRing(st)]}
       >
         <T variant="bodyStrong">{offer.room.name}</T>
         <T variant="small">
@@ -207,19 +208,21 @@ export function HotelCard({
   );
 }
 
-const s = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0, gap: spacing.xs },
-  fav: {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-  },
-  room: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
-    gap: spacing.xs,
-  },
-});
+const s = themedStyles(() =>
+  StyleSheet.create({
+    flex: { flex: 1, minWidth: 0, gap: spacing.xs },
+    fav: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+    },
+    room: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingTop: spacing.sm,
+      gap: spacing.xs,
+    },
+  }),
+);

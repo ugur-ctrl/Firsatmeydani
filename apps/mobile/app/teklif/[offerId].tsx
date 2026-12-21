@@ -18,6 +18,7 @@ import { tr } from '@/i18n/tr';
 import { userMessage } from '@/lib/errors';
 import {
   formatDay,
+  formatDayRange,
   formatDuration,
   formatLocalTime,
   formatMoney,
@@ -123,7 +124,7 @@ function HotelDetail({ d }: { d: HotelOfferDetail }) {
         <T>
           {[
             BOARD_LABELS[o.board],
-            `${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut)}`,
+            formatDayRange(o.stay.checkIn, o.stay.checkOut, { weekday: true }),
             tr.offer.stayLine(o.stay.nights, formatMoney(o.nightly)),
           ].join(' · ')}
         </T>

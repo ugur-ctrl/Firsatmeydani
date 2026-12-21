@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { formatInstantTR, formatMoney } from '@/lib/format';
 import { tr } from '@/i18n/tr';
 import { BOOKING_STATUS_LABEL } from '@/lib/terms';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, radius, spacing, themedStyles } from '@/theme/tokens';
 import { Button, Card, Notice, Row, T } from './ui';
 
 /**
@@ -95,7 +95,10 @@ function afterCancellationText(b: Booking): string | null {
 }
 
 /** Kesin rezervasyon mesajı YALNIZ `booking.isConfirmed === true` iken. */
-export function BookingHeadline({ booking }: { booking: Booking }) {
+/**
+ * Durum mesajı. `note` (ör. "Ödeme sayfasından döndünüz") aynı kutuda, mesajın altında gösterilir (FG-15).
+ */
+export function BookingHeadline({ booking, note }: { booking: Booking; note?: string | null }) {
   const confirmed = booking.isConfirmed === true;
   const ref = booking.providerReference;
   // FG-01: iOS'ta canlı bölge yok; kesinleşme bir kez duyurulur (metin değişmedikçe tekrar okunmaz).
@@ -112,7 +115,9 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
         <T variant="heading" color={colors.success}>
           {tr.bookingStatus.confirmedTitle}
         </T>
-        <T color={colors.success}>{tr.bookingStatus.confirmedCode(booking.providerReference)}</T>
+        <T color={colors.success} selectable testID="rezervasyon-kodu">
+          {tr.bookingStatus.confirmedCode(booking.providerReference)}
+        </T>
       </Notice>
     );
   }
@@ -133,13 +138,28 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
       tr.bookingStatus.headline[booking.status] ??
       BOOKING_STATUS_LABEL[booking.status],
   };
+  // Notice dizgeyi kendi rengiyle sarar; not eklenince aynı renk kuralı burada uygulanır.
+  const textColor = {
+    info: colors.ink,
+    warning: colors.warningText,
+    danger: colors.danger,
+  }[m.tone];
   return (
     <Notice
       tone={m.tone}
       testID="rezervasyon-durum-mesaji"
       live={m.tone === 'danger' ? 'assertive' : 'polite'}
     >
-      {m.text}
+      {note ? (
+        <>
+          <T color={textColor}>{m.text}</T>
+          <T variant="small" color={textColor} testID="odeme-donus-notu">
+            {note}
+          </T>
+        </>
+      ) : (
+        m.text
+      )}
     </Notice>
   );
 }
@@ -173,20 +193,22 @@ export function Timeline({ booking }: { booking: Booking }) {
   );
 }
 
-const s = StyleSheet.create({
-  compare: { alignItems: 'stretch', flexWrap: 'wrap' },
-  half: { flexGrow: 1, flexBasis: 130 },
-  newCard: { borderColor: colors.primary, borderWidth: 2 },
-  item: { flexDirection: 'row', gap: spacing.md },
-  rail: { alignItems: 'center', width: 16 },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.inkMuted,
-    marginTop: 5,
-  },
-  dotActive: { backgroundColor: colors.primary, width: 14, height: 14 },
-  line: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
-  body: { flex: 1, paddingBottom: spacing.md, gap: 2 },
-});
+const s = themedStyles(() =>
+  StyleSheet.create({
+    compare: { alignItems: 'stretch', flexWrap: 'wrap' },
+    half: { flexGrow: 1, flexBasis: 130 },
+    newCard: { borderColor: colors.primary, borderWidth: 2 },
+    item: { flexDirection: 'row', gap: spacing.md },
+    rail: { alignItems: 'center', width: 16 },
+    dot: {
+      width: 12,
+      height: 12,
+      borderRadius: radius.pill,
+      backgroundColor: colors.inkMuted,
+      marginTop: 5,
+    },
+    dotActive: { backgroundColor: colors.primary, width: 14, height: 14 },
+    line: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 2 },
+    body: { flex: 1, paddingBottom: spacing.md, gap: 2 },
+  }),
+);

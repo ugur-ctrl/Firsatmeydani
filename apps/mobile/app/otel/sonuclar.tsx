@@ -19,7 +19,7 @@ import {
 import { hotelRequestFromParams, type HotelParams } from '@/features/search/params';
 import { tr } from '@/i18n/tr';
 import { daysBetween } from '@/lib/dates';
-import { formatDay } from '@/lib/format';
+import { formatDayRange } from '@/lib/format';
 import { useFavorites } from '@/state/hooks';
 import { spacing } from '@/theme/tokens';
 
@@ -49,7 +49,7 @@ export default function HotelResultsScreen() {
       </T>
       <T>
         {[
-          `${formatDay(req.checkIn, { short: true })} – ${formatDay(req.checkOut)}`,
+          formatDayRange(req.checkIn, req.checkOut, { weekday: true }),
           tr.common.nights(nights),
           tr.common.adults(req.occupancy.adults) +
             (kids.length ? tr.results.childAgesText(kids) : ''),
@@ -109,7 +109,7 @@ export default function HotelResultsScreen() {
                     subtitle: [
                       o.room.name,
                       BOARD_LABELS[o.board],
-                      `${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut, { short: true })}`,
+                      formatDayRange(o.stay.checkIn, o.stay.checkOut, { short: true }),
                     ].join(' · '),
                     totalAtSave: o.price.total,
                     savedAt: new Date().toISOString(),

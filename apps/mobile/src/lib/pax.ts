@@ -176,6 +176,21 @@ export function parseTrDate(input: string): string {
   return s;
 }
 
+/**
+ * Yazarken GG.AA.YYYY maskesi (FG-14): "05031990" → "05.03.1990". Kullanıcı ayırıcıyı kendisi farklı yere
+ * koyduysa ("5.3.1990") metne dokunulmaz; `parseTrDate` o biçimi de kabul eder.
+ */
+export function maskTrDate(input: string): string {
+  const digits = input.replace(/\D/g, '').slice(0, 8);
+  const masked =
+    digits.slice(0, 2) +
+    (digits.length > 2 ? `.${digits.slice(2, 4)}` : '') +
+    (digits.length > 4 ? `.${digits.slice(4, 8)}` : '');
+  if (!/[^\d]/.test(input)) return masked;
+  if (input === masked || input === `${masked}.`) return input;
+  return input.replace(/[^\d./-]/g, '').slice(0, 10);
+}
+
 export function formatTrDate(day: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : day;

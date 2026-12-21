@@ -34,16 +34,16 @@ export default function BookingStatusScreen() {
   const polling = POLLING_STATUSES.includes(b.status) && b.status !== 'AWAITING_PAYMENT';
   return (
     <Screen testID="rezervasyon-durumu">
-      {odeme === 'donus' && !b.isConfirmed && polling ? (
-        <Notice tone="info">{tr.bookingStatus.returned}</Notice>
-      ) : null}
       {odeme === 'donus' &&
       result &&
       tr.bookingStatus.paymentResult[result] &&
       b.status === 'PAYMENT_FAILED' ? (
         <Notice tone="danger">{tr.bookingStatus.paymentResult[result]}</Notice>
       ) : null}
-      <BookingHeadline booking={b} />
+      <BookingHeadline
+        booking={b}
+        note={odeme === 'donus' && !b.isConfirmed && polling ? tr.bookingStatus.returned : null}
+      />
       <Card>
         <T variant="heading" accessibilityRole="header">
           {b.summary ?? tr.bookingStatus.fallbackTitle}
@@ -62,9 +62,11 @@ export default function BookingStatusScreen() {
           {tr.common.totalShort}
         </T>
         <T>{tr.bookingStatus.paymentLine(PAYMENT_STATUS_LABEL[b.paymentStatus])}</T>
-        <T variant="small" color={colors.inkMuted}>
-          {tr.bookingStatus.idLine(b.id, formatInstantTR(b.createdAt))}
-        </T>
+        {b.status === 'PRICE_CHANGED' && b.priceChange?.expiresAt ? (
+          <T variant="small" testID="fiyat-onay-son-an">
+            {tr.priceChange.deadline(formatInstantTR(b.priceChange.expiresAt))}
+          </T>
+        ) : null}
         {polling ? (
           <T variant="small" accessibilityLiveRegion="polite" testID="durum-izleniyor">
             {tr.bookingStatus.polling}
@@ -72,10 +74,19 @@ export default function BookingStatusScreen() {
         ) : null}
       </Card>
       {b.status === 'PRICE_CHANGED' ? (
-        <Button
-          label={tr.bookingStatus.reviewPrice}
-          onPress={() => router.push(`/rezervasyon/${b.id}/fiyat-onayi`)}
-        />
+        <>
+          <Button
+            label={tr.bookingStatus.reviewPrice}
+            onPress={() => router.push(`/rezervasyon/${b.id}/fiyat-onayi`)}
+            testID="fiyati-incele"
+          />
+          <Button
+            kind="secondary"
+            label={tr.bookingStatus.otherOffer}
+            onPress={() => router.replace('/')}
+            testID="baska-teklif-sec"
+          />
+        </>
       ) : null}
       {b.status === 'AWAITING_PAYMENT' || b.status === 'PAYMENT_FAILED' ? (
         <Button
@@ -102,6 +113,9 @@ export default function BookingStatusScreen() {
         </T>
         <Timeline booking={b} />
       </Card>
+      <T variant="small" color={colors.inkMuted} selectable testID="islem-no">
+        {tr.bookingStatus.idLine(b.id, formatInstantTR(b.createdAt))}
+      </T>
       <Button kind="ghost" label={tr.common.goHome} onPress={() => router.replace('/')} />
     </Screen>
   );

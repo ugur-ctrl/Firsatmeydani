@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Calendar, OptionList, QuickDateChips, SelectField } from '@/components/pickers';
-import { Button, Card, Notice, Row, Segmented, Stepper, T } from '@/components/ui';
+import { Button, Card, focusRing, Notice, Row, Segmented, Stepper, T } from '@/components/ui';
 import { AIRPORTS, HOTEL_REGIONS, cityOf } from '@/data/airports';
 import { addDays, daysBetween, todayTR, type Day } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
@@ -87,12 +87,15 @@ export function FlightSearchForm({ now }: { now?: Date }) {
             setOrigin(destination);
             setDestination(origin);
           }}
-          style={{
-            alignSelf: 'flex-end',
-            minHeight: MIN_TOUCH,
-            justifyContent: 'center',
-            paddingHorizontal: spacing.md,
-          }}
+          style={(st) => [
+            {
+              alignSelf: 'flex-end',
+              minHeight: MIN_TOUCH,
+              justifyContent: 'center',
+              paddingHorizontal: spacing.md,
+            },
+            focusRing(st),
+          ]}
         >
           <T color={colors.primary} variant="bodyStrong">
             {tr.search.swap}

@@ -5,7 +5,7 @@
     "scheme": "firsatmeydani",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android", "web"],
     "ios": { "supportsTablet": true, "bundleIdentifier": "dev.firsatmeydani.mvp" },
     "android": { "package": "dev.firsatmeydani.mvp" },

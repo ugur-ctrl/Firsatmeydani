@@ -124,6 +124,24 @@ describe('BookingHeadline (isConfirmed kuralı)', () => {
     expect(screen.getByTestId('kesin-rezervasyon').props.accessibilityLiveRegion).toBe('polite');
   });
 
+  it('FG-15: ödeme dönüş notu durum mesajıyla aynı kutuda; PNR seçilebilir', async () => {
+    await render(
+      <BookingHeadline
+        booking={booking({ status: 'BOOKING_PENDING' })}
+        note={tr.bookingStatus.returned}
+      />,
+    );
+    expect(screen.getByTestId('rezervasyon-durum-mesaji')).toHaveTextContent(
+      new RegExp(`${tr.bookingStatus.headline.BOOKING_PENDING}.*Ödeme sayfasından döndünüz`),
+    );
+    await render(
+      <BookingHeadline
+        booking={booking({ status: 'CAPTURED', isConfirmed: true, providerReference: 'PNR123' })}
+      />,
+    );
+    expect(screen.getByTestId('rezervasyon-kodu').props.selectable).toBe(true);
+  });
+
   it('isConfirmed truthy ama true değilse (ör. "true" dizgesi) kesin sayılmaz', async () => {
     await render(
       <BookingHeadline booking={booking({ isConfirmed: 'true' as unknown as boolean })} />,

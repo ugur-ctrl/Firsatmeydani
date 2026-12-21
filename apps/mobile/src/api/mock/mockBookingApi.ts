@@ -26,7 +26,7 @@ import {
   type Refundability,
   type User,
 } from '@firsatmeydani/api-client';
-import { formatDay } from '@/lib/format';
+import { formatDay, formatDayRange } from '@/lib/format';
 import { PHONE_RE } from '@/lib/pax';
 import { cityOf } from '@/data/airports';
 import type { CheckoutOutcome, MockSettings } from './settings';
@@ -175,7 +175,7 @@ function summarize(detail: OfferDetail): string {
   }
   const o = detail.offer;
   const name = detail.hotel?.name ?? 'Otel';
-  return `${name}, ${formatDay(o.stay.checkIn, { short: true })} – ${formatDay(o.stay.checkOut)}, ${o.stay.nights} gece`;
+  return `${name}, ${formatDayRange(o.stay.checkIn, o.stay.checkOut, { weekday: true })}, ${o.stay.nights} gece`;
 }
 
 function bump(m: Money, pct: number): Money {
@@ -475,7 +475,13 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
           t,
         );
         if (newTotal && newTotal.amountMinor !== offerTotal.amountMinor) {
-          rec.booking.priceChange = { previousTotal: offerTotal, newTotal, detectedAt: createdAt };
+          rec.booking.priceChange = {
+            previousTotal: offerTotal,
+            newTotal,
+            detectedAt: createdAt,
+            // API ile aynı: onay için son an rezervasyonun bekleme süresi (FG-13).
+            ...(rec.booking.expiresAt ? { expiresAt: rec.booking.expiresAt } : {}),
+          };
           rec.booking.total = newTotal;
           apply(
             rec,

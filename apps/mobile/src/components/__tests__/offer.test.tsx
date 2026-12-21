@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { tr } from '@/i18n/tr';
 import { formatMoney } from '@/lib/format';
 import { currentOffer, price, tl, verifiedDeal } from '@/test/fixtures';
@@ -56,6 +56,15 @@ describe('DealBadge (fırsat rozeti)', () => {
     await render(<DealBadge deal={verifiedDeal} currentUnit={tl(240000)} />);
     expect(screen.getByText(tr.deal.verified)).toBeTruthy();
     expect(screen.getByText(/Son 30 günün referans fiyatından 800,00 TL düşük/)).toBeTruthy();
+    expect(screen.getByTestId('firsat-referans')).toHaveTextContent(/gözlem/);
+    // Uzun açıklama açılır bölümde (FG-16): kapalıyken yok, açınca kaynak ve gün sayısı görünür.
+    expect(screen.queryByTestId('firsat-kaynak')).toBeNull();
+    const toggle = screen.getByTestId('firsat-referans-ac');
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('firsat-referans-ac').props.accessibilityState).toMatchObject({
+      expanded: true,
+    });
     expect(screen.getByTestId('firsat-kaynak')).toHaveTextContent(/15/);
     const text = allText();
     expect(text).toContain(tr.deal.verified); // toplayıcı gerçekten metin görüyor

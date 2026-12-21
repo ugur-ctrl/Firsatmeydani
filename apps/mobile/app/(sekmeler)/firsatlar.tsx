@@ -6,11 +6,16 @@ import { Pressable, View } from 'react-native';
 import { api } from '@/api/client';
 import { DealBadge } from '@/components/offer';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
-import { Badge, Card, Chip, Row, Screen, T } from '@/components/ui';
-import { cityOf } from '@/data/airports';
+import { Badge, Card, Chip, focusRing, Row, Screen, T } from '@/components/ui';
 import { BOARD_LABELS } from '@/features/filters/filters';
 import { tr } from '@/i18n/tr';
-import { formatDay, formatLocalTime, formatMoney, formatVerifiedAgo } from '@/lib/format';
+import {
+  formatDay,
+  formatDayRange,
+  formatLocalTime,
+  formatMoney,
+  formatVerifiedAgo,
+} from '@/lib/format';
 import { colors, spacing } from '@/theme/tokens';
 
 function DealCard({ deal, onPress }: { deal: DealItem; onPress: () => void }) {
@@ -18,18 +23,16 @@ function DealCard({ deal, onPress }: { deal: DealItem; onPress: () => void }) {
   const detail =
     deal.productType === 'FLIGHT'
       ? [
-          `${cityOf(s.origin ?? '')} → ${cityOf(s.destination ?? '')}`,
+          // Güzergâh başlıkta yazıyor (FG-16); alt satır yalnız tarih, saat, havayolu ve tarife.
           s.departureLocal
             ? `${formatDay(s.departureLocal)} ${formatLocalTime(s.departureLocal)}`
             : '',
           `${s.carrierName ?? ''}${s.fareFamily ? ` (${s.fareFamily})` : ''}`,
         ]
       : [
-          s.hotelName ?? '',
+          s.hotelName && s.hotelName !== s.title ? s.hotelName : '',
           s.city ?? '',
-          s.checkIn && s.checkOut
-            ? `${formatDay(s.checkIn, { short: true })} – ${formatDay(s.checkOut, { short: true })}`
-            : '',
+          s.checkIn && s.checkOut ? formatDayRange(s.checkIn, s.checkOut, { short: true }) : '',
           s.board ? BOARD_LABELS[s.board] : '',
         ];
   return (
@@ -38,7 +41,7 @@ function DealCard({ deal, onPress }: { deal: DealItem; onPress: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={tr.deal.cardA11y(s.title, formatMoney(deal.price))}
         onPress={onPress}
-        style={{ gap: spacing.xs }}
+        style={(st) => [{ gap: spacing.xs }, focusRing(st)]}
         testID={`firsat-${deal.dealId}`}
       >
         <Badge

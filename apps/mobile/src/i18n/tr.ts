@@ -115,9 +115,13 @@ export const tr = {
     register: 'Hesap oluştur',
     notifications: 'Bildirimler',
     developer: 'Mock senaryoları',
+    licenses: 'Lisanslar',
   },
 
   mode: {
+    noticeShort: 'Test sürümü: gerçek satış ve ödeme yok.',
+    details: 'Ayrıntı',
+    detailsHide: 'Ayrıntıyı gizle',
     notice:
       'Test sürümü: Uçuş ve otel sonuçları kurgusal test verisidir, gerçek bilet veya oda satılmaz. Ödeme yalnız deneme (sandbox) ortamında yapılır; gerçek para çekilmez.',
     bookingMock: ' Rezervasyon adımları da bu cihazda taklit edilir.',
@@ -301,18 +305,18 @@ export const tr = {
       `Son 30 günün referans fiyatından ${amount} düşük (${unit} için)`,
     unitAdult: '1 yetişkin bileti',
     unitNightly: 'gecelik fiyat',
-    referenceShort: (price: string, count: number, from: string, to: string) =>
-      `Referans: ${price} · ${count} gözlem · ${from}–${to}`,
+    howReference: 'Referans nasıl hesaplandı?',
+    referenceShort: (price: string, count: number, range: string) =>
+      `Referans: ${price} · ${count} gözlem · ${range}`,
     referenceLong: (
       price: string,
       unit: string,
       count: number,
       days: number,
-      from: string,
-      to: string,
+      range: string,
       last: string,
     ) =>
-      `Referans fiyat ${price} (${unit}): Fırsatmeydanı'nın kendi fiyat gözlemlerinin 30 günlük ortanca değeri (medyan). ${count} gözlem, ${days} farklı gün, ${from} – ${to}. Son gözlem: ${last}.`,
+      `Referans fiyat ${price} (${unit}): Fırsatmeydanı'nın kendi fiyat gözlemlerinin 30 günlük ortanca değeri (medyan). ${count} gözlem, ${days} farklı gün, ${range}. Son gözlem: ${last}.`,
     showcaseIntro:
       "Burada yalnız iki koşulu birlikte sağlayan teklifler yer alır: fiyatı son 15 dakikada sağlayıcıda doğrulandı ve son 30 günün referans fiyatının belirgin biçimde altında. Referans fiyat, Fırsatmeydanı'nın kendi fiyat gözlemlerinin ortanca değeridir; kaynağı ve tarih aralığı her fırsatta yazar.",
     loading: 'Fırsatlar yükleniyor',
@@ -416,6 +420,7 @@ export const tr = {
     phoneHint: 'ör. 0555 123 45 67',
     errorSummary: (n: number) =>
       `${n} bölümde eksik veya hatalı bilgi var. Alanların altındaki açıklamalara göre düzeltin.`,
+    errorLinkA11y: (section: string) => `${section} bölümüne git`,
     submit: 'Fiyatı doğrula ve devam et',
     submitHint: 'Güncel fiyat sağlayıcıda doğrulanır; fiyat değiştiyse onayınız istenir',
   },
@@ -457,6 +462,8 @@ export const tr = {
     decline: 'Şimdi onaylama',
     none: 'Bu rezervasyonda onay bekleyen bir fiyat değişikliği yok.',
     goStatus: 'Rezervasyon durumuna git',
+    deadline: (when: string) =>
+      `Yeni fiyatı onaylamak için son an: ${when}. Bu süreden sonra rezervasyon düşer.`,
   },
 
   bookingStatus: {
@@ -528,6 +535,8 @@ export const tr = {
     loading: 'Rezervasyon durumu yükleniyor',
     loadingShort: 'Rezervasyon yükleniyor',
     returned: 'Ödeme sayfasından döndünüz; sonuç birkaç saniye içinde burada görünecek.',
+    otherOffer: 'Başka bir teklif seç',
+    reopenOffer: 'Teklifi yeniden aç',
     fallbackTitle: 'Rezervasyon',
     paymentLine: (label: string) => `Ödeme: ${label}`,
     idLine: (id: string, created: string) => `İşlem no: ${id} · oluşturulma ${created}`,
@@ -648,6 +657,11 @@ export const tr = {
     devNote:
       'Rezervasyon/ödeme uçları şu an cihaz içi mock katmandan geliyor (EXPO_PUBLIC_BOOKING_API=mock).',
     devOpen: 'Senaryoları ayarla',
+    licenses: 'Açık kaynak lisansları',
+    licensesIntro:
+      'Uygulamada kullanılan yazı tipleri ve simgeler aşağıdaki lisanslarla dağıtılır. Lisans metinleri özgün dilinde gösterilir.',
+    licenseShow: 'Lisans metnini göster',
+    licenseHide: 'Lisans metnini gizle',
     email: 'E-posta',
     password: 'Parola',
     passwordHint: 'En az 10 karakter',

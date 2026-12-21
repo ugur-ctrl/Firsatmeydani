@@ -1,5 +1,6 @@
 import {
   formatDay,
+  formatDayRange,
   formatDuration,
   formatInstantTR,
   formatLocalTime,
@@ -33,8 +34,19 @@ describe('Türkçe tarih/saat biçimi', () => {
     expect(formatLocalTime('2027-07-01T23:05:00+02:00')).toBe('23:05');
   });
   it('takvim günü Türkçe ay ve gün adıyla', () => {
-    expect(formatDay('2027-01-15')).toBe('15 Oca 2027 Cum');
-    expect(formatDay('2027-01-15T00:50:00+03:00', { short: true })).toBe('15 Oca Cum');
+    expect(formatDay('2027-01-15')).toBe('Cum, 15 Oca 2027');
+    expect(formatDay('2026-12-26')).toBe('Cmt, 26 Ara 2026');
+    expect(formatDay('2027-01-15T00:50:00+03:00', { short: true })).toBe('Cum, 15 Oca');
+    expect(formatDay('2027-01-17', { weekday: false })).toBe('17 Oca 2027');
+    expect(formatDay('bozuk')).toBe('bozuk');
+  });
+  it('tarih aralığı: gün adı yok, aynı yılda yıl yalnız sonda', () => {
+    expect(formatDayRange('2026-11-19', '2026-12-19')).toBe('19 Kas – 19 Ara 2026');
+    expect(formatDayRange('2026-12-28', '2027-01-03')).toBe('28 Ara 2026 – 3 Oca 2027');
+    expect(formatDayRange('2026-12-26', '2026-12-28', { weekday: true })).toBe(
+      'Cmt, 26 Ara – Pzt, 28 Ara 2026',
+    );
+    expect(formatDayRange('2026-12-26', '2026-12-28', { short: true })).toBe('26 Ara – 28 Ara');
   });
   it('UTC an Türkiye saatine (UTC+3) çevrilir', () => {
     expect(formatInstantTR('2026-12-18T21:30:00.000Z')).toBe('19 Ara 2026 00:30');

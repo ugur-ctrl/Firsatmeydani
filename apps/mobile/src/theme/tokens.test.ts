@@ -1,4 +1,4 @@
-import { colors } from './tokens';
+import { colorsDark, colorsLight, type ColorToken, type Palette } from './tokens';
 
 function luminance(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -10,8 +10,11 @@ function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-describe('tasarım token kontrastı (WCAG 2.1 AA)', () => {
-  const text: [keyof typeof colors, keyof typeof colors][] = [
+describe.each([
+  ['açık', colorsLight as Palette],
+  ['koyu', colorsDark],
+])('tasarım token kontrastı (WCAG 2.1 AA) — %s tema', (_name, colors) => {
+  const text: [ColorToken, ColorToken][] = [
     ['ink', 'surface'],
     ['ink', 'background'],
     ['inkMuted', 'surface'],
@@ -35,6 +38,7 @@ describe('tasarım token kontrastı (WCAG 2.1 AA)', () => {
     ['primary', 'background'],
     ['deal', 'background'],
     ['danger', 'background'],
+    ['accentInk', 'accent'],
   ];
   it.each(text)('%s / %s metin ≥ 4.5:1', (fg, bg) => {
     expect(contrast(colors[fg], colors[bg])).toBeGreaterThanOrEqual(4.5);
@@ -42,5 +46,11 @@ describe('tasarım token kontrastı (WCAG 2.1 AA)', () => {
   it('form alanı kenarlığı ≥ 3:1', () => {
     expect(contrast(colors.inputBorder, colors.surface)).toBeGreaterThanOrEqual(3);
     expect(contrast(colors.inputBorder, colors.background)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('mandalina vurgu (FG-22)', () => {
+  it('metin rengi olarak kullanılamayacak kadar düşük kontrast: yalnız dekor', () => {
+    expect(contrast(colorsLight.accent, colorsLight.surface)).toBeLessThan(4.5);
   });
 });
