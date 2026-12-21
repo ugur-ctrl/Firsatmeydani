@@ -1,5 +1,6 @@
 import type { Booking, Money } from '@firsatmeydani/api-client';
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { formatInstantTR, formatMoney } from '@/lib/format';
 import { tr } from '@/i18n/tr';
 import { BOOKING_STATUS_LABEL } from '@/lib/terms';
@@ -95,9 +96,19 @@ function afterCancellationText(b: Booking): string | null {
 
 /** Kesin rezervasyon mesajı YALNIZ `booking.isConfirmed === true` iken. */
 export function BookingHeadline({ booking }: { booking: Booking }) {
-  if (booking.isConfirmed === true) {
+  const confirmed = booking.isConfirmed === true;
+  const ref = booking.providerReference;
+  // FG-01: iOS'ta canlı bölge yok; kesinleşme bir kez duyurulur (metin değişmedikçe tekrar okunmaz).
+  useEffect(() => {
+    if (confirmed && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(
+        `${tr.bookingStatus.confirmedTitle}. ${tr.bookingStatus.confirmedCode(ref)}`,
+      );
+    }
+  }, [confirmed, ref]);
+  if (confirmed) {
     return (
-      <Notice tone="success" testID="kesin-rezervasyon">
+      <Notice tone="success" testID="kesin-rezervasyon" live="polite">
         <T variant="heading" color={colors.success}>
           {tr.bookingStatus.confirmedTitle}
         </T>
@@ -123,7 +134,11 @@ export function BookingHeadline({ booking }: { booking: Booking }) {
       BOOKING_STATUS_LABEL[booking.status],
   };
   return (
-    <Notice tone={m.tone} testID="rezervasyon-durum-mesaji">
+    <Notice
+      tone={m.tone}
+      testID="rezervasyon-durum-mesaji"
+      live={m.tone === 'danger' ? 'assertive' : 'polite'}
+    >
       {m.text}
     </Notice>
   );

@@ -80,6 +80,10 @@ export default function RootLayout() {
                 options={{ title: tr.screens.notifications }}
               />
               <Stack.Screen name="hesap/gelistirici" options={{ title: tr.screens.developer }} />
+              <Stack.Screen
+                name="personel"
+                options={{ headerShown: false, title: tr.staff.title }}
+              />
             </Stack>
           </OnlineGate>
         </AuthProvider>

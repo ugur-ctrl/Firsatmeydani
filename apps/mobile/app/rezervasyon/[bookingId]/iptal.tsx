@@ -1,12 +1,12 @@
 import type { CancellationRequestInput } from '@firsatmeydani/api-client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { bookingApi } from '@/api/booking';
 import { ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Chip, Notice, Row, Screen, Segmented, T, TextField } from '@/components/ui';
 import { useBooking } from '@/features/booking/useBooking';
-import { formatMoney } from '@/lib/format';
+import { formatInstantTR, formatMoney } from '@/lib/format';
 import { cancellationMode } from '@/lib/terms';
 import { colors } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
@@ -33,7 +33,24 @@ export default function CancellationScreen() {
         { type: effectiveType, reason: reason!, ...(note.trim() ? { note: note.trim() } : {}) },
         booking.guestToken,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['booking', bookingId] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['booking', bookingId] });
+      void qc.invalidateQueries({ queryKey: ['cancellation', bookingId] });
+    },
+  });
+  const ready = !!booking.data;
+  // FG-20: tahmini iade talep öncesinde (sunucunun mock iptal kuralıyla) gösterilir.
+  const quote = useQuery({
+    queryKey: ['cancellation', bookingId, 'quote', booking.data?.status],
+    queryFn: () => bookingApi.getCancellationQuote(bookingId, booking.guestToken),
+    enabled: ready,
+    retry: false,
+  });
+  const previous = useQuery({
+    queryKey: ['cancellation', bookingId, 'list'],
+    queryFn: () => bookingApi.listCancellationRequests(bookingId, booking.guestToken),
+    enabled: ready,
+    retry: false,
   });
 
   if (booking.isLoading)
@@ -85,6 +102,25 @@ export default function CancellationScreen() {
         <T>{tr.cancellation.totalLine(formatMoney(b.total), b.providerReference ?? '—')}</T>
       </Card>
       {mode === null ? <Notice tone="warning">{tr.cancellation.onlyConfirmed}</Notice> : null}
+      {mode !== null && effectiveType === 'CANCEL' ? (
+        <Card testID="iptal-kosulu">
+          <T variant="bodyStrong">{tr.cancellation.quoteTitle}</T>
+          {quote.isLoading ? (
+            <T color={colors.inkMuted}>{tr.cancellation.quoteLoading}</T>
+          ) : quote.data ? (
+            <>
+              <T>{quote.data.policySummary}</T>
+              {quote.data.estimatedRefund ? (
+                <T variant="bodyStrong" testID="iptal-tahmini-iade">
+                  {tr.cancellation.quoteEstimate(formatMoney(quote.data.estimatedRefund))}
+                </T>
+              ) : null}
+            </>
+          ) : (
+            <T color={colors.inkMuted}>{tr.cancellation.quoteUnavailable}</T>
+          )}
+        </Card>
+      ) : null}
       {mode === 'beforePayment' ? (
         <Notice tone="info">{tr.cancellation.beforePaymentNote}</Notice>
       ) : (
@@ -119,7 +155,9 @@ export default function CancellationScreen() {
         maxLength={1000}
         hint={effectiveType === 'CHANGE' ? tr.cancellation.changeHint : undefined}
       />
-      {mode === 'afterConfirm' ? <Notice tone="info">{tr.cancellation.refundNote}</Notice> : null}
+      {mode === 'afterConfirm' && !quote.data?.estimatedRefund ? (
+        <Notice tone="info">{tr.cancellation.refundNote}</Notice>
+      ) : null}
       {submit.error ? <ErrorState error={submit.error} /> : null}
       <Button
         label={
@@ -137,6 +175,20 @@ export default function CancellationScreen() {
           if (reason) submit.mutate();
         }}
       />
+      {previous.data && previous.data.items.length > 0 ? (
+        <Card testID="onceki-talepler">
+          <T variant="bodyStrong">{tr.cancellation.previousTitle}</T>
+          {previous.data.items.map((r) => (
+            <T key={r.id}>
+              {tr.cancellation.requestLine(
+                r.type === 'CANCEL' ? tr.cancellation.cancel : tr.cancellation.change,
+                tr.cancellation.requestStatus[r.status] ?? r.status,
+                formatInstantTR(r.createdAt),
+              )}
+            </T>
+          ))}
+        </Card>
+      ) : null}
     </Screen>
   );
 }

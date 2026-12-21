@@ -106,6 +106,12 @@ export default function AccountScreen() {
           />
         </Card>
       ) : null}
+      <Button
+        kind="ghost"
+        label={tr.staff.entry}
+        testID="personel-girisi-baglanti"
+        onPress={() => router.push('/personel')}
+      />
     </Screen>
   );
 }

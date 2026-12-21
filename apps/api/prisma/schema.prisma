@@ -471,7 +471,7 @@ model Refund {
   paymentId    String   @map("payment_id") @db.VarChar(40)
   amountMinor  Int      @map("amount_minor")
   currency     String   @db.Char(3)
-  status       String   @db.VarChar(16)
+  status       String   @db.VarChar(24)
   reason       String   @db.VarChar(64)
   pspReference String?  @unique @map("psp_reference") @db.VarChar(128)
   /// Personel iadesi: talep eden, karar veren (dört göz), karar zamanı ve maskelenmiş not.

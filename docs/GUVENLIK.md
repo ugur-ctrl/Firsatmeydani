@@ -145,3 +145,17 @@ Bilinen sınırlar:
 - **Misafir rezervasyon jetonu** cihazda saklanır ve yalnız `X-Guest-Access-Token` başlığıyla gönderilir; URL'ye yazılmaz.
 - **Bağımlılık denetimi** (`pnpm audit --audit-level high --prod`): high veya critical bulgu yok. 8 moderate bulgu var (`minimatch`, `glob`). Hepsi Expo CLI'nin (`@expo/fingerprint`) ve jest'in (expo-router'ın isteğe bağlı eş bağımlılığı `@testing-library/react-native` üzerinden) derleme/test araçlarından gelir; uygulama paketine girmez ve kullanıcı girdisi işlemez. Düzeltmeleri Expo SDK güncellemesine bağlıdır; `pnpm.overrides` ile zorla yükseltmek Expo araç zincirini bozabileceği için yapılmadı. SDK yükseltmesinde yeniden kontrol edilecek.
 - **NetInfo** erişilebilirlik denetimi kapalıdır (`reachabilityShouldRun: () => false`), yani üçüncü taraf bir uca istek atılmaz.
+
+## Personel paneli istemcisi (Aşama 5b)
+
+- **Personel jetonu kalıcı depoda tutulmaz:** erişim ve yenileme jetonu yalnız bellekte (`apps/mobile/src/staff/session.ts`).
+  Birim testi ve backoffice e2e'si tarayıcı deposunda jeton olmadığını denetler. Müşteri oturumundan ayrı istemci.
+- **MFA QR kodu istemcide üretilir** (`qrcode-generator`, MIT, bağımlılıksız); gizli anahtar hiçbir dış QR servisine
+  gitmez. E2E localhost dışına istek yapılmadığını denetler. Kurtarma kodları yalnız etkinleştirme yanıtında bir kez
+  gösterilir ve onaydan sonra bellekten silinir.
+- **Müşteri hesabıyla personel girişi** reddedilir ve verilen jeton hemen `/auth/logout` ile iptal edilir.
+- **401 yenileme** tek seferliktir, `/auth/*` uçlarında tetiklenmez (döngü yok), eşzamanlı isteklerde tek yenileme yapılır.
+- **Kişisel veri:** ekran sunucunun döndürdüğünü gösterir; maskeyi istemci açmaz. Listelerde yalnız `contactEmailMasked`.
+  FULL görünümde "görüntüleme denetim kaydına yazıldı" uyarısı.
+- **Bulgu (düzeltildi):** `refund.status` VARCHAR(16) personel iadesinin `AWAITING_APPROVAL` (17) durumunu
+  alamıyordu; PostgreSQL'de iade talebi 500 dönüyordu. Migration `20261220090000_iade_durum_uzunlugu` (VARCHAR(24)).

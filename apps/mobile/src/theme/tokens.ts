@@ -58,7 +58,13 @@ export const typography = {
   body: { fontSize: 15, lineHeight: 21, fontWeight: '400' as const },
   bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600' as const },
   small: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
-  price: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const },
+  price: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700' as const,
+    // FG-12: tutarlarda sabit genişlikli rakam (fiyat değişti kartlarında hizalı)
+    fontVariant: ['tabular-nums' as const],
+  },
 } as const;
 
 /** Apple HIG / WCAG 2.5.5 hedefi: en az 44×44 pt dokunma alanı. */

@@ -9,10 +9,10 @@ describe('PriceBreakdown (fiyat kartı)', () => {
   it('toplamı ve taban/vergi/ücret kırılımını TL olarak gösterir', async () => {
     const p = price(250000); // 2.500,00 TL; vergi 450,00; ücret 49,90
     await render(<PriceBreakdown price={p} />);
-    expect(screen.getByTestId('fiyat-karti-toplam')).toHaveTextContent('₺2.500,00');
+    expect(screen.getByTestId('fiyat-karti-toplam')).toHaveTextContent('2.500,00\u00a0TL');
     expect(screen.getByTestId('fiyat-karti-taban')).toHaveTextContent(formatMoney(p.base));
-    expect(screen.getByTestId('fiyat-karti-vergi')).toHaveTextContent('₺450,00');
-    expect(screen.getByTestId('fiyat-karti-ucret')).toHaveTextContent('₺49,90');
+    expect(screen.getByTestId('fiyat-karti-vergi')).toHaveTextContent('450,00\u00a0TL');
+    expect(screen.getByTestId('fiyat-karti-ucret')).toHaveTextContent('49,90\u00a0TL');
     expect(screen.getByText(tr.common.totalInclusive)).toBeTruthy();
     // taban + vergi + ücret = toplam
     expect(p.base.amountMinor + p.taxes.amountMinor + p.fees.amountMinor).toBe(p.total.amountMinor);
@@ -21,16 +21,18 @@ describe('PriceBreakdown (fiyat kartı)', () => {
   it('kısa görünümde tek satır kırılım ve erişilebilir özet verir', async () => {
     await render(<PriceBreakdown price={price(100000)} compact />);
     expect(screen.getByTestId('fiyat-karti-kisa-kirilim')).toHaveTextContent(/Taban .* Vergi/);
-    expect(screen.getByLabelText(/^Toplam ₺1\.000,00, vergi ve servis bedeli dahil/)).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^Toplam 1\.000,00\sTL, vergi ve servis bedeli dahil/),
+    ).toBeTruthy();
     expect(screen.queryByTestId('fiyat-karti-taban')).toBeNull();
   });
 
-  it('döviz çevrimi varsa MOCK kur notunu gösterir', async () => {
+  it('döviz çevrimi varsa test kur notunu gösterir', async () => {
     const p = price(100000, {
       fx: { from: 'EUR', to: 'TRY', rate: '37.50', asOf: '2026-12-18', source: 'MOCK_FX_TABLE' },
     } as never);
     await render(<PriceBreakdown price={p} />);
-    expect(screen.getByTestId('fiyat-karti-kur')).toHaveTextContent(/MOCK kur/);
+    expect(screen.getByTestId('fiyat-karti-kur')).toHaveTextContent(/test kur/);
   });
 });
 
@@ -53,7 +55,7 @@ describe('DealBadge (fırsat rozeti)', () => {
     expect(verifiedDeal.discountPercent).toBeGreaterThan(0);
     await render(<DealBadge deal={verifiedDeal} currentUnit={tl(240000)} />);
     expect(screen.getByText(tr.deal.verified)).toBeTruthy();
-    expect(screen.getByText(/Son 30 günün referans fiyatından ₺800,00 düşük/)).toBeTruthy();
+    expect(screen.getByText(/Son 30 günün referans fiyatından 800,00 TL düşük/)).toBeTruthy();
     expect(screen.getByTestId('firsat-kaynak')).toHaveTextContent(/15/);
     const text = allText();
     expect(text).toContain(tr.deal.verified); // toplayıcı gerçekten metin görüyor
