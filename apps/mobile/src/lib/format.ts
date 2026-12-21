@@ -37,9 +37,12 @@ export function formatMoney(money: Pick<Money, 'amountMinor' | 'currency'>): str
   return `${formatter(2).format(money.amountMinor / 100)}${NBSP}${unit(money.currency)}`;
 }
 
-/** Kuruş yuvarlanmış, kuruşsuz kısa gösterim (filtre eşikleri, fark özetleri): "2.500 TL". */
+/**
+ * Tam TL'ye yuvarlanmış gösterim (filtre eşikleri, fark özetleri). Uğur kararı (21.12.2026): bütün tutarlar
+ * iki ondalıkla yazılır, "1.234.567,00 TL"; bu yüzden yuvarlanmış tutar da ",00" ile biter: "2.500,00 TL".
+ */
 export function formatMoneyWhole(amountMinor: number, currency = 'TRY'): string {
-  return `${formatter(0).format(Math.round(amountMinor / 100))}${NBSP}${unit(currency)}`;
+  return `${formatter(2).format(Math.round(amountMinor / 100))}${NBSP}${unit(currency)}`;
 }
 
 const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;

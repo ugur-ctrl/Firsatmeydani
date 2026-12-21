@@ -23,7 +23,7 @@ describe('Türkçe para biçimi', () => {
     expect(n(formatMoney({ amountMinor: 1250, currency: 'EUR' }))).toBe('12,50 EUR');
   });
   it('kuruşsuz kısa gösterim', () => {
-    expect(n(formatMoneyWhole(250000))).toBe('2.500 TL');
+    expect(n(formatMoneyWhole(250000))).toBe('2.500,00 TL');
   });
 });
 

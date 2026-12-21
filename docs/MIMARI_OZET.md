@@ -60,6 +60,15 @@ firsatmeydani/
 | 5   | Çağrı merkezi, iptal/iade SLA                                                       | Backoffice kuyruk ve bildirim kuralları                                | Uğur         | Aşama 5        |
 | 6   | Frontend platformu (karara bağlandı: Expo + react-native-web ile iOS, Android, web) | Aşama 3 kapsamını ve iş yükünü değiştirir                              | Uğur         | Aşama 3        |
 
+**Uğur kararları (21.12.2026):**
+
+- **Marka:** A (Meydan) + C (Bilet) birleşimi. Ad tescili için TÜRKPATENT taraması (sınıf 35 ve 39) ve profesyonel tasarımcı çizimi kesinleşmeden önce gerekli. Öneriler: https://claude.ai/artifact/8Fa6nP6wvCKeDhu2jKT7z6
+- **Para biçimi:** "1.234.567,00 TL" (binlik nokta, ondalık virgül, her zaman iki ondalık, "TL" sonda).
+- **Fırsat etiketi:** "Son 30 günün referans fiyatından X TL düşük" ifadesi kalır; yüzde indirim yazılmaz.
+- **Kullanılabilirlik testi planı:** `docs/tasarim/KULLANILABILIRLIK_TESTI_PLANI.md` onaylandı.
+- **Parola:** en az 10 karakter (ASVS önerisi 12).
+- #4'te açık kalan: barındırma.
+
 Öneri (#6): Expo + `react-native-web` ile tek kod tabanından iOS, Android ve responsive web. SEO gerekirse ileride ayrı bir Next.js vitrin eklenir.
 
 ## Uygulama planı

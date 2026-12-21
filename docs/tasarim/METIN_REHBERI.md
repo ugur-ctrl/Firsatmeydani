@@ -43,7 +43,7 @@ düğmeleri. Ünlem işareti ve emoji kullanılmaz.
 | Tarih aralığı   | G Aaa – G Aaa YYYY    | 19 Kas – 19 Ara 2026 | Uzun tire (–), iki yanında boşluk                                                |
 | Form tarihi     | GG.AA.YYYY            | 05.03.1990           | Yalnız giriş alanında                                                            |
 | Para            | 1.234,56 TL           | 2.096,00 TL          | Binlik nokta, ondalık virgül, kuruş her zaman 2 hane, "TL" sonda ve boşluklu     |
-| Para (yuvarlak) | 2.400 TL              | 2.400 TL altı        | Yalnız filtre eşiği gibi yaklaşık değerlerde                                     |
+| Para (yuvarlak) | 2.400,00 TL           | 2.400,00 TL altı     | Filtre eşiği gibi yaklaşık değerlerde de iki ondalık (Uğur kararı, 21.12.2026)   |
 | Süre            | 1 sa 5 dk             | 2 sa, 45 dk          | "sa" ve "dk" noktasız                                                            |
 | Göreli zaman    | 7 dk önce doğrulandı  | az önce doğrulandı   | 60 dk üstü "3 sa önce", 24 sa üstü tarih                                         |
 | Ağırlık         | 8 kg                  | 2 × 23 kg            | Çarpı işareti (×), iki yanında boşluk                                            |
@@ -51,11 +51,9 @@ düğmeleri. Ünlem işareti ve emoji kullanılmaz.
 | Yüzde           | %10                   | tutarın %10 kadarı   | Yüzde işareti önde. **Fırsat/indirim bağlamında hiç kullanılmaz**                |
 | Kodlar          | Büyük harf, boşluksuz | IST, MCK6B2586       | Havalimanı kodu şehirle birlikte: "İstanbul (IST)"                               |
 
-**Para birimi notu:** Şu an uygulama `Intl.NumberFormat('tr-TR', { currency: 'TRY' })` çıktısı olan "₺1.234,56"
-biçimini gösteriyor. Rehberin hedefi "1.234,56 TL". Gerekçe: "TL" Türkçe metinde daha yaygın; ekran okuyucular "₺"
-simgesini tutarsız okuyor (bazıları hiç okumuyor). Geçiş `src/lib/format.ts` üzerinden yapılacak ve testlerin
-güncellenmesi gerekiyor (FG-05). Geçiş yapılana kadar iki biçim bir arada kullanılmaz; katalog metinleri tutarı her
-zaman parametre olarak alır.
+**Para birimi kararı (Uğur, 21.12.2026):** Bütün tutarlar "1.234.567,00 TL" biçiminde yazılır: binlik ayırıcı
+nokta, ondalık ayırıcı virgül, kuruş her zaman iki hane, "TL" sonda ve bölünmez boşlukla. "₺" kullanılmaz. Yuvarlanmış
+tutarlar da ",00" ile biter. Uygulama `src/lib/format.ts` ile bu biçimi kullanır (FG-05).
 
 ## 4. Büyük harf ve noktalama
 
