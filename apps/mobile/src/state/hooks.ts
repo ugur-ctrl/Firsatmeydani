@@ -4,6 +4,10 @@ import { favorites, recentSearches, type Favorite, type RecentSearch } from './s
 export function useFavorites() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['favorites'], queryFn: favorites.list, staleTime: Infinity });
+  const add = useMutation({
+    mutationFn: (f: Favorite) => favorites.add(f),
+    onSuccess: (list) => qc.setQueryData(['favorites'], list),
+  });
   const toggle = useMutation({
     mutationFn: (f: Favorite) => favorites.toggle(f),
     onSuccess: (list) => qc.setQueryData(['favorites'], list),
@@ -17,6 +21,7 @@ export function useFavorites() {
     list,
     loading: q.isLoading,
     isFavorite: (offerId: string) => list.some((f) => f.offerId === offerId),
+    add: (f: Favorite) => add.mutate(f),
     toggle: (f: Favorite) => toggle.mutate(f),
     remove: (offerId: string) => remove.mutate(offerId),
   };

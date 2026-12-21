@@ -1,3 +1,4 @@
+import type { HotelGroup, RoomResult } from '@firsatmeydani/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -5,9 +6,10 @@ import { View } from 'react-native';
 import { api } from '@/api/client';
 import { HotelCard } from '@/components/cards';
 import { HotelFilterPanel } from '@/components/filters';
+import { ResultDeck, useDeck, type ResultView } from '@/components/ResultDeck';
 import { SearchMetaNotice } from '@/components/searchMeta';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
-import { Button, Screen, T } from '@/components/ui';
+import { Button, Screen, Segmented, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import {
   BOARD_LABELS,
@@ -21,6 +23,7 @@ import { tr } from '@/i18n/tr';
 import { daysBetween } from '@/lib/dates';
 import { formatDayRange } from '@/lib/format';
 import { useFavorites } from '@/state/hooks';
+import type { Favorite } from '@/state/storage';
 import { spacing } from '@/theme/tokens';
 
 export default function HotelResultsScreen() {
@@ -30,6 +33,8 @@ export default function HotelResultsScreen() {
   const fav = useFavorites();
   const [filters, setFilters] = useState<HotelFilters>(DEFAULT_HOTEL_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
+  const [view, setView] = useState<ResultView>('cards');
+  const deck = useDeck();
   const q = useQuery({
     queryKey: ['searchHotels', req],
     queryFn: ({ signal }) => api.searchHotels(req, signal),
@@ -39,6 +44,19 @@ export default function HotelResultsScreen() {
   const filtered = useMemo(() => applyHotelFilters(groups, filters), [groups, filters]);
   const nights = daysBetween(req.checkIn, req.checkOut);
   const kids = req.occupancy.childAges ?? [];
+  const open = (o: RoomResult) => router.push(`/teklif/${o.offerId}`);
+  const toFavorite = (g: HotelGroup, o: RoomResult): Favorite => ({
+    offerId: o.offerId,
+    productType: 'HOTEL',
+    title: g.hotel.name,
+    subtitle: [
+      o.room.name,
+      BOARD_LABELS[o.board],
+      formatDayRange(o.stay.checkIn, o.stay.checkOut, { short: true }),
+    ].join(' · '),
+    totalAtSave: o.price.total,
+    savedAt: new Date().toISOString(),
+  });
   const active = activeHotelFilterCount(filters);
   const title = tr.results.hotelsTitle(cityOf(req.regionCode));
   return (
@@ -70,6 +88,15 @@ export default function HotelResultsScreen() {
       ) : null}
       {groups.length > 0 ? (
         <>
+          <Segmented
+            label={tr.deck.viewLabel}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'cards', label: tr.deck.cards },
+              { value: 'list', label: tr.deck.list },
+            ]}
+          />
           <Button
             kind="secondary"
             label={tr.results.filtersButton(showFilters, active)}
@@ -94,30 +121,31 @@ export default function HotelResultsScreen() {
               action={{ label: tr.filters.clear, onPress: () => setFilters(DEFAULT_HOTEL_FILTERS) }}
             />
           ) : null}
-          <View style={{ gap: spacing.md }}>
-            {filtered.map((g) => (
-              <HotelCard
-                key={g.hotel.id}
-                group={g}
-                onPressOffer={(o) => router.push(`/teklif/${o.offerId}`)}
-                isFavorite={fav.isFavorite}
-                onToggleFavorite={(o) =>
-                  fav.toggle({
-                    offerId: o.offerId,
-                    productType: 'HOTEL',
-                    title: g.hotel.name,
-                    subtitle: [
-                      o.room.name,
-                      BOARD_LABELS[o.board],
-                      formatDayRange(o.stay.checkIn, o.stay.checkOut, { short: true }),
-                    ].join(' · '),
-                    totalAtSave: o.price.total,
-                    savedAt: new Date().toISOString(),
-                  })
-                }
-              />
-            ))}
-          </View>
+          {filtered.length > 0 && view === 'cards' ? (
+            <ResultDeck
+              deck={deck}
+              items={filtered}
+              keyOf={(g) => g.hotel.id}
+              toFavorite={(g) => toFavorite(g, g.offers[0]!)}
+              onOpen={(g) => open(g.offers[0]!)}
+              renderCard={(g, onPress) => (
+                <HotelCard group={g} onPressOffer={onPress} firstRoomOnly />
+              )}
+            />
+          ) : null}
+          {view === 'list' ? (
+            <View style={{ gap: spacing.md }}>
+              {filtered.map((g) => (
+                <HotelCard
+                  key={g.hotel.id}
+                  group={g}
+                  onPressOffer={open}
+                  isFavorite={fav.isFavorite}
+                  onToggleFavorite={(o) => fav.toggle(toFavorite(g, o))}
+                />
+              ))}
+            </View>
+          ) : null}
         </>
       ) : null}
     </Screen>

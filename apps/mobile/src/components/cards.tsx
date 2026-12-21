@@ -165,15 +165,20 @@ export function HotelCard({
   onPressOffer,
   isFavorite,
   onToggleFavorite,
+  firstRoomOnly,
   now,
 }: {
   group: HotelGroup;
   onPressOffer: (offer: RoomResult) => void;
   isFavorite?: (offerId: string) => boolean;
   onToggleFavorite?: (offer: RoomResult) => void;
+  /** Kaydırmalı kart: yalnız en uygun oda, kalanların sayısı yazılır */
+  firstRoomOnly?: boolean;
   now?: Date;
 }) {
   const h = group.hotel;
+  const rooms = firstRoomOnly ? group.offers.slice(0, 1) : group.offers;
+  const hidden = group.offers.length - rooms.length;
   const first = group.offers[0]!;
   return (
     <Card>
@@ -201,9 +206,14 @@ export function HotelCard({
           />
         ) : null}
       </Row>
-      {group.offers.map((o) => (
+      {rooms.map((o) => (
         <RoomOfferRow key={o.offerId} offer={o} onPress={() => onPressOffer(o)} now={now} />
       ))}
+      {hidden > 0 ? (
+        <T variant="small" color={colors.inkMuted}>
+          {tr.deck.moreRooms(hidden)}
+        </T>
+      ) : null}
     </Card>
   );
 }

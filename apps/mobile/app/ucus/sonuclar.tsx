@@ -1,3 +1,4 @@
+import type { FlightResult } from '@firsatmeydani/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -5,9 +6,10 @@ import { View } from 'react-native';
 import { api } from '@/api/client';
 import { FlightCard } from '@/components/cards';
 import { FlightFilterPanel } from '@/components/filters';
+import { ResultDeck, useDeck, type ResultView } from '@/components/ResultDeck';
 import { SearchMetaNotice } from '@/components/searchMeta';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
-import { Button, Screen, T } from '@/components/ui';
+import { Button, Screen, Segmented, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import {
   DEFAULT_FLIGHT_FILTERS,
@@ -19,6 +21,7 @@ import { flightRequestFromParams, type FlightParams } from '@/features/search/pa
 import { tr } from '@/i18n/tr';
 import { formatDay, formatLocalTime } from '@/lib/format';
 import { useFavorites } from '@/state/hooks';
+import type { Favorite } from '@/state/storage';
 import { spacing } from '@/theme/tokens';
 
 export default function FlightResultsScreen() {
@@ -28,6 +31,8 @@ export default function FlightResultsScreen() {
   const fav = useFavorites();
   const [filters, setFilters] = useState<FlightFilters>(DEFAULT_FLIGHT_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
+  const [view, setView] = useState<ResultView>('cards');
+  const deck = useDeck();
   const q = useQuery({
     queryKey: ['searchFlights', req],
     queryFn: ({ signal }) => api.searchFlights(req, signal),
@@ -43,6 +48,19 @@ export default function FlightResultsScreen() {
   ]
     .filter(Boolean)
     .join(', ');
+  const open = (r: FlightResult) => router.push(`/teklif/${r.offerId}`);
+  const toFavorite = (r: FlightResult): Favorite => ({
+    offerId: r.offerId,
+    productType: 'FLIGHT',
+    title: `${cityOf(r.itinerary.origin)} → ${cityOf(r.itinerary.destination)}`,
+    subtitle: [
+      `${formatDay(r.itinerary.departureLocal)} ${formatLocalTime(r.itinerary.departureLocal)}`,
+      r.fare.fareFamily,
+      paxText,
+    ].join(' · '),
+    totalAtSave: r.price.total,
+    savedAt: new Date().toISOString(),
+  });
   const active = activeFlightFilterCount(filters);
 
   return (
@@ -67,6 +85,15 @@ export default function FlightResultsScreen() {
       ) : null}
       {results.length > 0 ? (
         <>
+          <Segmented
+            label={tr.deck.viewLabel}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'cards', label: tr.deck.cards },
+              { value: 'list', label: tr.deck.list },
+            ]}
+          />
           <Button
             kind="secondary"
             label={tr.results.filtersButton(showFilters, active)}
@@ -94,30 +121,29 @@ export default function FlightResultsScreen() {
               }}
             />
           ) : null}
-          <View style={{ gap: spacing.md }}>
-            {filtered.map((r) => (
-              <FlightCard
-                key={r.offerId}
-                result={r}
-                onPress={() => router.push(`/teklif/${r.offerId}`)}
-                favorite={fav.isFavorite(r.offerId)}
-                onToggleFavorite={() =>
-                  fav.toggle({
-                    offerId: r.offerId,
-                    productType: 'FLIGHT',
-                    title: `${cityOf(r.itinerary.origin)} → ${cityOf(r.itinerary.destination)}`,
-                    subtitle: [
-                      `${formatDay(r.itinerary.departureLocal)} ${formatLocalTime(r.itinerary.departureLocal)}`,
-                      r.fare.fareFamily,
-                      paxText,
-                    ].join(' · '),
-                    totalAtSave: r.price.total,
-                    savedAt: new Date().toISOString(),
-                  })
-                }
-              />
-            ))}
-          </View>
+          {filtered.length > 0 && view === 'cards' ? (
+            <ResultDeck
+              deck={deck}
+              items={filtered}
+              keyOf={(r) => r.offerId}
+              toFavorite={toFavorite}
+              onOpen={open}
+              renderCard={(r, onPress) => <FlightCard result={r} onPress={onPress} />}
+            />
+          ) : null}
+          {view === 'list' ? (
+            <View style={{ gap: spacing.md }}>
+              {filtered.map((r) => (
+                <FlightCard
+                  key={r.offerId}
+                  result={r}
+                  onPress={() => open(r)}
+                  favorite={fav.isFavorite(r.offerId)}
+                  onToggleFavorite={() => fav.toggle(toFavorite(r))}
+                />
+              ))}
+            </View>
+          ) : null}
         </>
       ) : null}
     </Screen>

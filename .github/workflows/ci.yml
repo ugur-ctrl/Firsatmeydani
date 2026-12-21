@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     # main ve agent dalları: agent işi main'e alınmadan önce kendi dalında CI'dan geçer.
-    branches: [main, 'asama-*/**', 'tasarim/**']
+    branches: [main, 'asama-*/**', 'tasarim/**', 'claude/**']
   pull_request:
 
 permissions:
