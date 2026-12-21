@@ -132,11 +132,14 @@ describe('Personel MFA (e2e)', () => {
       .expect(200);
     expect(ref.body.mfaStatus).toBe('VERIFIED');
     await h.http().get('/v1/admin/refunds').set(bearer(ref.body.accessToken)).expect(200);
-    // MFA'sız giriş jetonunun refresh'i MFA kazandırmaz.
+    // Doğrulanan MFA'sız oturum MFA'lı aileyle değiştirildi: eski refresh jetonu kapalı.
+    await h.http().post('/v1/auth/refresh').send({ refreshToken: l.body.refreshToken }).expect(401);
+    // MFA'sız (yeni) giriş jetonunun refresh'i MFA kazandırmaz.
+    const l2 = await login(s.email);
     const plain = await h
       .http()
       .post('/v1/auth/refresh')
-      .send({ refreshToken: l.body.refreshToken })
+      .send({ refreshToken: l2.body.refreshToken })
       .expect(200);
     expect(plain.body.mfaStatus).toBe('VERIFICATION_REQUIRED');
 

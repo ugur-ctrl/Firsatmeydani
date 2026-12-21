@@ -29,6 +29,8 @@ import { BookingTransitions } from './transitions';
  */
 /** Süreç rolü: `api` (HTTP) veya `worker` (yalnız BullMQ işçileri, `src/worker.ts`). */
 export type ProcessRole = 'api' | 'worker';
+/** Süreç rolü sağlayıcısı (AppModule verir). */
+export const PROCESS_ROLE = Symbol('PROCESS_ROLE');
 
 export function selectOutboxDriver(
   e: Env,

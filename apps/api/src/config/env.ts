@@ -124,6 +124,25 @@ const EnvSchema = z
       z.url().optional(),
     ),
     OTEL_SERVICE_NAME: z.string().min(1).max(100).default('firsatmeydani-api'),
+
+    // ---- Aşama 6a ----
+    /**
+     * Parola sıfırlama e-postasındaki bağlantının kökü. Jeton URL parçasında (`#token=…`) taşınır; sunucu
+     * loglarına ve Referer başlığına düşmez. E-posta gönderilmez (mock bildirim).
+     */
+    PASSWORD_RESET_URL: z.url().default('http://localhost:8081/parola-sifirla'),
+    /**
+     * Zamanlanmış mutabakat (BullMQ tekrarlayan iş, işçi sürecinde): cron deseni. Boş bırakılırsa kapalı.
+     * Varsayılan her gün 03:15 (`RECONCILIATION_TZ`). 6 alanlı (saniyeli) desen de kabul edilir.
+     */
+    RECONCILIATION_CRON: z
+      .string()
+      .trim()
+      .regex(/^$|^(\S+\s+){4,5}\S+$/, { message: '5 veya 6 alanlı cron deseni olmalı' })
+      .default('15 3 * * *'),
+    RECONCILIATION_TZ: z.string().min(1).max(64).default('Europe/Istanbul'),
+    /** Zamanlanmış mutabakatın geriye dönük tarama penceresi (saat). */
+    RECONCILIATION_LOOKBACK_HOURS: z.coerce.number().int().min(1).max(744).default(168),
   })
   .superRefine((env, ctx) => {
     const prod = env.NODE_ENV === 'production';

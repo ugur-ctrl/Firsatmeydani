@@ -37,4 +37,14 @@ describe('personel hesabı CLI', () => {
     expect(await verifyPassword(u!.passwordHash, password)).toBe(true);
     expect(store.tables.audit.map((a) => a.action)).toEqual(['STAFF_ACCOUNT_CREATED']);
   });
+
+  it('elle verilen yaygın veya kısa parola reddedilir', async () => {
+    const store = new InMemoryStore();
+    const pii = new PiiCipher(1, Buffer.alloc(32, 7).toString('base64'));
+    const input = { email: 'a@example.test', roles: ['ADMIN' as const], fullName: 'Test Yonetici' };
+    const at = new Date('2026-12-18T09:00:00Z');
+    await expect(createStaff(store, pii, at, input, 'Password2024!')).rejects.toThrow(/yaygın/);
+    await expect(createStaff(store, pii, at, input, 'kisa')).rejects.toThrow(/en az 10/);
+    expect(store.tables.users.size).toBe(0);
+  });
 });

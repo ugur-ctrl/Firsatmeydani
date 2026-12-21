@@ -133,6 +133,8 @@ export class MfaService {
   async verify(
     userId: string,
     input: MfaVerifyInput,
+    /** Doğrulanan (MFA'sız) oturum: MFA'lı aile verildikten sonra kapatılır (oturum listesinde çift kalmasın). */
+    sessionId?: string,
   ): Promise<AuthTokens & { recoveryCodesRemaining?: number }> {
     const now = this.clock.now();
     const result = await this.store.tx(async (r) => {
@@ -169,6 +171,7 @@ export class MfaService {
         id: userId,
       });
       const tokens = await this.auth.issue(r, user, undefined, undefined, true);
+      if (sessionId) await r.revokeRefreshFamily(sessionId, now);
       return remaining === undefined ? tokens : { ...tokens, recoveryCodesRemaining: remaining };
     });
     if (!result) {

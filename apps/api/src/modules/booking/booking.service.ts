@@ -127,6 +127,7 @@ export class BookingService {
       piiCipher: this.pii.encryptJson(pii, `booking:${id}`),
       piiKeyVersion: this.pii.currentVersion,
       contactEmailHash: this.pii.blindIndex(input.contact.email),
+      contactEmailHashVersion: this.pii.currentVersion,
       expiresAt: null,
       version: 0,
       createdAt: now,

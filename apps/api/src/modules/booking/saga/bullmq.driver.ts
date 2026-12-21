@@ -12,7 +12,20 @@ export const QUEUE_OF: Record<string, string> = {
   'payment.capture': 'payments',
   'payment.compensate': 'compensation',
   'notification.email': 'notifications',
+  'notification.account_email': 'notifications',
 };
+
+/** BullMQ bağlantı seçenekleri (REDIS_URL'den). */
+export function bullConnection(redisUrl: string) {
+  const u = new URL(redisUrl);
+  return {
+    host: u.hostname,
+    port: Number(u.port || 6379),
+    ...(u.password ? { password: decodeURIComponent(u.password) } : {}),
+    ...(u.username ? { username: decodeURIComponent(u.username) } : {}),
+    maxRetriesPerRequest: null,
+  };
+}
 
 export interface BullDriverOptions {
   redisUrl: string;
@@ -48,14 +61,7 @@ export class BullOutboxDriver
   }
 
   private connection() {
-    const u = new URL(this.opts.redisUrl);
-    return {
-      host: u.hostname,
-      port: Number(u.port || 6379),
-      ...(u.password ? { password: decodeURIComponent(u.password) } : {}),
-      ...(u.username ? { username: decodeURIComponent(u.username) } : {}),
-      maxRetriesPerRequest: null,
-    };
+    return bullConnection(this.opts.redisUrl);
   }
 
   async onApplicationBootstrap(): Promise<void> {

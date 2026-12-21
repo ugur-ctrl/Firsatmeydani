@@ -21,8 +21,10 @@ import type {
   OutboxRow,
   Page,
   PaymentRow,
+  PasswordResetTokenRow,
   PaymentSessionRow,
   RefreshTokenRow,
+  SessionRow,
   RefundRow,
   UserRow,
   WebhookEventRow,
@@ -32,6 +34,7 @@ interface Tables {
   users: Map<string, UserRow>;
   refreshTokens: Map<string, RefreshTokenRow>;
   recoveryCodes: Map<string, MfaRecoveryCodeRow>;
+  passwordResets: Map<string, PasswordResetTokenRow>;
   bookings: Map<string, BookingRow>;
   transitions: BookingTransitionRow[];
   audit: AuditEventRow[];
@@ -50,6 +53,7 @@ function empty(): Tables {
     users: new Map(),
     refreshTokens: new Map(),
     recoveryCodes: new Map(),
+    passwordResets: new Map(),
     bookings: new Map(),
     transitions: [],
     audit: [],
@@ -97,7 +101,10 @@ function matchesBooking(b: BookingRow, q: BookingSearch): boolean {
     (!q.productType || b.productType === q.productType) &&
     (!q.id || b.id === q.id) &&
     (!q.userId || b.userId === q.userId) &&
-    (!q.contactEmailHash || b.contactEmailHash === q.contactEmailHash) &&
+    (!q.contactEmailHash ||
+      (Array.isArray(q.contactEmailHash)
+        ? q.contactEmailHash.includes(b.contactEmailHash ?? '')
+        : b.contactEmailHash === q.contactEmailHash)) &&
     (!q.providerReference || b.providerReference === q.providerReference) &&
     (!q.createdFrom || b.createdAt >= q.createdFrom) &&
     (!q.createdTo || b.createdAt < q.createdTo)
@@ -127,12 +134,16 @@ export class InMemoryStore implements Store {
   tx<T>(fn: (r: Repo) => Promise<T>): Promise<T> {
     const run = async (): Promise<T> => {
       const snapshot = clone(this.t);
+      const hooks: (() => void)[] = [];
+      let result: T;
       try {
-        return clone(await fn(this.repo()));
+        result = clone(await fn(this.repo(hooks)));
       } catch (err) {
         this.t = snapshot;
         throw err;
       }
+      for (const h of hooks) h();
+      return result;
     };
     const result = this.queue.then(run, run);
     this.queue = result.catch(() => undefined);
@@ -144,9 +155,10 @@ export class InMemoryStore implements Store {
     return this.t;
   }
 
-  private repo(): Repo {
+  private repo(hooks: (() => void)[]): Repo {
     const t = () => this.t;
     return {
+      afterCommit: (fn) => void hooks.push(fn),
       insertUser: async (u) => {
         if ([...t().users.values()].some((x) => x.email === u.email)) {
           throw new UniqueViolationError('user.email');
@@ -176,15 +188,57 @@ export class InMemoryStore implements Store {
         }
         return n;
       },
-      revokeUserRefreshTokens: async (userId, at) => {
+      revokeUserRefreshTokens: async (userId, at, exceptFamilyId) => {
         let n = 0;
         for (const r of t().refreshTokens.values()) {
-          if (r.userId === userId && !r.revokedAt) {
+          if (r.userId === userId && !r.revokedAt && r.familyId !== exceptFamilyId) {
             r.revokedAt = at;
             n++;
           }
         }
         return n;
+      },
+      listActiveSessions: async (userId, now) => {
+        const all = [...t().refreshTokens.values()].filter((r) => r.userId === userId);
+        const active = all.filter((r) => !r.revokedAt && !r.usedAt && r.expiresAt > now);
+        const sessions: SessionRow[] = active.map((a) => {
+          const family = all.filter((r) => r.familyId === a.familyId);
+          return {
+            id: a.familyId,
+            userId,
+            createdAt: new Date(Math.min(...family.map((r) => r.createdAt.getTime()))),
+            lastActiveAt: a.createdAt,
+            expiresAt: a.expiresAt,
+            mfa: a.mfa,
+          };
+        });
+        return clone(sessions.sort((x, y) => y.lastActiveAt.getTime() - x.lastActiveAt.getTime()));
+      },
+      isSessionActive: async (familyId, now) =>
+        [...t().refreshTokens.values()].some(
+          (r) => r.familyId === familyId && !r.revokedAt && !r.usedAt && r.expiresAt > now,
+        ),
+      insertPasswordResetToken: async (row) => {
+        if ([...t().passwordResets.values()].some((p) => p.tokenHash === row.tokenHash)) {
+          throw new UniqueViolationError('password_reset_token.token_hash');
+        }
+        t().passwordResets.set(row.id, clone(row));
+      },
+      invalidatePasswordResets: async (userId, at) => {
+        let n = 0;
+        for (const p of t().passwordResets.values()) {
+          if (p.userId === userId && !p.usedAt) {
+            p.usedAt = at;
+            n++;
+          }
+        }
+        return n;
+      },
+      consumePasswordResetToken: async (tokenHash, now) => {
+        const p = [...t().passwordResets.values()].find((x) => x.tokenHash === tokenHash);
+        if (!p || p.usedAt || p.expiresAt <= now) return null;
+        p.usedAt = now;
+        return clone(p);
       },
       updateUser: async (id, patch) => {
         const u = t().users.get(id);
@@ -234,6 +288,19 @@ export class InMemoryStore implements Store {
           .filter((b) => statuses.includes(b.status) && b.expiresAt && b.expiresAt <= before)
           .slice(0, limit)
           .map(clone),
+      listBookingsForReindex: async (currentVersion, afterId, limit) =>
+        [...t().bookings.values()]
+          .filter(
+            (b) => b.contactEmailHashVersion !== currentVersion && (!afterId || b.id > afterId),
+          )
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+          .slice(0, limit)
+          .map(clone),
+      setContactEmailHash: async (id, hash, version) => {
+        const b = t().bookings.get(id);
+        if (b)
+          t().bookings.set(id, { ...b, contactEmailHash: hash, contactEmailHashVersion: version });
+      },
       searchBookings: async (q, cursor, limit) =>
         page(
           [...t().bookings.values()].filter((b) => matchesBooking(b, q)),

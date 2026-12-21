@@ -87,6 +87,42 @@ export function render(id: TemplateId, v: TemplateVars): { subject: string; body
   return { subject: t.subject, body: t.body + FOOTER };
 }
 
+/** Hesap (rezervasyona bağlı olmayan) bildirimleri. */
+export type AccountTemplateId = 'PASSWORD_RESET' | 'PASSWORD_CHANGED';
+
+export interface AccountTemplateVars {
+  name: string;
+  /** Yalnız PASSWORD_RESET: tek kullanımlık bağlantı. */
+  link?: string;
+  /** Bağlantının geçerlilik süresi (dk). */
+  validMinutes?: number;
+}
+
+const notYou =
+  'Bu işlemi siz yapmadıysanız bu iletiyi dikkate almayın; parolanız değişmez. Şüpheli bir durum görürseniz destek ekibimize yazın.';
+
+export const ACCOUNT_TEMPLATES: Record<
+  AccountTemplateId,
+  (v: AccountTemplateVars) => { subject: string; body: string }
+> = {
+  PASSWORD_RESET: (v) => ({
+    subject: 'Parola sıfırlama bağlantınız',
+    body: `Merhaba ${v.name},\n\nParolanızı sıfırlamak için aşağıdaki bağlantıyı kullanın. Bağlantı ${v.validMinutes ?? 30} dakika geçerlidir ve yalnız bir kez kullanılabilir.\n\n${v.link ?? ''}\n\n${notYou}`,
+  }),
+  PASSWORD_CHANGED: (v) => ({
+    subject: 'Parolanız değiştirildi',
+    body: `Merhaba ${v.name},\n\nHesabınızın parolası değiştirildi ve tüm cihazlardaki oturumlarınız kapatıldı. Yeni parolanızla yeniden giriş yapabilirsiniz.\n\nBu değişikliği siz yapmadıysanız hemen “Parolamı unuttum” ile yeni bir parola belirleyin ve destek ekibimize yazın.`,
+  }),
+};
+
+export function renderAccount(
+  id: AccountTemplateId,
+  v: AccountTemplateVars,
+): { subject: string; body: string } {
+  const t = ACCOUNT_TEMPLATES[id](v);
+  return { subject: t.subject, body: t.body + FOOTER };
+}
+
 /** 123456 kuruş → "1.234,56 TL" */
 export function formatTry(amountMinor: number): string {
   const lira = Math.floor(amountMinor / 100);

@@ -22,3 +22,9 @@ export const staffActions = meter.createCounter('fm.staff.actions', {
 export const webhookEvents = meter.createCounter('fm.webhook.events', {
   description: 'Ödeme webhook olayları (sonuç)',
 });
+export const reconciliationRuns = meter.createCounter('fm.reconciliation.runs', {
+  description: 'Zamanlanmış mutabakat çalışmaları (sonuç: clean | mismatch)',
+});
+export const reconciliationMismatches = meter.createCounter('fm.reconciliation.mismatches', {
+  description: 'Zamanlanmış mutabakatta bulunan uyuşmazlıklar (tür, önem)',
+});

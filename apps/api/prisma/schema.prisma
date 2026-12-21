@@ -272,33 +272,48 @@ enum UserRole {
 }
 
 model User {
-  id               String         @id @db.VarChar(40)
+  id               String               @id @db.VarChar(40)
   /// Küçük harfli e-posta (giriş kimliği).
-  email            String         @unique @db.VarChar(254)
+  email            String               @unique @db.VarChar(254)
   /// argon2id özeti.
-  passwordHash     String         @map("password_hash") @db.Text
+  passwordHash     String               @map("password_hash") @db.Text
   /// { fullName, phone } şifreli.
-  piiCipher        String         @map("pii_cipher") @db.Text
-  piiKeyVersion    Int            @map("pii_key_version")
+  piiCipher        String               @map("pii_cipher") @db.Text
+  piiKeyVersion    Int                  @map("pii_key_version")
   roles            UserRole[]
-  marketingConsent Boolean        @map("marketing_consent")
-  kvkkConsentAt    DateTime       @map("kvkk_consent_at") @db.Timestamptz(3)
-  createdAt        DateTime       @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime       @map("updated_at") @db.Timestamptz(3)
+  marketingConsent Boolean              @map("marketing_consent")
+  kvkkConsentAt    DateTime             @map("kvkk_consent_at") @db.Timestamptz(3)
+  createdAt        DateTime             @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @map("updated_at") @db.Timestamptz(3)
   /// TOTP (RFC 6238) sırrı, şifreli. Personel rollerinde zorunlu.
-  mfaSecretCipher  String?        @map("mfa_secret_cipher") @db.Text
+  mfaSecretCipher  String?              @map("mfa_secret_cipher") @db.Text
   /// Kurulumu tamamlanmamış (henüz doğrulanmamış) TOTP sırrı, şifreli.
-  mfaPendingCipher String?        @map("mfa_pending_cipher") @db.Text
-  mfaEnabledAt     DateTime?      @map("mfa_enabled_at") @db.Timestamptz(3)
+  mfaPendingCipher String?              @map("mfa_pending_cipher") @db.Text
+  mfaEnabledAt     DateTime?            @map("mfa_enabled_at") @db.Timestamptz(3)
   /// Son kabul edilen TOTP zaman adımı (aynı kodun tekrar kullanımını engeller).
-  mfaLastStep      Int?           @map("mfa_last_step")
+  mfaLastStep      Int?                 @map("mfa_last_step")
   /// Hesap devre dışı (personel ayrılışı vb.); giriş ve yenileme reddedilir.
-  disabledAt       DateTime?      @map("disabled_at") @db.Timestamptz(3)
+  disabledAt       DateTime?            @map("disabled_at") @db.Timestamptz(3)
   refreshTokens    RefreshToken[]
   bookings         Booking[]
   recoveryCodes    MfaRecoveryCode[]
+  passwordResets   PasswordResetToken[]
 
   @@map("app_user")
+}
+
+/// Parola sıfırlama jetonu: yalnız SHA-256 özeti, tek kullanımlık, kısa ömürlü (30 dk).
+model PasswordResetToken {
+  id        String    @id @db.VarChar(40)
+  userId    String    @map("user_id") @db.VarChar(40)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_token")
 }
 
 /// Opak refresh token; yalnız SHA-256 özeti saklanır. Aynı aile içinde rotasyon, yeniden kullanımda aile iptali.
@@ -335,56 +350,59 @@ model MfaRecoveryCode {
 }
 
 model Booking {
-  id                 String                @id @db.VarChar(40)
-  userId             String?               @map("user_id") @db.VarChar(40)
+  id                      String                @id @db.VarChar(40)
+  userId                  String?               @map("user_id") @db.VarChar(40)
   /// Misafir erişim jetonunun SHA-256 özeti.
-  guestTokenHash     String?               @map("guest_token_hash") @db.Char(64)
-  productType        ProductType           @map("product_type")
-  offerId            String                @map("offer_id") @db.VarChar(40)
-  providerId         String                @map("provider_id") @db.VarChar(64)
-  providerName       String                @map("provider_name") @db.VarChar(128)
-  providerIsMock     Boolean               @map("provider_is_mock")
-  providerOfferRef   String                @map("provider_offer_ref") @db.Text
-  status             BookingStatus
-  paymentStatus      PaymentStatus         @map("payment_status")
-  paymentFlow        PaymentFlow           @map("payment_flow")
-  totalMinor         Int                   @map("total_minor")
-  currency           String                @db.Char(3)
-  previousTotalMinor Int?                  @map("previous_total_minor")
-  priceChangedAt     DateTime?             @map("price_changed_at") @db.Timestamptz(3)
-  priceVerifiedAt    DateTime?             @map("price_verified_at") @db.Timestamptz(3)
-  priceAcceptedAt    DateTime?             @map("price_accepted_at") @db.Timestamptz(3)
-  holdId             String?               @map("hold_id") @db.VarChar(128)
-  holdExpiresAt      DateTime?             @map("hold_expires_at") @db.Timestamptz(3)
-  providerBookingRef String?               @map("provider_booking_ref") @db.VarChar(128)
+  guestTokenHash          String?               @map("guest_token_hash") @db.Char(64)
+  productType             ProductType           @map("product_type")
+  offerId                 String                @map("offer_id") @db.VarChar(40)
+  providerId              String                @map("provider_id") @db.VarChar(64)
+  providerName            String                @map("provider_name") @db.VarChar(128)
+  providerIsMock          Boolean               @map("provider_is_mock")
+  providerOfferRef        String                @map("provider_offer_ref") @db.Text
+  status                  BookingStatus
+  paymentStatus           PaymentStatus         @map("payment_status")
+  paymentFlow             PaymentFlow           @map("payment_flow")
+  totalMinor              Int                   @map("total_minor")
+  currency                String                @db.Char(3)
+  previousTotalMinor      Int?                  @map("previous_total_minor")
+  priceChangedAt          DateTime?             @map("price_changed_at") @db.Timestamptz(3)
+  priceVerifiedAt         DateTime?             @map("price_verified_at") @db.Timestamptz(3)
+  priceAcceptedAt         DateTime?             @map("price_accepted_at") @db.Timestamptz(3)
+  holdId                  String?               @map("hold_id") @db.VarChar(128)
+  holdExpiresAt           DateTime?             @map("hold_expires_at") @db.Timestamptz(3)
+  providerBookingRef      String?               @map("provider_booking_ref") @db.VarChar(128)
   /// PNR / voucher. Yalnız sağlayıcı kesin onayıyla dolar; CONFIRMED bunsuz olamaz (CHECK kısıtı).
-  providerReference  String?               @map("provider_reference") @db.VarChar(128)
-  providerTotalMinor Int?                  @map("provider_total_minor")
-  providerCurrency   String?               @map("provider_currency") @db.Char(3)
-  bookAttemptedAt    DateTime?             @map("book_attempted_at") @db.Timestamptz(3)
-  pollCount          Int                   @default(0) @map("poll_count")
-  summary            String                @db.VarChar(200)
+  providerReference       String?               @map("provider_reference") @db.VarChar(128)
+  providerTotalMinor      Int?                  @map("provider_total_minor")
+  providerCurrency        String?               @map("provider_currency") @db.Char(3)
+  bookAttemptedAt         DateTime?             @map("book_attempted_at") @db.Timestamptz(3)
+  pollCount               Int                   @default(0) @map("poll_count")
+  summary                 String                @db.VarChar(200)
   /// { contact, travellers?, guests? } şifreli.
-  piiCipher          String                @map("pii_cipher") @db.Text
-  piiKeyVersion      Int                   @map("pii_key_version")
+  piiCipher               String                @map("pii_cipher") @db.Text
+  piiKeyVersion           Int                   @map("pii_key_version")
   /// İletişim e-postasının kör indeksi (HMAC-SHA256, PII anahtarından türetilmiş): personel araması için.
-  contactEmailHash   String?               @map("contact_email_hash") @db.Char(64)
-  expiresAt          DateTime?             @map("expires_at") @db.Timestamptz(3)
+  contactEmailHash        String?               @map("contact_email_hash") @db.Char(64)
+  /// Kör indeksin hesaplandığı PII anahtar sürümü (null: bilinmiyor, yeniden hesaplanmalı).
+  contactEmailHashVersion Int?                  @map("contact_email_hash_version") @db.SmallInt
+  expiresAt               DateTime?             @map("expires_at") @db.Timestamptz(3)
   /// İyimser kilit.
-  version            Int                   @default(0)
-  createdAt          DateTime              @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime              @map("updated_at") @db.Timestamptz(3)
-  user               User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
-  transitions        BookingTransition[]
-  paymentSessions    PaymentSession[]
-  payments           Payment[]
-  refunds            Refund[]
-  cancellations      CancellationRequest[]
+  version                 Int                   @default(0)
+  createdAt               DateTime              @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime              @map("updated_at") @db.Timestamptz(3)
+  user                    User?                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transitions             BookingTransition[]
+  paymentSessions         PaymentSession[]
+  payments                Payment[]
+  refunds                 Refund[]
+  cancellations           CancellationRequest[]
 
   @@index([userId, createdAt])
   @@index([status, expiresAt])
   @@index([status, createdAt])
   @@index([contactEmailHash])
+  @@index([contactEmailHashVersion])
   @@index([providerReference])
   @@index([createdAt])
   @@map("booking")
@@ -466,23 +484,23 @@ model Payment {
 }
 
 model Refund {
-  id           String   @id @db.VarChar(40)
-  bookingId    String   @map("booking_id") @db.VarChar(40)
-  paymentId    String   @map("payment_id") @db.VarChar(40)
-  amountMinor  Int      @map("amount_minor")
-  currency     String   @db.Char(3)
-  status       String   @db.VarChar(24)
-  reason       String   @db.VarChar(64)
-  pspReference String?  @unique @map("psp_reference") @db.VarChar(128)
+  id           String    @id @db.VarChar(40)
+  bookingId    String    @map("booking_id") @db.VarChar(40)
+  paymentId    String    @map("payment_id") @db.VarChar(40)
+  amountMinor  Int       @map("amount_minor")
+  currency     String    @db.Char(3)
+  status       String    @db.VarChar(24)
+  reason       String    @db.VarChar(64)
+  pspReference String?   @unique @map("psp_reference") @db.VarChar(128)
   /// Personel iadesi: talep eden, karar veren (dört göz), karar zamanı ve maskelenmiş not.
   requestedBy  String?   @map("requested_by") @db.VarChar(64)
   decidedBy    String?   @map("decided_by") @db.VarChar(64)
   decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
   note         String?   @db.VarChar(500)
-  createdAt    DateTime @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @map("updated_at") @db.Timestamptz(3)
-  booking      Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  payment      Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  createdAt    DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @map("updated_at") @db.Timestamptz(3)
+  booking      Booking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payment      Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@index([bookingId])
   @@index([status, createdAt])

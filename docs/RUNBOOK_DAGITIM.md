@@ -57,19 +57,19 @@ Kurallar: ortamlar ayrı hesap/proje, ayrı ağ, ayrı sırlar. Üretim verisi s
 
 ## 3. Ortam değişkenleri ve sırlar
 
-| Ad                                                                | Tür          | Kaynak                 | Rotasyon                                                                                                                   |
-| ----------------------------------------------------------------- | ------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                    | Sır          | Sır yöneticisi         | 90 gün; çift kullanıcıyla kesintisiz (yeni kullanıcı → dağıt → eskisini kaldır)                                            |
-| `REDIS_URL`                                                       | Sır          | Sır yöneticisi         | 90 gün                                                                                                                     |
-| `JWT_SECRET`                                                      | Sır          | Sır yöneticisi         | 180 gün veya şüphede hemen. Rotasyonda tüm erişim jetonları geçersiz olur (15 dk ömür); planlı pencere                     |
-| `PII_ENCRYPTION_KEY` + `PII_KEY_VERSION`                          | Sır          | KMS ile şifreli        | Yıllık. Yeni anahtar + sürüm artır, eskisi `*_PREVIOUS`; yeniden şifreleme ve kör indeks yeniden hesaplama işi (yazılacak) |
-| `SANDBOX_WEBHOOK_SECRET` → PSP webhook sırrı                      | Sır          | Sır yöneticisi         | PSP panelinden; çift imza dönemi PSP'ye bağlı                                                                              |
-| `PROVIDER_MODE`, `PAYMENT_MODE`                                   | Kapı         | Dağıtım yapılandırması | Değiştirmek = kod değişikliği + Uğur onayı                                                                                 |
-| `PUBLIC_BASE_URL`, `CORS_ORIGINS`, `PAYMENT_RETURN_URL_ALLOWLIST` | Yapılandırma | Dağıtım                | https zorunlu (üretimde kod denetler)                                                                                      |
-| `TRUST_PROXY`                                                     | Yapılandırma | Dağıtım                | Yük dengeleyici atlama sayısı (ör. `1`); `true` reddedilir                                                                 |
-| `RUN_WORKERS_IN_API=false`, `QUEUE_PREFIX`                        | Yapılandırma | Dağıtım                | Ortama özel önek (`stg`, `prod`)                                                                                           |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `LOG_LEVEL`   | Yapılandırma | Dağıtım                | —                                                                                                                          |
-| `PASSWORD_MIN_LENGTH` (10), `STAFF_REFRESH_TTL_HOURS` (12)        | Politika     | Dağıtım                | Değişiklik güvenlik kararıdır (Uğur)                                                                                       |
+| Ad                                                                | Tür          | Kaynak                 | Rotasyon                                                                                                                                                 |
+| ----------------------------------------------------------------- | ------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                    | Sır          | Sır yöneticisi         | 90 gün; çift kullanıcıyla kesintisiz (yeni kullanıcı → dağıt → eskisini kaldır)                                                                          |
+| `REDIS_URL`                                                       | Sır          | Sır yöneticisi         | 90 gün                                                                                                                                                   |
+| `JWT_SECRET`                                                      | Sır          | Sır yöneticisi         | 180 gün veya şüphede hemen. Rotasyonda tüm erişim jetonları geçersiz olur (15 dk ömür); planlı pencere                                                   |
+| `PII_ENCRYPTION_KEY` + `PII_KEY_VERSION`                          | Sır          | KMS ile şifreli        | Yıllık. Yeni anahtar + sürüm artır, eskisi `*_PREVIOUS`; kör indeks: `pnpm --filter @firsatmeydani/api pii:reindex` (§3a); yeniden şifreleme işi Aşama 7 |
+| `SANDBOX_WEBHOOK_SECRET` → PSP webhook sırrı                      | Sır          | Sır yöneticisi         | PSP panelinden; çift imza dönemi PSP'ye bağlı                                                                                                            |
+| `PROVIDER_MODE`, `PAYMENT_MODE`                                   | Kapı         | Dağıtım yapılandırması | Değiştirmek = kod değişikliği + Uğur onayı                                                                                                               |
+| `PUBLIC_BASE_URL`, `CORS_ORIGINS`, `PAYMENT_RETURN_URL_ALLOWLIST` | Yapılandırma | Dağıtım                | https zorunlu (üretimde kod denetler)                                                                                                                    |
+| `TRUST_PROXY`                                                     | Yapılandırma | Dağıtım                | Yük dengeleyici atlama sayısı (ör. `1`); `true` reddedilir                                                                                               |
+| `RUN_WORKERS_IN_API=false`, `QUEUE_PREFIX`                        | Yapılandırma | Dağıtım                | Ortama özel önek (`stg`, `prod`)                                                                                                                         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `LOG_LEVEL`   | Yapılandırma | Dağıtım                | —                                                                                                                                                        |
+| `PASSWORD_MIN_LENGTH` (10), `STAFF_REFRESH_TTL_HOURS` (12)        | Politika     | Dağıtım                | Değişiklik güvenlik kararıdır (Uğur)                                                                                                                     |
 
 Kod üretimde (`NODE_ENV=production`) zayıf/yer tutucu sırları ve http adresleri reddeder (`config/env.ts`).
 Sırlar imaja, repoya, CI loglarına yazılmaz; CI'da gitleaks taraması var.
@@ -119,22 +119,22 @@ Geri alma:
 
 ## 7. İzleme ve alarmlar
 
-| Alarm                           | Eşik (öneri)                                  | Kaynak                                   |
-| ------------------------------- | --------------------------------------------- | ---------------------------------------- |
-| API hazır değil                 | `/v1/health/ready` 2 dk boyunca 503           | Yük dengeleyici sağlık denetimi          |
-| 5xx oranı                       | > %2 (5 dk)                                   | HTTP span/metrik                         |
-| p95 gecikme                     | Arama > 3 sn, diğer > 1 sn (10 dk)            | HTTP span                                |
-| Sağlayıcı devre kesici açık     | Herhangi bir sağlayıcı `OPEN` > 5 dk          | `/v1/admin/providers`, `provider.*` span |
-| Outbox birikmesi                | `PENDING` en eski > 5 dk veya > 500 satır     | DB sorgusu / `fm.outbox.*` metrik        |
-| Dead-letter                     | Yeni `DEAD` outbox olayı (anında)             | `fm.outbox.processed{outcome=dead}`      |
-| Manuel inceleme                 | `REQUIRES_MANUAL_REVIEW` > 0, 30 dk çözülmedi | Backoffice kuyruğu                       |
-| Mutabakat uyuşmazlığı           | Günlük raporda `HIGH` uyuşmazlık              | Planlı mutabakat işi (yazılacak)         |
-| Webhook imza reddi              | > 10/5 dk                                     | `fm.webhook.events{result=rejected}`     |
-| Giriş/MFA başarısızlığı         | Hesap başına > 10/10 dk, toplam ani artış     | Denetim kaydı (`MFA_FAILED`, giriş)      |
-| Yetki reddi (admin)             | `ADMIN_ACCESS_DENIED` ani artış               | Denetim kaydı                            |
-| DB bağlantı havuzu / disk / CPU | Havuz > %80, disk > %80                       | Yönetilen servis metrikleri              |
-| Redis bellek / bağlantı         | > %80                                         | Yönetilen servis metrikleri              |
-| Sertifika bitişi                | < 21 gün                                      | Kenar                                    |
+| Alarm                           | Eşik (öneri)                                  | Kaynak                                                                                                        |
+| ------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| API hazır değil                 | `/v1/health/ready` 2 dk boyunca 503           | Yük dengeleyici sağlık denetimi                                                                               |
+| 5xx oranı                       | > %2 (5 dk)                                   | HTTP span/metrik                                                                                              |
+| p95 gecikme                     | Arama > 3 sn, diğer > 1 sn (10 dk)            | HTTP span                                                                                                     |
+| Sağlayıcı devre kesici açık     | Herhangi bir sağlayıcı `OPEN` > 5 dk          | `/v1/admin/providers`, `provider.*` span                                                                      |
+| Outbox birikmesi                | `PENDING` en eski > 5 dk veya > 500 satır     | DB sorgusu / `fm.outbox.*` metrik                                                                             |
+| Dead-letter                     | Yeni `DEAD` outbox olayı (anında)             | `fm.outbox.processed{outcome=dead}`                                                                           |
+| Manuel inceleme                 | `REQUIRES_MANUAL_REVIEW` > 0, 30 dk çözülmedi | Backoffice kuyruğu                                                                                            |
+| Mutabakat uyuşmazlığı           | Günlük raporda `HIGH` uyuşmazlık              | İşçide günlük iş (`RECONCILIATION_CRON`, audit `RECONCILIATION_ALERT`, metrik `fm.reconciliation.mismatches`) |
+| Webhook imza reddi              | > 10/5 dk                                     | `fm.webhook.events{result=rejected}`                                                                          |
+| Giriş/MFA başarısızlığı         | Hesap başına > 10/10 dk, toplam ani artış     | Denetim kaydı (`MFA_FAILED`, giriş)                                                                           |
+| Yetki reddi (admin)             | `ADMIN_ACCESS_DENIED` ani artış               | Denetim kaydı                                                                                                 |
+| DB bağlantı havuzu / disk / CPU | Havuz > %80, disk > %80                       | Yönetilen servis metrikleri                                                                                   |
+| Redis bellek / bağlantı         | > %80                                         | Yönetilen servis metrikleri                                                                                   |
+| Sertifika bitişi                | < 21 gün                                      | Kenar                                                                                                         |
 
 Nöbet: alarm → nöbetçi (destek saatleri ve dışı ayrı tanımlanacak). Olay sonrası inceleme şablonu açılacak.
 
@@ -173,3 +173,14 @@ Teknik:
 Onay:
 
 - [ ] **Uğur onayı**: `PROVIDER_MODE`/`PAYMENT_MODE` kapısının açılması ve üretim dağıtımı (tarih, sürüm, onaylayan)
+
+## 3a. PII anahtar rotasyonu — kör indeks yeniden hesaplama
+
+1. Yeni anahtarı `PII_ENCRYPTION_KEY` + artırılmış `PII_KEY_VERSION` olarak, eskisini
+   `PII_ENCRYPTION_KEY_PREVIOUS` + `PII_KEY_VERSION_PREVIOUS` olarak dağıt (API + işçi). Bu sürede backoffice
+   e-posta araması her iki anahtarın özetiyle yapılır.
+2. `pnpm --filter @firsatmeydani/api pii:reindex [--batch 500] [--max-batches N]` çalıştır. Partili,
+   kaldığı yerden devam eder (yalnız `contact_email_hash_version` güncel olmayan satırlar), idempotent;
+   rezervasyon sürümünü artırmaz. Yarıda kalırsa yeniden çalıştır.
+3. Çıktı `çözülemeyen=0` ve "Tamamlandı" demeden önceki anahtarı kaldırma (çıkış kodu 2 = çözülemeyen satır var).
+4. PII alanlarının yeni anahtarla yeniden şifrelenmesi ayrı iştir (Aşama 7).
