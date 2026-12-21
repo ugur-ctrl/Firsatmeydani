@@ -11,8 +11,8 @@ import {
 } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
 import { tr } from '@/i18n/tr';
-import { MIN_TOUCH, colors, radius, spacing } from '@/theme/tokens';
-import { Chip, Row, T } from './ui';
+import { colors, MIN_TOUCH, radius, spacing, themedStyles } from '@/theme/tokens';
+import { Chip, focusRing, Row, T } from './ui';
 
 /** Seçim alanı: değeri gösterir, dokununca altında seçenekleri açar. */
 export function SelectField({
@@ -39,7 +39,7 @@ export function SelectField({
         accessibilityHint={open ? tr.search.selectClose : tr.search.selectOpen}
         accessibilityState={{ expanded: open }}
         onPress={onToggle}
-        style={s.select}
+        style={(st) => [s.select, focusRing(st)]}
         testID={testID}
       >
         <T style={{ flex: 1 }}>{valueText}</T>
@@ -72,7 +72,7 @@ export function OptionList<V extends string>({
             accessibilityState={{ checked: selected, selected }}
             accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
             onPress={() => onSelect(o.value)}
-            style={[s.option, selected && s.optionSelected]}
+            style={(st) => [s.option, selected && s.optionSelected, focusRing(st, true)]}
             testID={`${testIDPrefix}-${o.value}`}
           >
             <T variant="bodyStrong" color={selected ? colors.primaryPressed : colors.ink}>
@@ -126,7 +126,7 @@ export function Calendar({
           accessibilityLabel={tr.time.prevMonth}
           disabled={monthKey <= min.slice(0, 7)}
           onPress={() => move(-1)}
-          style={[s.navBtn, monthKey <= min.slice(0, 7) && { opacity: 0.4 }]}
+          style={(st) => [s.navBtn, monthKey <= min.slice(0, 7) && { opacity: 0.4 }, focusRing(st)]}
         >
           <T variant="heading" color={colors.primary}>
             ‹
@@ -140,7 +140,7 @@ export function Calendar({
           accessibilityLabel={tr.time.nextMonth}
           disabled={monthKey >= max.slice(0, 7)}
           onPress={() => move(1)}
-          style={[s.navBtn, monthKey >= max.slice(0, 7) && { opacity: 0.4 }]}
+          style={(st) => [s.navBtn, monthKey >= max.slice(0, 7) && { opacity: 0.4 }, focusRing(st)]}
         >
           <T variant="heading" color={colors.primary}>
             ›
@@ -168,7 +168,13 @@ export function Calendar({
               accessibilityState={{ disabled, selected }}
               disabled={disabled}
               onPress={() => onSelect(d)}
-              style={[s.cell, s.day, selected && s.daySelected, inRange && s.dayInRange]}
+              style={(st) => [
+                s.cell,
+                s.day,
+                selected && s.daySelected,
+                inRange && s.dayInRange,
+                focusRing(st, true),
+              ]}
               testID={`${testIDPrefix}-${d}`}
             >
               <T
@@ -215,42 +221,44 @@ export function QuickDateChips({
   );
 }
 
-const s = StyleSheet.create({
-  select: {
-    minHeight: MIN_TOUCH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
-    gap: spacing.sm,
-  },
-  panel: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    padding: spacing.sm,
-  },
-  option: {
-    minHeight: MIN_TOUCH,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
-  },
-  optionSelected: { backgroundColor: colors.primarySoft },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: {
-    width: `${100 / 7}%`,
-    minHeight: MIN_TOUCH,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  day: { borderRadius: radius.sm },
-  daySelected: { backgroundColor: colors.primary },
-  dayInRange: { backgroundColor: colors.primarySoft },
-  navBtn: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
-});
+const s = themedStyles(() =>
+  StyleSheet.create({
+    select: {
+      minHeight: MIN_TOUCH,
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.surface,
+      gap: spacing.sm,
+    },
+    panel: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      backgroundColor: colors.surface,
+      padding: spacing.sm,
+    },
+    option: {
+      minHeight: MIN_TOUCH,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.sm,
+    },
+    optionSelected: { backgroundColor: colors.primarySoft },
+    grid: { flexDirection: 'row', flexWrap: 'wrap' },
+    cell: {
+      width: `${100 / 7}%`,
+      minHeight: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    day: { borderRadius: radius.sm },
+    daySelected: { backgroundColor: colors.primary },
+    dayInRange: { backgroundColor: colors.primarySoft },
+    navBtn: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  }),
+);

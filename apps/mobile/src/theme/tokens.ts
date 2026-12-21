@@ -16,7 +16,7 @@
  *   krem zeminde (background) en düşük metin oranı 5.2 (brand) · yumuşak zeminlerde ≥5.2 ·
  *   warningText/warningSoft 7.7 · mockText/mockSoft 7.9 · inputBorder 4.7 (UI bileşeni ≥3:1).
  */
-export const colors = {
+export const colorsLight = {
   background: '#FBF7F2',
   surface: '#FFFFFF',
   surfaceAlt: '#F4EDE4',
@@ -40,7 +40,71 @@ export const colors = {
   mockSoft: '#EFEAE3',
   mockText: '#4A4540',
   focus: '#006E73',
+  /** Mandalina (FG-22): yalnız dekor/dolgu; metin rengi olarak kullanılmaz, üstünde metin `accentInk`. */
+  accent: '#FF8A3D',
+  accentInk: '#1F2430',
 } as const;
+
+export type ColorToken = keyof typeof colorsLight;
+export type Palette = Record<ColorToken, string>;
+
+/** Koyu tema (FG-09, GORSEL_DIL.md §2). Dolu düğme metni koyu: inkInverse = #14161C. */
+export const colorsDark: Palette = {
+  background: '#14161C',
+  surface: '#1C1F27',
+  surfaceAlt: '#262A33',
+  ink: '#EDE9E3',
+  inkMuted: '#B3ADA5',
+  inkInverse: '#14161C',
+  border: '#353A45',
+  inputBorder: '#857D74',
+  brand: '#E07A5F',
+  primary: '#5FC4C4',
+  primaryPressed: '#8FD8D6',
+  primarySoft: '#123638',
+  deal: '#9CC76E',
+  dealSoft: '#22311A',
+  warningSoft: '#3A2C0B',
+  warningText: '#F5CF7A',
+  danger: '#FF8FB0',
+  dangerSoft: '#3D1424',
+  success: '#9CC76E',
+  successSoft: '#22311A',
+  mockSoft: '#2A2D35',
+  mockText: '#CFC9C1',
+  focus: '#5FC4C4',
+  accent: '#FF8A3D',
+  accentInk: '#1F2430',
+};
+
+export type ColorScheme = 'light' | 'dark';
+let scheme: ColorScheme = 'light';
+const palettes: Record<ColorScheme, Palette> = { light: colorsLight, dark: colorsDark };
+
+/**
+ * Etkin tema. Kök düzen (app/_layout.tsx) sistem ayarını (`useColorScheme`) buraya yazar ve ağacı tema
+ * değişiminde yeniden kurar; bileşenler `colors.x` okumaya devam eder (tek kaynak, ek kanca gerekmez).
+ */
+export function setColorScheme(next: ColorScheme): void {
+  scheme = next;
+}
+export function getColorScheme(): ColorScheme {
+  return scheme;
+}
+
+/** Etkin temanın renkleri (okuma anında çözülür). */
+export const colors = {} as Palette;
+for (const key of Object.keys(colorsLight) as ColorToken[]) {
+  Object.defineProperty(colors, key, { enumerable: true, get: () => palettes[scheme][key] });
+}
+
+/** Renk içeren StyleSheet'ler için: her tema için bir kez üretilir, okuma anında etkin tema seçilir. */
+export function themedStyles<S extends object>(factory: () => S): S {
+  const cache: Partial<Record<ColorScheme, S>> = {};
+  return new Proxy({} as S, {
+    get: (_t, prop) => (cache[scheme] ??= factory())[prop as keyof S],
+  });
+}
 
 export const spacing = {
   xxs: 2,
@@ -54,18 +118,32 @@ export const spacing = {
 
 export const radius = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
 
+/**
+ * Yazı tipi aileleri (FG-21; GORSEL_DIL.md §8.3) — aile adları TEK YERDE. Başlık Outfit, arayüz Inter (OFL 1.1).
+ * Yüklenen adlar app/_layout.tsx'teki `useFonts` anahtarlarıyla aynıdır. Yazı tipi değişirse yalnız burası ve
+ * yükleme listesi değişir.
+ */
+export const fonts = {
+  heading600: 'Outfit_600SemiBold',
+  heading700: 'Outfit_700Bold',
+  body400: 'Inter_400Regular',
+  body600: 'Inter_600SemiBold',
+  body700: 'Inter_700Bold',
+} as const;
+
 /** Yazı boyutları; dinamik yazı boyutu (allowFontScaling) açık kalır, sabit yükseklik kullanılmaz. */
+// fontWeight verilmez: ağırlık aile adında (Android'de özel ailede fontWeight yedek yazı tipine düşürür).
 export const typography = {
-  display: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const },
-  title: { fontSize: 20, lineHeight: 26, fontWeight: '700' as const },
-  heading: { fontSize: 17, lineHeight: 23, fontWeight: '600' as const },
-  body: { fontSize: 15, lineHeight: 21, fontWeight: '400' as const },
-  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600' as const },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
+  display: { fontSize: 26, lineHeight: 32, fontFamily: fonts.heading700 },
+  title: { fontSize: 20, lineHeight: 26, fontFamily: fonts.heading700 },
+  heading: { fontSize: 17, lineHeight: 23, fontFamily: fonts.heading600 },
+  body: { fontSize: 15, lineHeight: 21, fontFamily: fonts.body400 },
+  bodyStrong: { fontSize: 15, lineHeight: 21, fontFamily: fonts.body600 },
+  small: { fontSize: 13, lineHeight: 18, fontFamily: fonts.body400 },
   price: {
     fontSize: 22,
     lineHeight: 28,
-    fontWeight: '700' as const,
+    fontFamily: fonts.body700,
     // FG-12: tutarlarda sabit genişlikli rakam (fiyat değişti kartlarında hizalı)
     fontVariant: ['tabular-nums' as const],
   },

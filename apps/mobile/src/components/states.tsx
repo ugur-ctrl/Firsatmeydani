@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { tr } from '@/i18n/tr';
+import { useReducedMotion } from '@/lib/useReducedMotion';
 import { toUserError } from '@/lib/errors';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, radius, spacing, themedStyles } from '@/theme/tokens';
 import { Button, Card, Notice, T } from './ui';
 
 function Bar({ width, height = 14 }: { width: `${number}%`; height?: number }) {
@@ -18,7 +19,13 @@ export function SkeletonList({
   label?: string;
 }) {
   const opacity = useRef(new Animated.Value(0.5)).current;
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
+    // FG-11: hareketi azalt açıksa nabız yok, iskelet sabit kalır.
+    if (reduceMotion) {
+      opacity.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: false }),
@@ -27,7 +34,7 @@ export function SkeletonList({
     );
     loop.start();
     return () => loop.stop();
-  }, [opacity]);
+  }, [opacity, reduceMotion]);
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label} testID="yukleniyor">
       <T variant="small" color={colors.inkMuted} style={{ marginBottom: spacing.sm }}>
@@ -133,7 +140,9 @@ export function OfflineBanner() {
   );
 }
 
-const s = StyleSheet.create({
-  bar: { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm },
-  offline: { backgroundColor: colors.ink, padding: spacing.md },
-});
+const s = themedStyles(() =>
+  StyleSheet.create({
+    bar: { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm },
+    offline: { backgroundColor: colors.ink, padding: spacing.md },
+  }),
+);

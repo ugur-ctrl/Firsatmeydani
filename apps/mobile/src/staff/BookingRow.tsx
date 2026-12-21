@@ -1,7 +1,7 @@
 import type { AdminBooking } from '@firsatmeydani/api-client';
 import { useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
-import { Card, Row, T } from '@/components/ui';
+import { Card, focusRing, Row, T } from '@/components/ui';
 import { tr } from '@/i18n/tr';
 import { formatInstantTR, formatMoney } from '@/lib/format';
 import { colors } from '@/theme/tokens';
@@ -15,6 +15,7 @@ export function BookingRow({ booking: b, extra }: { booking: AdminBooking; extra
       accessibilityRole="link"
       accessibilityLabel={`${b.summary}, ${tr.bookingStatus.labels[b.status]}`}
       onPress={() => router.push(`/personel/rezervasyonlar/${b.id}`)}
+      style={(st) => focusRing(st)}
       testID={`personel-rezervasyon-${b.id}`}
     >
       <Card>

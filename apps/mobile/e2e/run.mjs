@@ -10,7 +10,8 @@
 // `EXPO_PUBLIC_API_URL=<aynı adres> pnpm build` ile üretilip `pnpm serve:web` ile sunuluyor
 // (E2E_WEB_URL, varsayılan http://localhost:8091).
 //
-// Çıktı: docs/ekran-goruntuleri/[live-]{320,masaustu}-NN-*.png (deviceScaleFactor 2)
+// Çıktı: docs/ekran-goruntuleri/[live-]{320,masaustu}-NN-*.png (deviceScaleFactor 2); mock kipte ayrıca koyu
+// tema 320 px (koyu-320-NN-*.png, FG-09). Hata anı: e2e/sonuclar/ (git dışı; CI'da artifact).
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,7 +63,7 @@ async function pickDate() {
   return addDaysIso(start, 7);
 }
 
-async function run(width, label, date) {
+async function run(width, label, date, colorScheme = 'light') {
   const browser = await chromium.launch({
     executablePath: process.env.E2E_CHROMIUM || undefined,
   });
@@ -71,6 +72,7 @@ async function run(width, label, date) {
     deviceScaleFactor: 2,
     locale: 'tr-TR',
     timezoneId: 'Europe/Istanbul',
+    colorScheme,
   });
   // Mock senaryo: fiyat iki kez değişir (PRICE_CHANGED + PRICE_CHANGED_AGAIN), durum adımları hızlı.
   await context.addInitScript(() => {
@@ -274,8 +276,16 @@ async function run(width, label, date) {
     } else {
       // 5) Fiyat değişti → onay → bir kez daha değişti → yeni tutarla tekrar onay
       await byId('fiyat-degisti').waitFor({ timeout: 15000 });
-      const firstNew = await byId('yeni-toplam').innerText();
       await shot('fiyat-degisti');
+      // FG-13: "Şimdi onaylama" → durumda iki eylem (incele / başka teklif) ve onay için son an.
+      await byId('vazgec').click();
+      await byId('rezervasyon-durumu').waitFor();
+      await byId('baska-teklif-sec').waitFor();
+      await byId('fiyat-onay-son-an').waitFor();
+      await shot('fiyat-onay-bekliyor');
+      await byId('fiyati-incele').click();
+      await byId('fiyat-degisti').waitFor();
+      const firstNew = await byId('yeni-toplam').innerText();
       await byId('fiyati-onayla').click();
       await byId('fiyat-yeniden-degisti').waitFor();
       const secondNew = await byId('yeni-toplam').innerText();
@@ -322,6 +332,9 @@ async function run(width, label, date) {
     await page.goto(`${WEB}/hesap`);
     await page.waitForLoadState('networkidle');
     await shot('hesap');
+    await byId('lisanslar-baglanti').click();
+    await byId('lisanslar').waitFor();
+    await shot('lisanslar');
   } catch (err) {
     // Hata anının görüntüsü ve sayfa metni (git dışı: e2e/sonuclar/)
     const dir = path.resolve(here, 'sonuclar');
@@ -341,11 +354,14 @@ async function run(width, label, date) {
 await mkdir(OUT, { recursive: true });
 const date = await pickDate();
 console.log(`E2E (${MODE}): IST→AYT ${date}`);
-for (const [w, label] of [
-  [320, '320'],
-  [1280, 'masaustu'],
-]) {
-  const { shots, priceChanges } = await run(w, label, date);
+const runs = [
+  [320, '320', 'light'],
+  [1280, 'masaustu', 'light'],
+];
+// Koyu tema (FG-09): mock kipte 320 px'de aynı akış bir kez daha.
+if (!LIVE && process.env.E2E_DARK !== '0') runs.push([320, 'koyu-320', 'dark']);
+for (const [w, label, scheme] of runs) {
+  const { shots, priceChanges } = await run(w, label, date, scheme);
   console.log(
     `✓ ${MODE} ${label} (${w}px): akış tamam, ${shots} ekran görüntüsü` +
       (LIVE ? `, fiyat değişimi onayı: ${priceChanges}` : ''),

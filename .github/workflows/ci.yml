@@ -64,6 +64,90 @@ jobs:
         run: pnpm --filter @firsatmeydani/api db:migrate
       - run: pnpm test:integration
 
+  e2e-web:
+    name: Mobil e2e (web dışa aktarımı, mock akış)
+    runs-on: ubuntu-latest
+    needs: quality
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: firsat, POSTGRES_PASSWORD: ci_only, POSTGRES_DB: firsatmeydani }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U firsat" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    # Sağlayıcılar mock, ödeme sandbox. Anahtarlar her koşuda rastgele üretilir (aşağıda); depoda sır yok.
+    env:
+      NODE_ENV: development
+      API_PORT: 3100
+      PUBLIC_BASE_URL: http://localhost:3100
+      CORS_ORIGINS: http://localhost:8091
+      DATABASE_URL: postgresql://firsat:ci_only@localhost:5432/firsatmeydani
+      REDIS_URL: redis://localhost:6379
+      PROVIDER_MODE: mock
+      PAYMENT_MODE: sandbox
+      MOCK_PROVIDER_PROFILE: realistic
+      PII_KEY_VERSION: 1
+      PAYMENT_RETURN_URL_ALLOWLIST: http://localhost:8091/
+      OUTBOX_TRANSPORT: bullmq
+      RUN_WORKERS_IN_API: 'true'
+      QUEUE_PREFIX: fm
+      LOG_LEVEL: warn
+      EXPO_PUBLIC_API_URL: http://localhost:3100/v1
+      EXPO_PUBLIC_BOOKING_API: mock
+      E2E_SHOTS: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (Playwright, mobil paketin sürümüyle)
+        working-directory: apps/mobile
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Koşuya özel geçici anahtarlar
+        run: |
+          jwt=$(openssl rand -hex 32); pii=$(openssl rand -base64 32); hook=$(openssl rand -hex 32)
+          echo "::add-mask::$jwt"; echo "::add-mask::$pii"; echo "::add-mask::$hook"
+          {
+            echo "JWT_SECRET=$jwt"
+            echo "PII_ENCRYPTION_KEY=$pii"
+            echo "SANDBOX_WEBHOOK_SECRET=$hook"
+          } >> "$GITHUB_ENV"
+      - name: API derleme ve migration
+        run: |
+          pnpm --filter @firsatmeydani/api build
+          pnpm --filter @firsatmeydani/api db:migrate
+      - name: Web dışa aktarımı (rezervasyon/ödeme mock katman)
+        run: pnpm --filter @firsatmeydani/mobile build
+      - name: API ve web sunucusunu başlat
+        run: |
+          mkdir -p apps/mobile/e2e/sonuclar
+          (cd apps/api && nohup node dist/main.js > ../mobile/e2e/sonuclar/api.log 2>&1 &)
+          (cd apps/mobile && nohup node scripts/serve-web.mjs > e2e/sonuclar/web.log 2>&1 &)
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/v1/health || true)
+            web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8091/ || true)
+            if [ "$code" != "000" ] && [ "$web" = "200" ]; then echo "hazır (api $code, web $web)"; exit 0; fi
+            sleep 1
+          done
+          echo "API veya web sunucusu açılmadı"; tail -50 apps/mobile/e2e/sonuclar/api.log; exit 1
+      - name: Uçtan uca akış (320 px, masaüstü, koyu tema)
+        run: pnpm --filter @firsatmeydani/mobile e2e
+      - name: Hata anı ekran görüntüsü ve günlükler
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobil-e2e-hata
+          path: apps/mobile/e2e/sonuclar/
+          retention-days: 7
+          if-no-files-found: ignore
+
   docker:
     name: API Docker imajı (yalnız derleme, push yok)
     runs-on: ubuntu-latest

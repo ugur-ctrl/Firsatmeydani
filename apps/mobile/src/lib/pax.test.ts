@@ -1,5 +1,6 @@
 import {
   ageOn,
+  maskTrDate,
   isValidTcKimlik,
   normalizePhone,
   parseTrDate,
@@ -105,5 +106,23 @@ describe('yardımcılar', () => {
   it('GG.AA.YYYY → YYYY-MM-DD', () => {
     expect(parseTrDate('5.1.1990')).toBe('1990-01-05');
     expect(parseTrDate('15.01.1990')).toBe('1990-01-15');
+  });
+});
+
+describe('maskTrDate (FG-14)', () => {
+  it('yalnız rakam yazılınca noktalar eklenir', () => {
+    expect(maskTrDate('05031990')).toBe('05.03.1990');
+    expect(maskTrDate('0503')).toBe('05.03');
+    expect(maskTrDate('05')).toBe('05');
+    expect(maskTrDate('050319901')).toBe('05.03.1990');
+  });
+  it('doğru yerdeki nokta korunur, silme engellenmez', () => {
+    expect(maskTrDate('05.')).toBe('05.');
+    expect(maskTrDate('05.03.19')).toBe('05.03.19');
+    expect(maskTrDate('05.0')).toBe('05.0');
+  });
+  it('serbest biçim ("5.3.1990") olduğu gibi kalır', () => {
+    expect(maskTrDate('5.3.1990')).toBe('5.3.1990');
+    expect(maskTrDate('5/3/1990a')).toBe('5/3/1990');
   });
 });

@@ -12,28 +12,28 @@ Genel kurallar: Yeni metin gerekiyorsa anahtar önce `tr.ts`'e eklenir (içerik 
 ekleyebilir, değeri rehbere uymalı). Renk ve ölçü yalnız `tokens.ts`'ten alınır. Şema değişikliği gerekiyorsa istek
 orkestratöre gider.
 
-| #     | Öncelik | Konu                                                  | Bulgu  | Şema?    |
-| ----- | ------- | ----------------------------------------------------- | ------ | -------- |
-| FG-01 | P1      | Durum mesajını canlı bölge yap                        | UX-01  | Hayır    |
-| FG-02 | P1      | Form hata özeti: üstte, duyurulan, odaklı             | UX-02  | Hayır    |
-| FG-03 | P1      | Web `<html lang="tr">`                                | UX-03  | Hayır    |
-| FG-04 | P1      | Fırsat kartında sağlayıcı adı ve mock bayrağı         | UX-04  | **Evet** |
-| FG-05 | P2      | Para biçimi "1.234.567,00 TL" — tamamlandı            | UX-09  | Hayır    |
-| FG-06 | P2      | Sekme ikonlarını tek ikon setine geçir                | UX-07  | Hayır    |
-| FG-07 | P2      | 320 px arama ekranını sıkılaştır                      | UX-08  | Hayır    |
-| FG-08 | P2      | Web klavye odak göstergesi                            | UX-12  | Hayır    |
-| FG-10 | P2      | Tarih biçimi (gün adı başta / aralıkta yok)           | UX-10  | Hayır    |
-| FG-11 | P2      | Hareket azaltma                                       | UX-11  | Hayır    |
-| FG-13 | P2      | Fiyat onayı reddi ve teyit süresi dolması sonrası yol | UX-05  | Belki    |
-| FG-14 | P2      | Doğum tarihi alanı                                    | UX-13  | Hayır    |
-| FG-09 | P3      | Koyu tema                                             | —      | Hayır    |
-| FG-12 | P3      | Tutarlarda sabit genişlikli rakam                     | —      | Hayır    |
-| FG-15 | P3      | Durum ekranı bildirimlerini birleştir                 | UX-14  | Hayır    |
-| FG-16 | P3      | Fırsat kartı sadeleştirme                             | UX-15  | Hayır    |
-| FG-17 | P3      | "Aktarmasız" sayaç doğrulaması                        | UX-16  | Hayır    |
-| FG-18 | P3      | Sandbox sonuç açıklamalarını düğmeye bağla            | UX-17  | Hayır    |
-| FG-19 | P3      | Katalog dışı/testle kilitli metinleri rehbere uydur   | UX-21  | Hayır    |
-| FG-20 | P3      | İptal talebinde tahmini iadeyi önceden göster         | Akış B | **Evet** |
+| #     | Öncelik | Konu                                                                    | Bulgu  | Şema?    |
+| ----- | ------- | ----------------------------------------------------------------------- | ------ | -------- |
+| FG-01 | P1      | Durum mesajını canlı bölge yap — tamamlandı (5b)                        | UX-01  | Hayır    |
+| FG-02 | P1      | Form hata özeti: üstte, duyurulan, odaklı — tamamlandı (6b)             | UX-02  | Hayır    |
+| FG-03 | P1      | Web `<html lang="tr">` — tamamlandı (5b)                                | UX-03  | Hayır    |
+| FG-04 | P1      | Fırsat kartında sağlayıcı adı ve mock bayrağı                           | UX-04  | **Evet** |
+| FG-05 | P2      | Para biçimi "1.234.567,00 TL" — tamamlandı                              | UX-09  | Hayır    |
+| FG-06 | P2      | Sekme ikonlarını tek ikon setine geçir — tamamlandı (6b)                | UX-07  | Hayır    |
+| FG-07 | P2      | 320 px arama ekranını sıkılaştır — tamamlandı (6b)                      | UX-08  | Hayır    |
+| FG-08 | P2      | Web klavye odak göstergesi — tamamlandı (6b)                            | UX-12  | Hayır    |
+| FG-10 | P2      | Tarih biçimi (gün adı başta / aralıkta yok) — tamamlandı (6b)           | UX-10  | Hayır    |
+| FG-11 | P2      | Hareket azaltma — tamamlandı (6b)                                       | UX-11  | Hayır    |
+| FG-13 | P2      | Fiyat onayı reddi ve teyit süresi dolması sonrası yol — tamamlandı (6b) | UX-05  | Belki    |
+| FG-14 | P2      | Doğum tarihi alanı — tamamlandı (6b)                                    | UX-13  | Hayır    |
+| FG-09 | P3      | Koyu tema — tamamlandı (6b)                                             | —      | Hayır    |
+| FG-12 | P3      | Tutarlarda sabit genişlikli rakam — tamamlandı (5b)                     | —      | Hayır    |
+| FG-15 | P3      | Durum ekranı bildirimlerini birleştir — tamamlandı (6b)                 | UX-14  | Hayır    |
+| FG-16 | P3      | Fırsat kartı sadeleştirme — tamamlandı (6b)                             | UX-15  | Hayır    |
+| FG-17 | P3      | "Aktarmasız" sayaç doğrulaması — tamamlandı (6b)                        | UX-16  | Hayır    |
+| FG-18 | P3      | Sandbox sonuç açıklamalarını düğmeye bağla — tamamlandı (5b)            | UX-17  | Hayır    |
+| FG-19 | P3      | Katalog dışı/testle kilitli metinleri rehbere uydur — tamamlandı (5b)   | UX-21  | Hayır    |
+| FG-20 | P3      | İptal talebinde tahmini iadeyi önceden göster — tamamlandı (5b)         | Akış B | **Evet** |
 
 ---
 
@@ -198,6 +198,10 @@ Kaynak ve gözlem sayısı açmadan görünüyor.
 masaustu-03'te "Aktarmasız" seçiliyken 17/17. Mock veride aktarmalı uçuş olan bir güzergâhla elle doğrula. Hata
 varsa `src/features/filters/filters.ts`. Kabul: aktarmalı uçuş içeren aramada sayı azalıyor.
 
+**Sonuç (6b):** Filtre doğru. IST→AYT mock verisinde yalnız aktarmasız uçuş var (17/17 bu yüzden). ADB→TZX
+(6 sonucun 6'sı aktarmalı) aramasında "Aktarmasız" seçilince sayı 0/6 oluyor; birim testi `filters.test.ts` karışık listeyi
+doğruluyor.
+
 ### FG-18 — Sandbox sonuç açıklamaları
 
 `app/odeme/sandbox/[sessionId].tsx`: açıklamayı düğmenin `accessibilityHint`'i yap (görünür metin kalsın). Kabul:
@@ -224,7 +228,7 @@ inceleme sonrası").
 Renk değerleri `tokens.ts`'e işlendi. Bileşenlerde tek değişiklik: marka işareti `colors.primary` yerine
 `colors.brand` kullanıyor (`src/components/brand.tsx`). Ayrıntı: `GORSEL_DIL.md` §8.
 
-### FG-21 — Marka yazı tipleri (P2)
+### FG-21 — Marka yazı tipleri (P2) — tamamlandı (6b)
 
 - **Dosya:** `apps/mobile/package.json`, `app/_layout.tsx`, `src/theme/tokens.ts` (`typography` → `fontFamily`),
   uygulama içi "Lisanslar" sayfası.
@@ -235,7 +239,7 @@ Renk değerleri `tokens.ts`'e işlendi. Bileşenlerde tek değişiklik: marka i�
 - **Kabul:** iOS, Android ve web'de başlıklar Outfit, gövde Inter. Türkçe karakterler (İ ı ğ ş ç ö ü) doğru çiziliyor
   (ekran görüntüsü). `allowFontScaling` ve `MAX_FONT_SCALE` korunuyor. Web ilk yükleme boyutu artışı not edildi.
 
-### FG-22 — Mandalina vurgu ve bilet koçanı motifi (P3, tasarımcı sonrası)
+### FG-22 — Mandalina vurgu ve bilet koçanı motifi (P3, tasarımcı sonrası) — tamamlandı (6b)
 
 - **Yapılacak:** Tasarımcı çizimi geldiğinde `accent: '#FF8A3D'` token'ını ekle. Teklif kartında yolculuk ile toplam
   fiyat arasına delikli ayırıcı ekle (dekoratif, `accessibilityElementsHidden`). Mandalina metin rengi olarak

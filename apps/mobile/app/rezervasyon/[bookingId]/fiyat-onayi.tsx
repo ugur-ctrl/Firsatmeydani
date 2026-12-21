@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { bookingApi } from '@/api/booking';
 import { PriceChangeConfirm } from '@/components/booking';
 import { ErrorState, SkeletonList } from '@/components/states';
-import { Button, Notice, Screen } from '@/components/ui';
+import { Button, Notice, Screen, T } from '@/components/ui';
 import { useBooking } from '@/features/booking/useBooking';
 import { tr } from '@/i18n/tr';
+import { formatInstantTR } from '@/lib/format';
 
 export default function PriceChangeScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
@@ -79,6 +80,11 @@ export default function PriceChangeScreen() {
         onAccept={() => accept.mutate(shownTotal())}
         onDecline={() => router.replace(`/rezervasyon/${bookingId}`)}
       />
+      {b.priceChange.expiresAt ? (
+        <T variant="small" testID="fiyat-onay-son-an">
+          {tr.priceChange.deadline(formatInstantTR(b.priceChange.expiresAt))}
+        </T>
+      ) : null}
       {otherError ? <ErrorState error={otherError} /> : null}
     </Screen>
   );

@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,8 +9,10 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
+  type ScrollViewInstance,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,13 +21,30 @@ import {
   MAX_FONT_SCALE,
   MIN_TOUCH,
   colors,
+  fonts,
   radius,
   spacing,
+  themedStyles,
   typography,
 } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
 
 type Variant = keyof typeof typography;
+
+/**
+ * FG-08: web klavye odak göstergesi. react-native-web Pressable durumunda `focused` verir; 2 px `focus` rengi
+ * çerçeve + 2 px boşluk. `inset` taşan içeriği kırpan kaplarda (Segmented) çerçeveyi içe alır.
+ */
+export function focusRing(state: { pressed: boolean }, inset = false): ViewStyle | null {
+  const focused = (state as { focused?: boolean }).focused;
+  if (Platform.OS !== 'web' || !focused) return null;
+  return {
+    outlineStyle: 'solid',
+    outlineWidth: 2,
+    outlineColor: colors.focus,
+    outlineOffset: inset ? -3 : 2,
+  } as ViewStyle;
+}
 
 /** Tipografi token'lı metin; dinamik yazı boyutu açık (üst sınır MAX_FONT_SCALE). */
 export function T({
@@ -46,16 +66,20 @@ export function Screen({
   children,
   scroll = true,
   testID,
+  scrollRef,
 }: {
   children: ReactNode;
   scroll?: boolean;
   testID?: string;
+  /** Formun hata özetine/bölümlerine kaydırmak için (FG-02). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
   const inner = <View style={styles.content}>{children}</View>;
   return (
     <SafeAreaView style={styles.screen} edges={['bottom', 'left', 'right']} testID={testID}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           accessibilityRole="none"
@@ -112,10 +136,13 @@ export function Button({
   accessibilityHint,
   testID,
   style,
+  expanded,
 }: {
   label: string;
   onPress?: () => void;
   kind?: ButtonKind;
+  /** Aç/kapa düğmeleri için (accessibilityState.expanded). */
+  expanded?: boolean;
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
@@ -129,18 +156,22 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading, expanded }}
+      aria-expanded={expanded}
       disabled={isDisabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.button,
-        kind === 'primary' && { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
+        kind === 'primary' && {
+          backgroundColor: state.pressed ? colors.primaryPressed : colors.primary,
+        },
         kind === 'danger' && { backgroundColor: colors.danger },
         kind === 'secondary' && styles.buttonSecondary,
         kind === 'ghost' && styles.buttonGhost,
         isDisabled && styles.buttonDisabled,
         style,
+        focusRing(state),
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : null}
@@ -171,7 +202,7 @@ export function Chip({
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       testID={testID}
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={(state) => [styles.chip, selected && styles.chipSelected, focusRing(state)]}
     >
       <T variant="small" color={selected ? colors.inkInverse : colors.ink} style={styles.chipText}>
         {selected ? `✓ ${label}` : label}
@@ -203,7 +234,11 @@ export function Segmented<V extends string>({
             accessibilityState={{ selected, checked: selected }}
             accessibilityLabel={o.label}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, selected && styles.segmentSelected]}
+            style={(state) => [
+              styles.segment,
+              selected && styles.segmentSelected,
+              focusRing(state, true),
+            ]}
             testID={`segment-${o.value}`}
           >
             <T variant="bodyStrong" color={selected ? colors.inkInverse : colors.primary}>
@@ -221,8 +256,16 @@ export function TextField({
   error,
   hint,
   testID,
+  inputRef,
   ...input
-}: TextInputProps & { label: string; error?: string; hint?: string; testID?: string }) {
+}: TextInputProps & {
+  label: string;
+  error?: string;
+  hint?: string;
+  testID?: string;
+  /** Hata özetinden ilk hatalı alana odak için (FG-02). */
+  inputRef?: Ref<TextInputInstance>;
+}) {
   return (
     <View style={styles.field}>
       <T variant="bodyStrong" nativeID={testID ? `${testID}-label` : undefined}>
@@ -241,10 +284,17 @@ export function TextField({
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         style={[styles.input, !!error && styles.inputError]}
         testID={testID}
+        ref={inputRef}
         {...input}
       />
       {error ? (
-        <T variant="small" color={colors.danger} accessibilityLiveRegion="polite" role="alert">
+        // FG-02: alan hataları kibarca duyurulur; toplu "alert" yalnız formun hata özetinde.
+        <T
+          variant="small"
+          color={colors.danger}
+          accessibilityLiveRegion="polite"
+          aria-live="polite"
+        >
           {error}
         </T>
       ) : null}
@@ -285,7 +335,7 @@ export function Stepper({
         accessibilityState={{ disabled: value <= min }}
         disabled={value <= min}
         onPress={() => onChange(value - 1)}
-        style={[styles.stepBtn, value <= min && styles.buttonDisabled]}
+        style={(state) => [styles.stepBtn, value <= min && styles.buttonDisabled, focusRing(state)]}
         testID={testID ? `${testID}-azalt` : undefined}
       >
         <T variant="title" color={colors.primary}>
@@ -306,7 +356,7 @@ export function Stepper({
         accessibilityState={{ disabled: value >= max }}
         disabled={value >= max}
         onPress={() => onChange(value + 1)}
-        style={[styles.stepBtn, value >= max && styles.buttonDisabled]}
+        style={(state) => [styles.stepBtn, value >= max && styles.buttonDisabled, focusRing(state)]}
         testID={testID ? `${testID}-artir` : undefined}
       >
         <T variant="title" color={colors.primary}>
@@ -386,112 +436,164 @@ export function Notice({
   );
 }
 
+const STUB_DASHES = Array.from({ length: 48 }, (_, i) => i);
+
+/**
+ * Bilet koçanı ayırıcısı (FG-22, GORSEL_DIL §8): kartın iki kenarında yarım daire çentik, arada mandalina
+ * kesik çizgi. Yalnız dekor: ekran okuyucudan gizli, metin rengi olarak mandalina kullanılmaz.
+ */
+export function TicketStub() {
+  return (
+    <View
+      style={styles.stub}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      testID="bilet-kocani"
+    >
+      <View style={[styles.stubNotch, styles.stubNotchLeft]} />
+      <View style={styles.stubLine}>
+        {STUB_DASHES.map((i) => (
+          <View key={i} style={styles.stubDash} />
+        ))}
+      </View>
+      <View style={[styles.stubNotch, styles.stubNotchRight]} />
+    </View>
+  );
+}
+
 export function Divider() {
   return <View style={styles.divider} accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
-export const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  scroll: { flexGrow: 1, paddingBottom: spacing.xxl },
-  content: {
-    width: '100%',
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignSelf: 'center',
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  wrap: { flexWrap: 'wrap' },
-  flex: { flex: 1, minWidth: 0 },
-  button: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  buttonLabel: { textAlign: 'center', flexShrink: 1 },
-  buttonSecondary: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-  },
-  buttonGhost: { backgroundColor: 'transparent' },
-  buttonDisabled: { opacity: 0.45 },
-  chip: {
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-  },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontWeight: '600' },
-  segmented: {
-    flexDirection: 'row',
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    overflow: 'hidden',
-  },
-  segment: {
-    flex: 1,
-    minHeight: MIN_TOUCH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surface,
-  },
-  segmentSelected: { backgroundColor: colors.primary },
-  field: { gap: spacing.xs },
-  input: {
-    minHeight: MIN_TOUCH,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-  },
-  inputError: { borderColor: colors.danger, borderWidth: 2 },
-  stepper: { minHeight: MIN_TOUCH },
-  stepBtn: {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: { minWidth: 28, textAlign: 'center' },
-  badge: {
-    alignSelf: 'flex-start',
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-  },
-  badgeText: { fontWeight: '600' },
-  notice: {
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderLeftWidth: 4,
-    gap: spacing.xs,
-  },
-  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
-});
+export const styles = themedStyles(() =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    scroll: { flexGrow: 1, paddingBottom: spacing.xxl },
+    content: {
+      width: '100%',
+      maxWidth: CONTENT_MAX_WIDTH,
+      alignSelf: 'center',
+      padding: spacing.lg,
+      gap: spacing.md,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: spacing.sm,
+    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    stub: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: 16,
+      // Kartın iç boşluğu + kenarlık kadar dışarı taşar; çentikler kart kenarına oturur.
+      marginHorizontal: -(spacing.lg + 1),
+    },
+    stubNotch: {
+      width: 9,
+      height: 16,
+      backgroundColor: colors.background,
+      borderColor: colors.border,
+      borderWidth: 1,
+    },
+    stubNotchLeft: { borderTopRightRadius: 8, borderBottomRightRadius: 8, borderLeftWidth: 0 },
+    stubNotchRight: { borderTopLeftRadius: 8, borderBottomLeftRadius: 8, borderRightWidth: 0 },
+    stubLine: {
+      flex: 1,
+      flexDirection: 'row',
+      overflow: 'hidden',
+      gap: 4,
+      marginHorizontal: spacing.xs,
+    },
+    stubDash: { width: 6, height: 2, borderRadius: 1, backgroundColor: colors.accent },
+    wrap: { flexWrap: 'wrap' },
+    flex: { flex: 1, minWidth: 0 },
+    button: {
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    buttonLabel: { textAlign: 'center', flexShrink: 1 },
+    buttonSecondary: {
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+    },
+    buttonGhost: { backgroundColor: 'transparent' },
+    buttonDisabled: { opacity: 0.45 },
+    chip: {
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      backgroundColor: colors.surface,
+      justifyContent: 'center',
+    },
+    chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+    chipText: { fontFamily: fonts.body600 },
+    segmented: {
+      flexDirection: 'row',
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      overflow: 'hidden',
+    },
+    segment: {
+      flex: 1,
+      minHeight: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+      backgroundColor: colors.surface,
+    },
+    segmentSelected: { backgroundColor: colors.primary },
+    field: { gap: spacing.xs },
+    input: {
+      minHeight: MIN_TOUCH,
+      borderWidth: 1,
+      borderColor: colors.inputBorder,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      backgroundColor: colors.surface,
+      color: colors.ink,
+      fontSize: typography.body.fontSize,
+    },
+    inputError: { borderColor: colors.danger, borderWidth: 2 },
+    stepper: { minHeight: MIN_TOUCH },
+    stepBtn: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      borderRadius: radius.pill,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepValue: { minWidth: 28, textAlign: 'center' },
+    badge: {
+      alignSelf: 'flex-start',
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xxs,
+    },
+    badgeText: { fontFamily: fonts.body600 },
+    notice: {
+      borderRadius: radius.md,
+      padding: spacing.md,
+      borderLeftWidth: 4,
+      gap: spacing.xs,
+    },
+    divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  }),
+);

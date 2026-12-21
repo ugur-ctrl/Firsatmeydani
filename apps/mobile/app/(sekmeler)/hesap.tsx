@@ -112,6 +112,12 @@ export default function AccountScreen() {
         testID="personel-girisi-baglanti"
         onPress={() => router.push('/personel')}
       />
+      <Button
+        kind="ghost"
+        label={tr.account.licenses}
+        testID="lisanslar-baglanti"
+        onPress={() => router.push('/hesap/lisanslar')}
+      />
     </Screen>
   );
 }

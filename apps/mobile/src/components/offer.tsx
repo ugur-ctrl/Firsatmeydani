@@ -5,11 +5,18 @@ import type {
   PriceView,
   ProviderRef,
 } from '@firsatmeydani/api-client';
+import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 import { tr } from '@/i18n/tr';
-import { formatDay, formatInstantTR, formatMoney, formatVerifiedAgo } from '@/lib/format';
+import {
+  formatDay,
+  formatDayRange,
+  formatInstantTR,
+  formatMoney,
+  formatVerifiedAgo,
+} from '@/lib/format';
 import { colors, spacing } from '@/theme/tokens';
-import { Badge, Row, T } from './ui';
+import { Badge, Button, Row, T } from './ui';
 
 /**
  * Fiyat kartı: toplam (vergi ve zorunlu ücretler dahil) + kırılım.
@@ -93,7 +100,7 @@ export function PriceBreakdown({
                 formatMoney(price.providerPrice.total),
                 price.fx.from,
                 price.fx.rate,
-                formatDay(price.fx.asOf),
+                formatDay(price.fx.asOf, { weekday: false }),
               )}
             </T>
           ) : null}
@@ -105,6 +112,28 @@ export function PriceBreakdown({
 
 function referenceUnitText(ref: DealReference): string {
   return ref.unit === 'ADULT_FARE' ? tr.deal.unitAdult : tr.deal.unitNightly;
+}
+
+/** "Referans nasıl hesaplandı?" açılır bölümü (FG-16); kısa referans satırı her zaman görünür kalır. */
+function ReferenceDetails({ testID, children }: { testID: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <Button
+        kind="ghost"
+        label={tr.deal.howReference}
+        expanded={open}
+        onPress={() => setOpen((v) => !v)}
+        testID={`${testID}-referans-ac`}
+        style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+      />
+      {open ? (
+        <T variant="small" color={colors.inkMuted} testID={`${testID}-kaynak`}>
+          {children}
+        </T>
+      ) : null}
+    </View>
+  );
 }
 
 /**
@@ -145,27 +174,24 @@ export function DealBadge({
           )}
         </T>
       ) : null}
-      {compact ? (
-        <T variant="small" color={colors.inkMuted}>
-          {tr.deal.referenceShort(
-            formatMoney(ref.displayPrice),
-            ref.observationCount,
-            formatDay(ref.windowStart, { short: true }),
-            formatDay(ref.windowEnd, { short: true }),
-          )}
-        </T>
-      ) : (
-        <T variant="small" color={colors.inkMuted} testID={`${testID}-kaynak`}>
+      <T variant="small" color={colors.inkMuted} testID={`${testID}-referans`}>
+        {tr.deal.referenceShort(
+          formatMoney(ref.displayPrice),
+          ref.observationCount,
+          formatDayRange(ref.windowStart, ref.windowEnd, { short: true }),
+        )}
+      </T>
+      {compact ? null : (
+        <ReferenceDetails testID={testID}>
           {tr.deal.referenceLong(
             formatMoney(ref.displayPrice),
             referenceUnitText(ref),
             ref.observationCount,
             ref.distinctDays,
-            formatDay(ref.windowStart),
-            formatDay(ref.windowEnd),
+            formatDayRange(ref.windowStart, ref.windowEnd),
             formatInstantTR(ref.lastObservedAt),
           )}
-        </T>
+        </ReferenceDetails>
       )}
     </View>
   );

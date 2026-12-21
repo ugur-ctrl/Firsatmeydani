@@ -8,7 +8,7 @@ import { flightParams, hotelParams } from '@/features/search/params';
 import { FlightSearchForm, HotelSearchForm } from '@/features/search/SearchForms';
 import { tr } from '@/i18n/tr';
 import { todayTR } from '@/lib/dates';
-import { formatDay } from '@/lib/format';
+import { formatDay, formatDayRange } from '@/lib/format';
 import { useRecentSearches } from '@/state/hooks';
 import { recentSearchKey, type RecentSearch } from '@/state/storage';
 import { colors, spacing } from '@/theme/tokens';
@@ -19,7 +19,7 @@ function describe(r: RecentSearch): string {
     return `${cityOf(r.origin)} → ${cityOf(r.destination)} · ${formatDay(r.date, { short: true })} · ${tr.common.passengers(pax)}`;
   }
   const guests = r.adults + r.childAges.length;
-  return `${tr.search.recentHotel(cityOf(r.region))} · ${formatDay(r.checkIn, { short: true })} – ${formatDay(r.checkOut, { short: true })} · ${tr.common.people(guests)}`;
+  return `${tr.search.recentHotel(cityOf(r.region))} · ${formatDayRange(r.checkIn, r.checkOut, { short: true })} · ${tr.common.people(guests)}`;
 }
 
 export default function SearchScreen() {

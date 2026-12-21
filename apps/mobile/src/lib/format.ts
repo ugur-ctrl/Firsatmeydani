@@ -59,19 +59,6 @@ export function localHour(local: string): number {
   return m ? Number(m[4]) : 0;
 }
 
-const dateFmt = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  weekday: 'short',
-  timeZone: 'UTC',
-});
-const dateFmtShort = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'short',
-  weekday: 'short',
-  timeZone: 'UTC',
-});
 const dateTimeFmt = new Intl.DateTimeFormat('tr-TR', {
   day: 'numeric',
   month: 'short',
@@ -81,12 +68,75 @@ const dateTimeFmt = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'UTC',
 });
 
-/** Takvim günü (YYYY-MM-DD) veya `*Local` alanı → "15 Oca 2027 Cum". */
-export function formatDay(dayOrLocal: string, opts: { short?: boolean } = {}): string {
+const MONTHS_SHORT = [
+  'Oca',
+  'Şub',
+  'Mar',
+  'Nis',
+  'May',
+  'Haz',
+  'Tem',
+  'Ağu',
+  'Eyl',
+  'Eki',
+  'Kas',
+  'Ara',
+];
+
+interface DayParts {
+  y: number;
+  m: number;
+  d: number;
+  /** 0 = Pazartesi … 6 = Pazar */
+  wd: number;
+}
+
+function dayParts(dayOrLocal: string): DayParts | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dayOrLocal);
-  if (!m) return dayOrLocal;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return (opts.short ? dateFmtShort : dateFmt).format(d);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const wd = (new Date(Date.UTC(y, mo - 1, d)).getUTCDay() + 6) % 7;
+  return { y, m: mo, d, wd };
+}
+
+export interface DayFormatOptions {
+  /** Yıl yazılmaz ("Cmt, 26 Ara"). */
+  short?: boolean;
+  /** Gün adı başta (varsayılan). Aralık ve zaman damgalarında `false`. */
+  weekday?: boolean;
+}
+
+function joinDay(p: DayParts, opts: DayFormatOptions): string {
+  const core = `${p.d} ${MONTHS_SHORT[p.m - 1]}${opts.short ? '' : ` ${p.y}`}`;
+  return opts.weekday === false ? core : `${tr.time.weekdaysShort[p.wd]}, ${core}`;
+}
+
+/**
+ * Takvim günü (YYYY-MM-DD) veya `*Local` alanı → "Cum, 15 Oca 2027" (FG-10). Ay ve gün adları sabit tablodan
+ * gelir; Hermes'teki Intl verisine bağlı değildir.
+ */
+export function formatDay(dayOrLocal: string, opts: DayFormatOptions = {}): string {
+  const p = dayParts(dayOrLocal);
+  return p ? joinDay(p, opts) : dayOrLocal;
+}
+
+/**
+ * İki gün arası (FG-10). Gün adı varsayılan olarak yazılmaz; aynı yıl içinde yıl yalnız sonda:
+ * "19 Kas – 19 Ara 2026", yıllar farklıysa "28 Ara 2026 – 3 Oca 2027".
+ */
+export function formatDayRange(
+  from: string,
+  to: string,
+  opts: { weekday?: boolean; short?: boolean } = {},
+): string {
+  const a = dayParts(from);
+  const b = dayParts(to);
+  if (!a || !b) return `${from} – ${to}`;
+  const weekday = opts.weekday ?? false;
+  const sameYear = a.y === b.y;
+  return `${joinDay(a, { weekday, short: sameYear || opts.short })} – ${joinDay(b, { weekday, short: opts.short })}`;
 }
 
 /** UTC an → Türkiye saatiyle "18 Ara 2026 14:05". */
