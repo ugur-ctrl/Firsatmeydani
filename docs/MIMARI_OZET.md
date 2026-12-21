@@ -62,6 +62,7 @@ firsatmeydani/
 
 **Uğur kararları (21.12.2026):**
 
+- **Logo:** Logo v2 · 3 "Kesişim" (turkuaz kare + safran daire; `docs/tasarim/logo-v2/kesisim`). Uygulamaya çalışma logosu olarak işlendi. Not: iki örtüşen şekil Mastercard'ı çağrıştırabilir; tescilde ayırt edicilik en zayıf konsept bu, TÜRKPATENT taraması özellikle gerekli.
 - **Marka:** A (Meydan) + C (Bilet) birleşimi. Ad tescili için TÜRKPATENT taraması (sınıf 35 ve 39) ve profesyonel tasarımcı çizimi kesinleşmeden önce gerekli. Öneriler: https://claude.ai/artifact/8Fa6nP6wvCKeDhu2jKT7z6
 - **Para biçimi:** "1.234.567,00 TL" (binlik nokta, ondalık virgül, her zaman iki ondalık, "TL" sonda).
 - **Fırsat etiketi:** "Son 30 günün referans fiyatından X TL düşük" ifadesi kalır; yüzde indirim yazılmaz.

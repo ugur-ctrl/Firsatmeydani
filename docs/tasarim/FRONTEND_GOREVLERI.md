@@ -246,7 +246,7 @@ Renk değerleri `tokens.ts`'e işlendi. Bileşenlerde tek değişiklik: marka i�
   kullanılmaz; dolgu üstünde metin `#1F2430`.
 - **Kabul:** Mandalina yalnız dekor ve dolgu olarak kullanılıyor. Kart 320 px'de uzamıyor. Kontrast testi geçiyor.
 
-### FG-23 — Logo SVG'si (P3, tasarımcı sonrası)
+### FG-23 — Logo SVG'si (P3, tasarımcı sonrası) — çalışma logosu işlendi (Kesişim, 21.12.2026); tasarımcı çizimi bekliyor
 
 `src/components/brand.tsx` içindeki "F" yer tutucusunu tasarımcının SVG amblemi ve kelime markasıyla değiştir
 (`react-native-svg`). Uygulama simgesi ve favicon (`app.json`) güncellenir. Kabul: 16, 32, 180 ve 1024 px boyutlarında

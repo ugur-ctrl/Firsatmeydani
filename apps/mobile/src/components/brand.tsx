@@ -2,45 +2,80 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { bookingApiMode } from '@/api/booking';
 import { tr } from '@/i18n/tr';
-import { colors, fonts, radius, spacing } from '@/theme/tokens';
+import { colors, fonts, spacing } from '@/theme/tokens';
 import { focusRing, Notice, Row, T } from './ui';
 
 /** Bu genişliğin altında üst çubuktaki ad yeterli; ekran içi marka bloğu gösterilmez (FG-07). */
 export const BRAND_BLOCK_MIN_WIDTH = 600;
 
-/** Marka "Meydan + Bilet" yer tutucusu: kiremit harf işareti + metin. Logo tasarımcı çizimiyle gelecek (docs/tasarim/GORSEL_DIL.md). */
-export function Brand() {
-  const { width } = useWindowDimensions();
-  if (width < BRAND_BLOCK_MIN_WIDTH) return null;
+/**
+ * "Kesişim" amblemi (Uğur kararı 21.12.2026; docs/tasarim/logo-v2/kesisim). Kare meydan, daire yolculuk;
+ * kesişim fırsat. SVG paketi eklemeden View'larla çizilir: kare `overflow: hidden` içinde dairenin
+ * kopyasını koyu renkle keser. Ölçüler 100'lük ızgaradan ölçeklenir (amblem.svg ile aynı geometri).
+ */
+export function LogoMark({ size = 40 }: { size?: number }) {
+  const u = size / 100;
+  const sq = { x: 16 * u, y: 33 * u, s: 46 * u };
+  const ci = { cx: 64 * u, cy: 41 * u, r: 24 * u };
+  const circle = (left: number, top: number, color: string) => ({
+    position: 'absolute' as const,
+    left,
+    top,
+    width: ci.r * 2,
+    height: ci.r * 2,
+    borderRadius: ci.r,
+    backgroundColor: color,
+  });
+  return (
+    <View
+      style={{ width: size, height: size }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={circle(ci.cx - ci.r, ci.cy - ci.r, colors.brandSun)} />
+      <View
+        style={{
+          position: 'absolute',
+          left: sq.x,
+          top: sq.y,
+          width: sq.s,
+          height: sq.s,
+          borderRadius: 7 * u,
+          backgroundColor: colors.brand,
+          overflow: 'hidden',
+        }}
+      >
+        <View style={circle(ci.cx - ci.r - sq.x, ci.cy - ci.r - sq.y, colors.brandOverlap)} />
+      </View>
+    </View>
+  );
+}
+
+/** Üst çubuk: küçük amblem + kelime markası (ekran okuyucu için ad tek parça okunur). */
+export function HeaderBrand() {
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={`${tr.brand.name}. ${tr.brand.tagline}`}
+      accessibilityLabel={tr.tabs.searchHeader}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
     >
-      <Row>
-        <View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: radius.md,
-            backgroundColor: colors.brand,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <T variant="title" color={colors.inkInverse}>
-            {tr.brand.mark}
-          </T>
-        </View>
-        <View style={{ flex: 1, gap: spacing.xxs }}>
-          <T variant="title">{tr.brand.name}</T>
-          <T variant="small" color={colors.inkMuted}>
-            {tr.brand.tagline}
-          </T>
-        </View>
-      </Row>
+      <LogoMark size={30} />
+      <T variant="heading" style={{ fontFamily: fonts.heading700, letterSpacing: -0.2 }}>
+        {tr.brand.wordmark}
+      </T>
     </View>
+  );
+}
+
+/** Geniş ekranda slogan satırı; logo ve ad üst çubukta (HeaderBrand) olduğu için tekrarlanmaz. */
+export function Brand() {
+  const { width } = useWindowDimensions();
+  if (width < BRAND_BLOCK_MIN_WIDTH) return null;
+  return (
+    <T variant="heading" color={colors.inkMuted}>
+      {tr.brand.tagline}
+    </T>
   );
 }
 

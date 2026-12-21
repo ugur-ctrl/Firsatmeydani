@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { MIN_TOUCH, colors, fonts } from '@/theme/tokens';
 import { tr } from '@/i18n/tr';
+import { HeaderBrand } from '@/components/brand';
 
 type FeatherName = ComponentProps<typeof Feather>['name'];
 
@@ -37,7 +38,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: tr.tabs.search,
-          headerTitle: tr.tabs.searchHeader,
+          headerTitle: () => <HeaderBrand />,
           tabBarIcon: icon('search'),
         }}
       />

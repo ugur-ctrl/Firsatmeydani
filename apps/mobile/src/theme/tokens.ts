@@ -5,15 +5,16 @@
  * docs/tasarim/GORSEL_DIL.md "Marka: Meydan + Bilet". Kesinleşmeden önce tescil taraması ve tasarımcı
  * çizimi gerekiyor; değerler o aşamada ince ayar görebilir. Rakip sitelerin renk/logo/metinleri kullanılmaz.
  *
- *   brand   = Kiremit #B5432C — yalnız marka işareti/logo alanı (eylem rengi DEĞİL; hata kırmızısıyla karışmasın).
+ *   brand   = Logo "Kesişim" (Uğur kararı 21.12.2026, docs/tasarim/logo-v2): turkuaz kare #006E73, safran daire
+ *             brandSun #F2C14E, kesişim brandOverlap #0B3F42. Yalnız logo alanında kullanılır.
  *   primary = Ege turkuazı, arayüz tonu #006E73 (marka değeri #007C80) — düğme, bağlantı, seçim, odak.
  *   deal    = Zeytin yaprağı #3D6B21 — yalnız "doğrulanmış fırsat" ve kesin sonuç (success).
  *   danger  = Ahududu #A8174F — kiremitten ayrışan hata rengi. warning = kehribar (mandalinadan ayrı).
  *   Mandalina (#FF8A3D) vurgu rengi yalnız dekoratif; henüz token değil (bkz. GORSEL_DIL.md).
  *
  * Kontrast (WCAG 2.1 AA; src/theme/tokens.test.ts ile doğrulanır), beyaz zeminde: ink 15.5 · inkMuted 7.3 ·
- *   primary 6.0 · deal 6.3 · danger 7.2 · brand 5.5 (beyaz metin bu renklerin üstünde de aynı oran) ·
- *   krem zeminde (background) en düşük metin oranı 5.2 (brand) · yumuşak zeminlerde ≥5.2 ·
+ *   primary 6.0 · deal 6.3 · danger 7.2 · brand 6.0 (beyaz metin bu renklerin üstünde de aynı oran) ·
+ *   krem zeminde (background) en düşük metin oranı 5.6 · yumuşak zeminlerde ≥5.2 ·
  *   warningText/warningSoft 7.7 · mockText/mockSoft 7.9 · inputBorder 4.7 (UI bileşeni ≥3:1).
  */
 export const colorsLight = {
@@ -25,7 +26,9 @@ export const colorsLight = {
   inkInverse: '#FFFFFF',
   border: '#E6DCCF',
   inputBorder: '#7C7269',
-  brand: '#B5432C',
+  brand: '#006E73',
+  brandSun: '#F2C14E',
+  brandOverlap: '#0B3F42',
   primary: '#006E73',
   primaryPressed: '#00555A',
   primarySoft: '#E1F1F0',
@@ -58,7 +61,9 @@ export const colorsDark: Palette = {
   inkInverse: '#14161C',
   border: '#353A45',
   inputBorder: '#857D74',
-  brand: '#E07A5F',
+  brand: '#3FB3B3',
+  brandSun: '#F2C14E',
+  brandOverlap: '#0B3F42',
   primary: '#5FC4C4',
   primaryPressed: '#8FD8D6',
   primarySoft: '#123638',

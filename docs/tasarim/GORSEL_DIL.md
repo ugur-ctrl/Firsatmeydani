@@ -321,7 +321,9 @@ değil.
    bir brief olarak verilebilir.
 5. **Yazı tipi lisans kaydı:** OFL metinlerinin uygulamaya eklenmesi (FG-21).
 
-## 9. Logo v2 (öneri, karar bekliyor)
+## 9. Logo v2 (karar: 3 · Kesişim, Uğur 21.12.2026)
+
+Seçilen yön **Kesişim**. Uygulamada `LogoMark` / `HeaderBrand` (`apps/mobile/src/components/brand.tsx`), renkler `brand` #006E73, `brandSun` #F2C14E, `brandOverlap` #0B3F42; simge, Android uyarlanabilir simge ve favicon `apps/mobile/assets/images/`. Son çizim ve TÜRKPATENT taraması (özellikle iki örtüşen şeklin ayırt ediciliği) kesinleşmeden önce gerekli.
 
 Kiremit bilet ve halka taslakları reddedildikten sonra sıfırdan üç yön hazırlandı. Önizleme
 `docs/tasarim/logo-v2/index.html` dosyasında (ekran görüntüsü: `onizleme-masaustu.png`). SVG'ler

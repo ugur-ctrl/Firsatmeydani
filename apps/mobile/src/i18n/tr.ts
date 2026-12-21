@@ -16,7 +16,8 @@ export const tr = {
   brand: {
     name: 'Fırsatmeydanı',
     tagline: 'Fırsatlar tek meydanda. Yola şeffaf çıkın.',
-    mark: 'F',
+    /** Kelime markası küçük harfle yazılır (logo v2 · Kesişim). */
+    wordmark: 'fırsatmeydanı',
   },
 
   common: {
