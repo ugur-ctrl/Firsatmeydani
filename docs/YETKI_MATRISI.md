@@ -42,6 +42,8 @@ Her ret `ADMIN_ACCESS_DENIED`, her çağrı `ADMIN_API_CALL` olarak denetim kayd
 | `GET /admin/providers`                            | Sağlayıcı/devre kesici durumu |    ✓    |     ✓      |           |   ✓    |
 | `GET /admin/reconciliation`                       | Mutabakat raporu              |         |            |     ✓     |   ✓    |
 | `GET /admin/audit-events`                         | Denetim kaydı (yalnız okuma)  |         |            |           |   ✓    |
+| `GET /admin/staff/{userId}/sessions`              | Personel oturumları           |         |            |           |   ✓    |
+| `POST /admin/staff/{userId}/sessions/revoke`      | Personel oturumu kapatma      |         |            |           |   ✓    |
 
 ## Kişisel veri görünürlüğü
 
@@ -65,3 +67,6 @@ pnpm --filter @firsatmeydani/api staff:create --email destek1@example.test --rol
 
 Yalnız ayrılmış test alan adları (`example.com/.org/.net`, `*.test`, `*.example`, `*.invalid`) kabul edilir; betik
 `NODE_ENV=production`'da çalışmaz. Üretimde personel hesabı açma ve kapatma süreci `RUNBOOK_DAGITIM.md`'dedir.
+
+Kendi oturumları (`GET /me/sessions`, `DELETE /me/sessions/{id}`, `POST /me/sessions/revoke-others`) her oturum
+sahibine açıktır (müşteri dahil); parola sıfırlama uçları kimlik gerektirmez.

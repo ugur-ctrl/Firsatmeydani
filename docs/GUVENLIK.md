@@ -63,10 +63,10 @@ Aşama 1'de giderilen bulgu: `zod` < 4.6.6 yüksek önem dereceli açık (GHSA-m
 | Madde                                         | Durum   | Not                                                                                                |
 | --------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
 | V2.1.1 parola ≥ 12 karakter                   | Kısmi   | ≥ 10 (Uğur kararı, ASVS önerisi 12); bkz. Aşama 5 bölümü                                           |
-| V2.1.7 sızmış parola denetimi                 | Açık    | HIBP benzeri kontrol yok (dış servis gerektirir)                                                   |
+| V2.1.7 sızmış parola denetimi                 | Kısmi   | Aşama 6a: çevrimdışı yaygın parola listesi + kalıplar (`common-passwords.ts`); dış servis yok      |
 | V2.2.1 kaba kuvvet koruması                   | Var     | IP + e-posta başına hız sınırı                                                                     |
 | V2.4.1 güçlü parola özeti                     | Var     | argon2id                                                                                           |
-| V2.5.x hesap kurtarma                         | Açık    | Parola sıfırlama akışı yok (Aşama 5)                                                               |
+| V2.5.x hesap kurtarma                         | Var     | Aşama 6a: tek kullanımlık, 30 dk, özetli jeton; tüm oturumlar kapanır (e-posta mock)               |
 | V3.5.1/3.5.3 jeton iptali, imzalı jeton       | Var     | Yenileme rotasyonu + aile iptali; JWT imza/alg denetimi; çıkışta yenileme iptali                   |
 | V4.1.1/4.1.3 sunucu tarafı yetki, en az yetki | Var     | Global `AuthGuard` + `RolesGuard`; varsayılan rol `CUSTOMER`                                       |
 | V4.2.1 IDOR                                   | Var     | Sahiplik denetimi, `404`; e2e testi                                                                |
@@ -114,13 +114,13 @@ Seviye 1'de kalan maddeler ve Seviye 2'nin MFA/oturum maddeleri:
 | Madde                                        | Durum | Not                                                                                                            |
 | -------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------- |
 | V2.1.1 parola ≥ 12 karakter                  | Kısmi | Uğur kararı: alt sınır 10 (ASVS önerisi 12). Değer `PASSWORD_MIN_LENGTH` ile tek yerden yönetilir              |
-| V2.1.7 sızmış parola denetimi                | Açık  | Dış servis (k-anonim HIBP) gerektirir; karar bekliyor                                                          |
-| V2.5.x hesap kurtarma (müşteri)              | Açık  | Parola sıfırlama gerçek e-posta gönderimi gerektirir; e-posta sağlayıcısı seçilmedi                            |
+| V2.1.7 sızmış parola denetimi                | Kısmi | Çevrimdışı liste (kayıt, sıfırlama, personel CLI); tam sızıntı veritabanı/dış servis kararı Uğur'da            |
+| V2.5.x hesap kurtarma (müşteri)              | Var   | Aşama 6a; e-posta yalnız mock bildirim (gerçek gönderim sağlayıcı seçimine bağlı)                              |
 | V2.7/2.8 (L2) tek kullanımlık doğrulayıcılar | Var   | TOTP; zaman penceresi ±1 adım; tekrar kullanım engeli; hız sınırı                                              |
 | V2.8.4/2.8.5 (L2) TOTP tekrar kullanımı      | Var   | Son kabul edilen adım DB'de; aynı kod ikinci kez 401 (e2e testi)                                               |
 | V2.5.6/2.8.x (L2) kurtarma kodları           | Var   | Özetlenmiş, tek kullanımlık, yenilenebilir; kullanımı denetlenir                                               |
 | V3.3.1/3.3.2 (L2) oturum sonlandırma         | Var   | Çıkışta yenileme iptali; MFA etkinleştirmede tüm oturumlar iptal; devre dışı hesap jetonu anında 401           |
-| V3.3.4 (L2) etkin oturumları görme/kapatma   | Açık  | Personel için oturum listesi ekranı yok (Aşama 5b arayüzüyle değerlendirilecek)                                |
+| V3.3.4 (L2) etkin oturumları görme/kapatma   | Var   | Aşama 6a API: `/me/sessions`, ADMIN `/admin/staff/{id}/sessions`; arayüz Aşama 7                               |
 | V3.7.1 (L2) hassas işlemde yeniden doğrulama | Kısmi | Admin uçları MFA'lı oturum ister; işlem başına adım yükseltme yok. Personel yenileme ömrü 12 saat              |
 | V4.1.5/4.3.1 (L2) yönetim arayüzü MFA        | Var   | Tüm `/v1/admin` uçları MFA'lı personel oturumu ister                                                           |
 | V4.2.2 (L2) CSRF                             | Var   | Taşıyıcı jeton (çerez yok)                                                                                     |
@@ -159,3 +159,23 @@ Bilinen sınırlar:
   FULL görünümde "görüntüleme denetim kaydına yazıldı" uyarısı.
 - **Bulgu (düzeltildi):** `refund.status` VARCHAR(16) personel iadesinin `AWAITING_APPROVAL` (17) durumunu
   alamıyordu; PostgreSQL'de iade talebi 500 dönüyordu. Migration `20261220090000_iade_durum_uzunlugu` (VARCHAR(24)).
+
+## Aşama 6a — hesap güvenliği
+
+- **Parola sıfırlama** (`/v1/auth/password-reset/request|confirm`): istek her durumda 202 (hesap varlığı
+  sızdırılmaz). Jeton 32 bayt rastgele, veritabanında yalnız SHA-256 özeti; 30 dk geçerli (DB CHECK: en fazla
+  1 saat), tek kullanımlık (koşullu güncelleme), yeni istek öncekini geçersiz kılar. Bağlantı outbox yükünde
+  şifreli, URL parçasında (`#token=`) taşınır; e-posta gönderilmez (`mock: true` bildirim). Başarılı sıfırlama
+  tüm yenileme jetonlarını iptal eder ve "parolanız değişti" bildirimi kaydeder; personelde MFA zorunluluğu
+  sürer. Hız sınırı: istek IP başına 10/15 dk + e-posta başına 3/15 dk; onay IP başına 10/15 dk + jeton başına
+  5/15 dk. Bilinen kalıntı: kayıtlı/kayıtsız e-posta yanıt süresi farkı birkaç ms (DB yazımı); e-posta
+  gönderimi zaten işçide.
+- **Yaygın parola reddi** (ASVS V2.1.7, çevrimdışı): kayıt, sıfırlama ve personel CLI aynı kuralı kullanır
+  (422 `VALIDATION_ERROR`). Liste küçük ve depodadır; HIBP vb. dış servis kullanılmaz.
+- **Oturumlar** (ASVS V3.3.4): oturum = yenileme jetonu ailesi; erişim jetonu `sid` taşır. Personel uçları
+  kapatılan oturumun jetonunu hemen reddeder (401 `SESSION_REVOKED`, `ADMIN_ACCESS_DENIED` denetimi).
+  ADMIN başka personelin oturumlarını gerekçeyle kapatabilir (`STAFF_SESSIONS_REVOKED`). MFA doğrulaması
+  MFA'sız oturumu MFA'lı yeni aileyle değiştirir.
+- **Metrikler commit sonrası:** `Repo.afterCommit` kancaları yalnız başarılı transaction'dan sonra çalışır
+  (geri alınan/yeniden denenen transaction sayılmaz).
+- Parola alt sınırı 10 karakter kalır (Uğur kararı, ASVS önerisi 12).
