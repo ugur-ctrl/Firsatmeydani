@@ -320,3 +320,18 @@ değil.
    belgedeki kontrast tablosu yeniden hesaplanır), küçük boy sürümleri, marka kullanım kılavuzu. Bu belgedeki taslak
    bir brief olarak verilebilir.
 5. **Yazı tipi lisans kaydı:** OFL metinlerinin uygulamaya eklenmesi (FG-21).
+
+## 9. Logo v2 (öneri, karar bekliyor)
+
+Kiremit bilet ve halka taslakları reddedildikten sonra sıfırdan üç yön hazırlandı. Önizleme
+`docs/tasarim/logo-v2/index.html` dosyasında (ekran görüntüsü: `onizleme-masaustu.png`). SVG'ler
+`logo-v2/<konsept>/amblem.svg` ve `yatay-kilit.svg` adlarıyla duruyor. Kelime markası Outfit (OFL 1.1) ile dizildi ve
+yollara çevrildi.
+
+1. **Yol (önerilen):** "fırsat" ince, "meydanı" kalın turkuaz. "y" kuyruğu düz bir yola dönüşüyor ve safran bir varış
+   noktasında bitiyor. Simge: "f", yol ve nokta.
+2. **Revak:** Bağlı "fm" monogramı. m'nin kemerleri meydanın revakları; ilk kemerde nane renkli bir kapı var.
+3. **Kesişim:** Turkuaz kare (meydan) ile safran daire (yolculuk) örtüşüyor; kesişim alanı fırsat ve şeffaflığı anlatıyor.
+
+Üçü de uygulamanın turkuazı `#006E73` ile uyumlu; token değişikliği gerekmiyor. Seçilen yön tasarımcı çizimi ve
+TÜRKPATENT taramasından sonra uygulamaya alınacak (FG-23).
