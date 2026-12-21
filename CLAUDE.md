@@ -20,7 +20,7 @@ Türkiye merkezli uçak + otel rezervasyon platformunun MVP'si. Kaynak dokümanl
 
 ## Doğrulama
 
-Agent işi önce kendi dalında GitHub CI'dan geçer (`asama-*/**`, `tasarim/**` dallarında da çalışır), CI yeşilse `main`'e birleştirilir. Yerelde yalnız gitleaks çalıştırılır; kontroller tekrar edilmez (Uğur kararı 21.12.2026). Tasarım ve hukuk agent'ları Sonnet ile çalışır (token tasarrufu).
+Agent işi önce kendi dalında GitHub CI'dan geçer (`asama-*/**`, `tasarim/**` dallarında da çalışır), CI yeşilse `main`'e birleştirilir. Yerelde yalnız gitleaks çalıştırılır; kontroller tekrar edilmez (Uğur kararı 21.12.2026). Tasarım ve hukuk agent'ları Sonnet ile çalışır (token tasarrufu). Ekran görüntüsü ve video yalnız Uğur isteyince üretilir; e2e testleri `E2E_SHOTS=0` ile çalışır.
 
 ## Durum panosu
 

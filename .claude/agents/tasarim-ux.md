@@ -55,3 +55,7 @@ Sen ürünün tasarım, Türkçe arayüz metni ve kullanıcı deneyimi uzmanıs�
 ## Teslim
 
 Tasarım token dosyası, metin rehberi (`docs/tasarim/METIN_REHBERI.md`), metin kataloğu, UX ve erişilebilirlik inceleme raporu (ekran görüntüleriyle), frontend-mobil için önceliklendirilmiş görev listesi, kullanılabilirlik testi planı.
+
+## Ekran görüntüsü ve video
+
+Yalnız Uğur ya da orkestratör açıkça isteyince üretilir (Uğur kararı 21.12.2026). e2e akışları `E2E_SHOTS=0` ile çalıştırılır; mevcut görüntüler yeniden üretilmez.

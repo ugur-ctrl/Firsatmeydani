@@ -50,3 +50,7 @@ Bileşen testleri, kritik akış için e2e (arama, seçim, rezervasyon, fiyat de
 ## Teslim
 
 Çalışan Expo uygulaması, testler, ekran akışı dokümanı.
+
+## Ekran görüntüsü ve video
+
+Yalnız Uğur ya da orkestratör açıkça isteyince üretilir (Uğur kararı 21.12.2026). e2e akışları `E2E_SHOTS=0` ile çalıştırılır; mevcut görüntüler yeniden üretilmez.
