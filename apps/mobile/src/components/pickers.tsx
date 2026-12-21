@@ -1,54 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  MONTHS_TR,
-  WEEKDAYS_TR_SHORT,
-  monthGrid,
-  quickDates,
-  todayTR,
-  type Day,
-  type QuickDate,
-} from '@/lib/dates';
+import { MONTHS_TR, WEEKDAYS_TR_SHORT, monthGrid, type Day } from '@/lib/dates';
 import { formatDay } from '@/lib/format';
 import { tr } from '@/i18n/tr';
 import { colors, MIN_TOUCH, radius, spacing, themedStyles } from '@/theme/tokens';
-import { Chip, focusRing, Row, T } from './ui';
-
-/** Seçim alanı: değeri gösterir, dokununca altında seçenekleri açar. */
-export function SelectField({
-  label,
-  valueText,
-  open,
-  onToggle,
-  children,
-  testID,
-}: {
-  label: string;
-  valueText: string;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-  testID?: string;
-}) {
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <T variant="bodyStrong">{label}</T>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${valueText}`}
-        accessibilityHint={open ? tr.search.selectClose : tr.search.selectOpen}
-        accessibilityState={{ expanded: open }}
-        onPress={onToggle}
-        style={(st) => [s.select, focusRing(st)]}
-        testID={testID}
-      >
-        <T style={{ flex: 1 }}>{valueText}</T>
-        <T color={colors.primary}>{open ? '▲' : '▼'}</T>
-      </Pressable>
-      {open ? <View style={s.panel}>{children}</View> : null}
-    </View>
-  );
-}
+import { focusRing, Row, T } from './ui';
 
 export function OptionList<V extends string>({
   options,
@@ -191,56 +147,8 @@ export function Calendar({
   );
 }
 
-export function QuickDateChips({
-  onPick,
-  isSelected,
-  now,
-}: {
-  onPick: (q: QuickDate) => void;
-  isSelected: (q: QuickDate) => boolean;
-  now?: Date;
-}) {
-  return (
-    <View style={{ gap: spacing.xs }}>
-      <T variant="small" color={colors.inkMuted}>
-        {tr.time.quickHint(formatDay(todayTR(now)))}
-      </T>
-      <Row wrap>
-        {quickDates(now).map((q) => (
-          <Chip
-            key={q.id}
-            label={q.label}
-            selected={isSelected(q)}
-            onPress={() => onPick(q)}
-            testID={`hizli-${q.id}`}
-            accessibilityLabel={`${q.label}: ${formatDay(q.start)}`}
-          />
-        ))}
-      </Row>
-    </View>
-  );
-}
-
 const s = themedStyles(() =>
   StyleSheet.create({
-    select: {
-      minHeight: MIN_TOUCH,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: colors.inputBorder,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.md,
-      backgroundColor: colors.surface,
-      gap: spacing.sm,
-    },
-    panel: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: radius.md,
-      backgroundColor: colors.surface,
-      padding: spacing.sm,
-    },
     option: {
       minHeight: MIN_TOUCH,
       justifyContent: 'center',

@@ -8,14 +8,14 @@ Arayüz Türkçe, para birimi TRY. Bütün sağlayıcılar **mock**, ödeme yaln
 ```mermaid
 flowchart TD
   subgraph Sekmeler
-    ARA["Ara (/)<br/>uçuş / otel formu, hızlı tarihler,<br/>son aramalar"]
+    ARA["Ara (/)<br/>sohbetle arama: yalnız eksik bilgi sorulur,<br/>özet onayı, son aramalar"]
     FIR["Fırsatlar (/firsatlar)<br/>yalnız verifiedDeal === true"]
     FAV["Favoriler (/favoriler)"]
     HES["Hesap (/hesap)<br/>geçmiş, misafir rezervasyonları"]
   end
 
-  ARA -->|Uçuş ara| US["Uçuş sonuçları (/ucus/sonuclar)<br/>filtre: aktarma, bagaj, saat, fiyat"]
-  ARA -->|Otel ara| OS["Otel sonuçları (/otel/sonuclar)<br/>filtre: fiyat, yıldız, pansiyon, iptal"]
+  ARA -->|Uçuş ara| US["Uçuş sonuçları (/ucus/sonuclar)<br/>kaydırmalı kartlar veya liste,<br/>filtre: aktarma, bagaj, saat, fiyat"]
+  ARA -->|Otel ara| OS["Otel sonuçları (/otel/sonuclar)<br/>kaydırmalı kartlar veya liste,<br/>filtre: fiyat, yıldız, pansiyon, iptal"]
   US --> TD["Teklif detayı (/teklif/:offerId)<br/>toplam + kırılım, sağlayıcı (mock),<br/>x dk önce doğrulandı, iade/iptal koşulu,<br/>Fiyatı şimdi doğrula (reprice)"]
   OS --> TD
   FIR --> TD
@@ -40,7 +40,7 @@ flowchart TD
 
 | Ekran                 | Rota                                     | Veri kaynağı                               |
 | --------------------- | ---------------------------------------- | ------------------------------------------ |
-| Arama (uçuş/otel)     | `/`                                      | yerel (son aramalar: AsyncStorage)         |
+| Sohbetle arama        | `/`                                      | yerel (son aramalar: AsyncStorage)         |
 | Uçuş sonuçları        | `/ucus/sonuclar`                         | **gerçek API** `POST /search/flights`      |
 | Otel sonuçları        | `/otel/sonuclar`                         | **gerçek API** `POST /search/hotels`       |
 | Teklif detayı         | `/teklif/[offerId]`                      | **gerçek API** `GET /offers/{id}`, reprice |
@@ -57,6 +57,19 @@ flowchart TD
 | Mock senaryoları      | `/hesap/gelistirici`                     | yalnız mock                                |
 
 Sistem sağlığı (`GET /providers/health`) api-client'ta var; arayüzde gösterilmiyor (Aşama 5 backoffice).
+
+## Sohbetle arama ve kaydırmalı kartlar
+
+Uğur kararı (21.12.2026): klasik arama formu kalktı; arama yazılı soru-cevapla yapılır.
+
+- **Ayrıştırma** `src/features/assistant/parse.ts`: kural tabanlı Türkçe; yapay zekâ modeli ve ağ çağrısı yok, yazılanlar
+  saklanmaz. Yer, tarih/aralık, gece, kişi, çocuk yaşı, kabin ve tür (uçuş/otel) tanınır.
+- **Akış** `src/features/assistant/dialog.ts`: yan etkisiz durum makinesi. Eksik bilgi sorulur, sözleşme sınırları
+  (9 koltuk, 30 gece, 330 gün …) açıklanarak uygulanır, aramadan önce özet onaylatılır.
+- **Gidiş-dönüş:** API tek yön arar. Gidiş, dönüş ve otel ayrı aramalardır ve ayrı rezerve edilir; ekranda yazılır.
+- **Kartlar** `src/components/SwipeDeck.tsx`, `ResultDeck.tsx`: sağa = favoriye ekle, sola = geç, dokun = ayrıntı, geri al.
+  Aynı eylemler düğme olarak da vardır (WCAG 2.5.1). “Liste” görünümü ve filtreler duruyor.
+- **Sonraki adım:** mikrofonla giriş (cihaz ses tanıması Apple/Google'a veri gönderebilir; izin ve aydınlatma metni gerekir).
 
 ## Mock / live anahtarı
 

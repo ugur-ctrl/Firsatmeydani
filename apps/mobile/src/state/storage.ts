@@ -81,20 +81,30 @@ export interface Favorite {
   savedAt: string;
 }
 
+/** Oku-değiştir-yaz sıraya girer: art arda hızlı kaydırmada kayıtlar birbirini ezmez. */
+let favoritesQueue: Promise<unknown> = Promise.resolve();
+function updateFavorites(change: (list: Favorite[]) => Favorite[]): Promise<Favorite[]> {
+  const run = favoritesQueue.then(async () => {
+    const next = change(await favorites.list());
+    await writeJson(KEYS.favorites, next);
+    return next;
+  });
+  favoritesQueue = run.catch(() => undefined);
+  return run;
+}
+
 export const favorites = {
   list: () => readJson<Favorite[]>(KEYS.favorites, []),
-  async toggle(f: Favorite): Promise<Favorite[]> {
-    const list = await favorites.list();
-    const exists = list.some((x) => x.offerId === f.offerId);
-    const next = exists ? list.filter((x) => x.offerId !== f.offerId) : [f, ...list];
-    await writeJson(KEYS.favorites, next);
-    return next;
-  },
-  async remove(offerId: string): Promise<Favorite[]> {
-    const next = (await favorites.list()).filter((x) => x.offerId !== offerId);
-    await writeJson(KEYS.favorites, next);
-    return next;
-  },
+  /** Zaten varsa dokunmaz. */
+  add: (f: Favorite) =>
+    updateFavorites((list) => (list.some((x) => x.offerId === f.offerId) ? list : [f, ...list])),
+  toggle: (f: Favorite) =>
+    updateFavorites((list) =>
+      list.some((x) => x.offerId === f.offerId)
+        ? list.filter((x) => x.offerId !== f.offerId)
+        : [f, ...list],
+    ),
+  remove: (offerId: string) => updateFavorites((list) => list.filter((x) => x.offerId !== offerId)),
 };
 
 /* --------------------- Misafir rezervasyon jetonları -------------------- */

@@ -141,17 +141,59 @@ async function run(width, label, date, colorScheme = 'light') {
 
     // 1) Arama
     await page.goto(`${WEB}/`);
-    await byId('ucus-arama-formu').waitFor();
+    await byId('sohbet').waitFor();
     await shot('arama');
-    await byId('tarih-sec').click();
+    const write = async (text) => {
+      await byId('sohbet-girdi').fill(text);
+      await byId('sohbet-gonder').click();
+    };
+    await write('İstanbul’dan Antalya’ya uçuş');
+    await byId('takvim-ac').click();
     for (let i = 0; i < 12 && !(await byId(`gun-${date}`).isVisible()); i++) {
       await page.getByRole('button', { name: 'Sonraki ay' }).click();
     }
     await byId(`gun-${date}`).click();
-    await byId('ucus-ara').click();
+    await write('tek yön, tek başıma');
+    await page.getByRole('button', { name: 'Ekonomi', exact: true }).click();
+    await byId('sohbet-ara').waitFor();
+    await shot('sohbet-ozeti');
+    await byId('sohbet-ara').click();
 
-    // 2) Sonuçlar (gerçek API)
-    await page.locator('[data-testid^="ucus-fo_"]').first().waitFor({ timeout: 20000 });
+    // 2) Sonuçlar (gerçek API): önce kaydırmalı kartlar, sonra liste
+    await byId('kart').waitFor({ timeout: 20000 });
+    await shot('ucus-kartlari');
+    const order = () => byId('kart-sirasi').innerText();
+    const expectOrder = (n) =>
+      page
+        .locator('[data-testid="kart-sirasi"]:visible', { hasText: new RegExp(`^${n} /`) })
+        .waitFor({ timeout: 5000 });
+    const drag = async (dx) => {
+      await byId('kart').scrollIntoViewIfNeeded();
+      const box = await byId('kart').boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + 40;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y, { steps: 8 });
+      await page.mouse.up();
+    };
+    if (!(await order()).startsWith('1 /')) fail('kart destesi ilk karttan başlamadı');
+    await drag(30); // eşik altı: kart yerinde kalır, ayrıntı da açılmaz
+    await page.waitForTimeout(500);
+    if (!(await order()).startsWith('1 /')) fail('kısa sürükleme kartı geçirdi');
+    await drag(140);
+    await expectOrder(2);
+    await drag(-140);
+    await expectOrder(3);
+    if (!page.url().includes('/ucus/sonuclar')) fail('kaydırma ayrıntıyı açtı');
+    const likes = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('fm.favorites.v1') ?? '[]').length,
+    );
+    if (likes !== 1) fail(`sağa kaydırma 1 favori eklemeliydi, ${likes} var`);
+    await byId('kart-geri-al').click();
+    await expectOrder(2);
+    await byId('segment-list').click();
+    await page.locator('[data-testid^="ucus-fo_"]:visible').first().waitFor();
     await shot('ucus-sonuclari');
     if (width >= 600) {
       if (!(await byId('ucus-filtreleri').isVisible())) await byId('filtre-ac').click();
