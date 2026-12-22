@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { bookingApi, bookingApiMode } from '@/api/booking';
+import { config } from '@/config/env';
 import { BookingList } from '@/components/bookingList';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
@@ -124,12 +125,14 @@ export default function AccountScreen() {
           />
         </Card>
       ) : null}
-      <Button
-        kind="ghost"
-        label={tr.staff.entry}
-        testID="personel-girisi-baglanti"
-        onPress={() => router.push('/personel')}
-      />
+      {config.serverless ? null : (
+        <Button
+          kind="ghost"
+          label={tr.staff.entry}
+          testID="personel-girisi-baglanti"
+          onPress={() => router.push('/personel')}
+        />
+      )}
       <Button
         kind="ghost"
         label={tr.account.licenses}

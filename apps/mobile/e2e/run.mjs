@@ -4,7 +4,8 @@
 //  live: her şey gerçek API'den (paket EXPO_PUBLIC_BOOKING_API=live ile üretilmiş olmalı); üye kaydı,
 //    fiyat değişirse onay, API'nin gerçek sandbox checkout sayfası (303 ile dönüş), isConfirmed, iptal talebi
 //    ve bildirimler. Fiyat değişimi live'da mock sağlayıcının olasılığına bağlıdır (realistic: ~%15).
-// Arama/teklif verisi her iki kipte GERÇEK API'den (mock sağlayıcılar). Uygulamada kart alanı yoktur.
+//  sunucusuz: TestFlight iç test sürümü; mock akışın aynısı, API'siz (paket EXPO_PUBLIC_CATALOG_API=mock ile).
+// Arama/teklif verisi mock ve live kiplerinde GERÇEK API'den (mock sağlayıcılar). Uygulamada kart alanı yoktur.
 //
 // Ön koşul: API çalışıyor (E2E_API_URL, varsayılan http://localhost:3100/v1) ve web paketi
 // `EXPO_PUBLIC_API_URL=<aynı adres> pnpm build` ile üretilip `pnpm serve:web` ile sunuluyor
@@ -23,9 +24,11 @@ const WEB = process.env.E2E_WEB_URL ?? 'http://localhost:8091';
 const API = process.env.E2E_API_URL ?? 'http://localhost:3100/v1';
 const SHOTS = process.env.E2E_SHOTS !== '0';
 const MODE = process.env.E2E_MODE ?? 'mock';
-if (!['mock', 'live'].includes(MODE))
-  throw new Error(`E2E_MODE yalnız mock|live olabilir: ${MODE}`);
+if (!['mock', 'live', 'sunucusuz'].includes(MODE))
+  throw new Error(`E2E_MODE yalnız mock|live|sunucusuz olabilir: ${MODE}`);
 const LIVE = MODE === 'live';
+/** sunucusuz: paket EXPO_PUBLIC_CATALOG_API=mock ile üretilmiş; web sunucusu dışında hiçbir istek olmamalı. */
+const SERVERLESS = MODE === 'sunucusuz';
 /** live: koşu boyunca tek üye hesabı (ilk genişlikte kayıt, sonra giriş). */
 let account = null;
 
@@ -44,6 +47,7 @@ const todayTR = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0,
 async function pickDate() {
   if (process.env.E2E_DATE) return process.env.E2E_DATE;
   const start = todayTR();
+  if (SERVERLESS) return addDaysIso(start, 7);
   for (let i = 5; i <= 20; i++) {
     const departureDate = addDaysIso(start, i);
     const res = await fetch(`${API}/search/flights`, {
@@ -101,6 +105,15 @@ async function run(width, label, date, colorScheme = 'light') {
       abort() {}
     };
   });
+  const outside = [];
+  if (SERVERLESS)
+    await context.route(
+      (u) => u.origin !== WEB && u.protocol.startsWith('http'),
+      (route) => {
+        outside.push(route.request().url());
+        return route.abort();
+      },
+    );
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -407,6 +420,18 @@ async function run(width, label, date, colorScheme = 'light') {
     await byId('ses-onayi-hesap').waitFor({ state: 'detached' });
     if (await page.evaluate(() => localStorage.getItem('fm.voiceConsent.v1')))
       fail('geri çekilen ses onayı silinmedi');
+    if (SERVERLESS) {
+      if (await page.locator('[data-testid="personel-girisi-baglanti"]').count())
+        fail('sunucusuz sürümde personel girişi görünüyor');
+      await page.goto(`${WEB}/firsatlar`);
+      await page.locator('[data-testid^="firsat-deal_"]:visible').first().click();
+      await byId('teklif-detayi').waitFor();
+      await page.goto(`${WEB}/favoriler`);
+      await page.waitForTimeout(1000);
+      await shot('favoriler');
+      await page.goto(`${WEB}/hesap`);
+      if (outside.length) fail(`dışarıya istek yapıldı: ${outside[0]}`);
+    }
     await byId('lisanslar-baglanti').click();
     await byId('lisanslar').waitFor();
     await shot('lisanslar');

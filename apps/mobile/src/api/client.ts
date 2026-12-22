@@ -6,6 +6,7 @@ import {
 } from '@firsatmeydani/api-client';
 import * as Crypto from 'expo-crypto';
 import { config } from '@/config/env';
+import { createMockCatalogApi } from './mock/mockCatalogApi';
 
 let accessToken: string | null = null;
 
@@ -34,8 +35,7 @@ export function setSessionHandlers(next: SessionHandlers | null): void {
 
 export const uuid = (): string => Crypto.randomUUID();
 
-/** Tek API istemcisi (şemadan üretilmiş tiplerle). Arama/teklif/fırsat uçları daima buradan. */
-export const api: FirsatmeydaniApi = createApiClient({
+const remote = createApiClient({
   baseUrl: config.apiUrl,
   getAccessToken,
   fetch: createRefreshingFetch({
@@ -44,3 +44,11 @@ export const api: FirsatmeydaniApi = createApiClient({
   }),
   idempotency: new IdempotencyKeys(uuid),
 });
+
+/**
+ * Tek API istemcisi (şemadan üretilmiş tiplerle). Sunucusuz test sürümünde arama/teklif/fırsat uçları
+ * cihaz içi katalogdan gelir.
+ */
+export const api: FirsatmeydaniApi = config.serverless
+  ? { ...remote, ...createMockCatalogApi() }
+  : remote;

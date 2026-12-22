@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { bookingApiMode } from '@/api/booking';
+import { config } from '@/config/env';
 import { tr } from '@/i18n/tr';
 import { colors, fonts, spacing } from '@/theme/tokens';
 import { focusRing, Notice, Row, T } from './ui';
@@ -112,6 +113,7 @@ export function ModeNotice() {
       {open ? (
         <T variant="small" color={colors.warningText} testID="mock-bildirimi-tam">
           {tr.mode.notice}
+          {config.serverless ? tr.mode.catalogMock : ''}
           {bookingApiMode === 'mock' ? tr.mode.bookingMock : ''}
         </T>
       ) : null}

@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { config } from '@/config/env';
 
 // Üçüncü taraf erişilebilirlik adresine (varsayılan bir Google uç noktası) istek atılmasın:
 // yalnız cihazın bağlantı durumu kullanılır.
@@ -10,6 +11,11 @@ NetInfo.configure({ reachabilityShouldRun: () => false });
 export function useOnline(): boolean {
   const [online, setOnline] = useState(true);
   useEffect(() => {
+    // Sunucusuz sürüm ağ kullanmaz: uçak modunda da çalışır, çevrimdışı uyarısı göstermez.
+    if (config.serverless) {
+      onlineManager.setOnline(true);
+      return;
+    }
     return NetInfo.addEventListener((s) => {
       const value = s.isConnected !== false;
       setOnline(value);

@@ -9,7 +9,11 @@
     "platforms": ["ios", "android", "web"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "dev.firsatmeydani.mvp"
+      "bundleIdentifier": "dev.firsatmeydani.mvp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "tr"
+      }
     },
     "android": {
       "package": "dev.firsatmeydani.mvp",
