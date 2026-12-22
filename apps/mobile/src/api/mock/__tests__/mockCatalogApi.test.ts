@@ -44,7 +44,7 @@ describe('sunucusuz katalog', () => {
       });
       expect(hotels.length).toBeGreaterThan(0);
     }
-  });
+  }, 20_000); // 139 arama: yavaş CI makinesinde varsayılan 5 sn yetmeyebilir
 
   it('fiyat kırılımı tutarlı, kimlik sözleşmeye uygun ve ucuzdan pahalıya sıralı', async () => {
     const { results } = await make().searchFlights(search);

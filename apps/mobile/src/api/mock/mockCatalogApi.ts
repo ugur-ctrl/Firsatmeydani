@@ -203,19 +203,37 @@ const drift = (id: string, seen: number, amp: number) =>
 const flightProduct = (k: FlightKey) =>
   ['u', k.from, k.to, k.day, k.carrier, k.slot, k.fare].join('.');
 
-function flightPax(k: FlightKey, seen: number, factor: number): PaxPrice[] {
+/**
+ * Gözlem gününden bağımsız kısım bir kez hesaplanır: fırsat karşılaştırması her teklif için 30 gün fiyatı
+ * ister, telefonda (JIT'siz Hermes) her gün için güzergâhı yeniden kurmak yavaş kalır.
+ */
+function flightPricer(k: FlightKey): (seen: number, factor: number) => PaxPrice[] {
   const [a, b] = [PLACE_CODES[k.from]!, PLACE_CODES[k.to]!];
   const domestic = PLACES[a]![2] === 'TR' && PLACES[b]![2] === 'TR';
-  const legs = legsOf(k).length;
-  const d = k.day - seen;
-  const demand = d < 3 ? 1.45 : d < 7 ? 1.25 : d < 14 ? 1.1 : d < 30 ? 1 : 0.95;
-  const raw =
+  const { hub } = CARRIERS[k.carrier]!;
+  const legs = a === hub || b === hub ? 1 : 2;
+  const product = flightProduct(k);
+  const fixed =
     (domestic ? 650 + 1.6 * km(a, b) : 1900 + 2.1 * km(a, b)) *
     FARES[k.fare]!.multiplier *
-    (legs > 1 ? 0.85 : 1) *
-    demand *
-    drift(flightProduct(k), seen, 0.06) *
-    factor;
+    (legs > 1 ? 0.85 : 1);
+  return (seen, factor) => flightPax(k, { domestic, legs, product, fixed }, seen, factor);
+}
+
+function flightPax(
+  k: FlightKey,
+  {
+    domestic,
+    legs,
+    product,
+    fixed,
+  }: { domestic: boolean; legs: number; product: string; fixed: number },
+  seen: number,
+  factor: number,
+): PaxPrice[] {
+  const d = k.day - seen;
+  const demand = d < 3 ? 1.45 : d < 7 ? 1.25 : d < 14 ? 1.1 : d < 30 ? 1 : 0.95;
+  const raw = fixed * demand * drift(product, seen, 0.06) * factor;
   const adult = Math.round(raw / 10) * 1000;
   const tax = (base: number) =>
     domestic ? Math.round(base * 0.18) + 12_000 * legs : Math.round(base * 0.09) + 95_000 * legs;
@@ -236,7 +254,7 @@ function flightPax(k: FlightKey, seen: number, factor: number): PaxPrice[] {
 
 const roomProduct = (k: RoomKey) => ['o', k.hotel, k.room, k.board, k.day, k.nights].join('.');
 
-function roomPax(k: RoomKey, seen: number, factor: number): PaxPrice {
+function roomPricer(k: RoomKey): (seen: number, factor: number) => PaxPrice {
   const h = HOTELS[k.hotel]!;
   const adults = k.adults + k.childAges.filter((a) => a >= 12).length;
   const kids = k.childAges.filter((a) => a >= 2 && a < 12).length;
@@ -254,13 +272,16 @@ function roomPax(k: RoomKey, seen: number, factor: number): PaxPrice {
           : 1;
     total += nightly * season;
   }
-  const d = k.day - seen;
-  const demand = d < 3 ? 1.3 : d < 7 ? 1.15 : d < 21 ? 1.05 : 1;
-  const base =
-    Math.round(
-      (total * demand * drift(roomProduct(k), seen, 0.05) * (k.flexible ? 1 : 0.88) * factor) / 10,
-    ) * 1000;
-  return { type: 'ADT', count: 1, base, tax: Math.round(base * 0.12), fee: 0 };
+  const product = roomProduct(k);
+  return (seen, factor) => {
+    const d = k.day - seen;
+    const demand = d < 3 ? 1.3 : d < 7 ? 1.15 : d < 21 ? 1.05 : 1;
+    const base =
+      Math.round(
+        (total * demand * drift(product, seen, 0.05) * (k.flexible ? 1 : 0.88) * factor) / 10,
+      ) * 1000;
+    return { type: 'ADT', count: 1, base, tax: Math.round(base * 0.12), fee: 0 };
+  };
 }
 
 /** Son 30 günün model fiyatlarıyla karşılaştırma (API'deki MEDIAN_30D kuralının cihaz içi karşılığı). */
@@ -376,7 +397,8 @@ export function createMockCatalogApi(deps: MockCatalogDeps = {}): CatalogApi {
     if (seats < k.adults + k.children || soldOut.has(offerId)) return null;
     const { multiplier: _m, ...fare } = FARES[k.fare]!;
     const factor = factors.get(offerId) ?? 1;
-    const per = flightPax(k, today(), factor);
+    const priceOn = flightPricer(k);
+    const per = priceOn(today(), factor);
     const carrier = CARRIERS[k.carrier]!;
     const segments: Segment[] = legs.map((l) => ({
       carrierCode: carrier.code,
@@ -417,7 +439,7 @@ export function createMockCatalogApi(deps: MockCatalogDeps = {}): CatalogApi {
       expiresAt: iso(t + VALID_MS),
       alternatives: [],
       deal: dealFor(
-        (seen) => paxUnit(flightPax(k, seen, 1)[0]!),
+        (seen) => paxUnit(priceOn(seen, 1)[0]!),
         paxUnit(per[0]!),
         today(),
         t,
@@ -437,7 +459,8 @@ export function createMockCatalogApi(deps: MockCatalogDeps = {}): CatalogApi {
     const offerId = roomId(k);
     const left = pick(0, 8, roomProduct(k), today(), 'oda');
     if (!left || soldOut.has(offerId)) return null;
-    const price = priceView([roomPax(k, today(), factors.get(offerId) ?? 1)], false);
+    const priceOn = roomPricer(k);
+    const price = priceView([priceOn(today(), factors.get(offerId) ?? 1)], false);
     const nightly = Math.round(price.total.amountMinor / k.nights);
     const b = BOARDS[k.board]!;
     return {
@@ -464,7 +487,7 @@ export function createMockCatalogApi(deps: MockCatalogDeps = {}): CatalogApi {
       expiresAt: iso(t + VALID_MS),
       alternatives: [],
       deal: dealFor(
-        (seen) => Math.round(paxUnit(roomPax(k, seen, 1)) / k.nights),
+        (seen) => Math.round(paxUnit(priceOn(seen, 1)) / k.nights),
         nightly,
         today(),
         t,
