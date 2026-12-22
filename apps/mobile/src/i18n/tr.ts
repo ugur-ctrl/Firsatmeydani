@@ -124,6 +124,9 @@ export const tr = {
     detailsHide: 'Ayrıntıyı gizle',
     notice:
       'Test sürümü: Uçuş ve otel sonuçları kurgusal test verisidir, gerçek bilet veya oda satılmaz. Ödeme yalnız deneme (sandbox) ortamında yapılır; gerçek para çekilmez.',
+    catalogMock: ' Arama sonuçları ve fiyatlar bu cihazda üretilir.',
+    catalogNotice:
+      'Test verisi, gerçek satış yok: uçuşlar, oteller ve fiyatlar bu cihazda üretilen kurgusal örneklerdir.',
     bookingMock: ' Rezervasyon adımları da bu cihazda taklit edilir.',
   },
 
@@ -220,6 +223,30 @@ export const tr = {
     you: (text: string) => `Siz: ${text}`,
     bot: (text: string) => `Fırsatmeydanı: ${text}`,
     privacy: 'Yazdıklarınız bu cihazda işlenir ve sohbet saklanmaz.',
+  },
+
+  /** Sunucusuz test sürümünün kurgusal kural metinleri */
+  demoCatalog: {
+    flightRules: (f: {
+      fareFamily: string;
+      refundPenaltyPercent: number | null;
+      changeable: boolean;
+      changePenaltyPercent: number | null;
+    }) => [
+      `Tarife: ${f.fareFamily} (kurgusal test kuralı).`,
+      f.refundPenaltyPercent === null
+        ? 'İade edilemez; yalnız vergiler iade edilir.'
+        : `İade: taban ücretten %${f.refundPenaltyPercent} kesinti.`,
+      f.changeable
+        ? `Değişiklik: taban ücretten %${f.changePenaltyPercent ?? 0} kesinti ve fiyat farkı.`
+        : 'Değişiklik yapılamaz.',
+    ],
+    hotelRules: (flexible: boolean) => [
+      flexible
+        ? 'Girişten 3 gün öncesine kadar ücretsiz iptal (kurgusal test kuralı).'
+        : 'İade edilemez fiyat: iptal veya değişiklikte ücret iadesi yapılmaz (kurgusal test kuralı).',
+      'Giriş 14:00, çıkış 12:00 (yerel saat).',
+    ],
   },
 
   /** Sesle giriş ve açık onay. Onay metni taslaktır; hukuk onayı bekler. */

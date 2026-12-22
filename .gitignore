@@ -12,3 +12,6 @@ apps/api/src/generated/
 .claude/worktrees/
 apps/mobile/expo-env.d.ts
 apps/mobile/e2e/sonuclar/
+# Expo prebuild çıktısı: app.json'dan üretilir, elle düzenlenmez
+apps/mobile/ios/
+apps/mobile/android/

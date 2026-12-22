@@ -65,6 +65,39 @@ jobs:
         run: pnpm --filter @firsatmeydani/api db:migrate
       - run: pnpm test:integration
 
+  mobile-e2e-serverless:
+    name: Mobil e2e (sunucusuz test sürümü)
+    runs-on: ubuntu-latest
+    # TestFlight iç test sürümüyle aynı ayarlar (apps/mobile/eas.json). API başlatılmaz; e2e dış isteği hata sayar.
+    env:
+      EXPO_PUBLIC_CATALOG_API: mock
+      EXPO_PUBLIC_BOOKING_API: mock
+      E2E_SHOTS: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (Playwright, mobil paketin sürümüyle)
+        working-directory: apps/mobile
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter @firsatmeydani/mobile build
+      - name: Web sunucusunu başlat
+        run: |
+          mkdir -p apps/mobile/e2e/sonuclar
+          (cd apps/mobile && nohup node scripts/serve-web.mjs > e2e/sonuclar/web.log 2>&1 &)
+          curl -s -o /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8091/
+      - run: pnpm --filter @firsatmeydani/mobile e2e:sunucusuz
+      - name: Hata anı ekran görüntüsü ve günlükler
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobil-e2e-sunucusuz-hata
+          path: apps/mobile/e2e/sonuclar/
+          retention-days: 7
+          if-no-files-found: ignore
+
   e2e-web:
     name: Mobil e2e (web dışa aktarımı, mock akış)
     runs-on: ubuntu-latest

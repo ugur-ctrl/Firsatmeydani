@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "e2e": "node e2e/run.mjs",
+    "e2e:sunucusuz": "E2E_MODE=sunucusuz node e2e/run.mjs",
     "e2e:live": "E2E_MODE=live node e2e/run.mjs",
     "e2e:backoffice": "node e2e/backoffice.mjs"
   },

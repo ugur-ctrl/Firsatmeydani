@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": ">=16.0.0",
+    "appVersionSource": "remote",
+    "requireCommit": true
+  },
+  "build": {
+    "testflight": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "node": "22.23.5",
+      "env": {
+        "EXPO_PUBLIC_CATALOG_API": "mock",
+        "EXPO_PUBLIC_BOOKING_API": "mock"
+      }
+    }
+  },
+  "submit": {
+    "testflight": {
+      "ios": {
+        "language": "tr"
+      }
+    }
+  }
+}

@@ -1,9 +1,12 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
+import { config } from '@/config/env';
 import { tr } from '@/i18n/tr';
 import { colors } from '@/theme/tokens';
 
 /** Personel paneli (backoffice). Oturum bellekte: src/staff/session.ts. */
 export default function StaffLayout() {
+  // Panel gerçek API ister; sunucusuz test sürümünde derin bağlantıyla da açılmaz.
+  if (config.serverless) return <Redirect href="/" />;
   return (
     <Stack
       screenOptions={{
