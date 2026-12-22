@@ -69,7 +69,8 @@ Uğur kararı (21.12.2026): klasik arama formu kalktı; arama yazılı soru-ceva
 - **Gidiş-dönüş:** API tek yön arar. Gidiş, dönüş ve otel ayrı aramalardır ve ayrı rezerve edilir; ekranda yazılır.
 - **Kartlar** `src/components/SwipeDeck.tsx`, `ResultDeck.tsx`: sağa = favoriye ekle, sola = geç, dokun = ayrıntı, geri al.
   Aynı eylemler düğme olarak da vardır (WCAG 2.5.1). “Liste” görünümü ve filtreler duruyor.
-- **Sonraki adım:** mikrofonla giriş (cihaz ses tanıması Apple/Google'a veri gönderebilir; izin ve aydınlatma metni gerekir).
+- **Sesle giriş** `speech.ts`, `useVoice.ts`, `VoicePanel.tsx`: ilk kullanımda açık onay istenir (bkz. GUVENLIK.md
+  "Sesle arama"). Yerel modül gerektirir: Expo Go'da düğme görünmez, geliştirme derlemesi (dev build) gerekir.
 
 ## Mock / live anahtarı
 

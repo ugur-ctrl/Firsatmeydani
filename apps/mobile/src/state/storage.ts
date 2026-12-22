@@ -10,6 +10,7 @@ export const KEYS = {
   favorites: 'fm.favorites.v1',
   guestBookings: 'fm.guestBookings.v1',
   session: 'fm.session.v1',
+  voiceConsent: 'fm.voiceConsent.v1',
 } as const;
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -105,6 +106,29 @@ export const favorites = {
         : [f, ...list],
     ),
   remove: (offerId: string) => updateFavorites((list) => list.filter((x) => x.offerId !== offerId)),
+};
+
+/* ------------------------ Sesle arama onayı --------------------------- */
+
+/** Onay metni anlamlı değişirse artırılır: eski onay geçersiz olur ve yeniden sorulur. */
+export const VOICE_CONSENT_VERSION = 1;
+
+export interface VoiceConsent {
+  version: number;
+  acceptedAt: string;
+}
+
+export const voiceConsent = {
+  async get(): Promise<VoiceConsent | null> {
+    const c = await readJson<VoiceConsent | null>(KEYS.voiceConsent, null);
+    return c?.version === VOICE_CONSENT_VERSION ? c : null;
+  },
+  async give(): Promise<VoiceConsent> {
+    const c = { version: VOICE_CONSENT_VERSION, acceptedAt: new Date().toISOString() };
+    await writeJson(KEYS.voiceConsent, c);
+    return c;
+  },
+  withdraw: () => AsyncStorage.removeItem(KEYS.voiceConsent),
 };
 
 /* --------------------- Misafir rezervasyon jetonları -------------------- */

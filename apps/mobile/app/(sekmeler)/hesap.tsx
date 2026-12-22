@@ -5,13 +5,16 @@ import { BookingList } from '@/components/bookingList';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/states';
 import { Button, Card, Row, Screen, T } from '@/components/ui';
 import { tr } from '@/i18n/tr';
+import { formatInstantTR } from '@/lib/format';
 import { useAuth } from '@/state/auth';
+import { useVoiceConsent } from '@/state/hooks';
 import { guestBookings } from '@/state/storage';
 import { colors } from '@/theme/tokens';
 
 export default function AccountScreen() {
   const router = useRouter();
   const auth = useAuth();
+  const voice = useVoiceConsent();
   const mine = useQuery({
     queryKey: ['myBookings', auth.user?.id],
     queryFn: () => bookingApi.listMyBookings({ limit: 20 }),
@@ -90,6 +93,21 @@ export default function AccountScreen() {
           <BookingList items={guestItems} />
         )}
       </Card>
+
+      {voice.acceptedAt ? (
+        <Card testID="ses-onayi-hesap">
+          <T variant="heading" accessibilityRole="header">
+            {tr.voice.accountTitle}
+          </T>
+          <T color={colors.inkMuted}>{tr.voice.accountGiven(formatInstantTR(voice.acceptedAt))}</T>
+          <Button
+            kind="secondary"
+            label={tr.voice.withdraw}
+            onPress={() => void voice.withdraw()}
+            testID="ses-onayi-geri-cek"
+          />
+        </Card>
+      ) : null}
 
       {bookingApiMode === 'mock' ? (
         <Card>

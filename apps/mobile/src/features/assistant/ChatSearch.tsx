@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModeNotice } from '@/components/brand';
 import { Calendar } from '@/components/pickers';
-import { Button, Row, T } from '@/components/ui';
+import { Button, Row, Screen, T } from '@/components/ui';
 import { cityOf } from '@/data/airports';
 import { describeSearch } from '@/features/search/describe';
 import { flightParams, hotelParams } from '@/features/search/params';
@@ -33,6 +33,8 @@ import {
   typography,
 } from '@/theme/tokens';
 import { edit, editableSlots, quickReplies, send, start, type Dialog } from './dialog';
+import { useVoice } from './useVoice';
+import { VoicePanel } from './VoicePanel';
 
 const HEADER_HEIGHT = 56;
 const MAX_RECENT_SHOWN = 3;
@@ -79,10 +81,23 @@ export function ChatSearch({ now }: { now?: Date }) {
     if (next.phase === 'done' && next.searches.length === 1) open(next.searches[0]!);
   };
 
+  // Söylenen, yazılmış gibi gönderilir; aramadan önce özet yine onaylatılır.
+  const voice = useVoice({ onInterim: setText, onFinal: submit });
+  const listening = voice.phase === 'listening';
+
   const fresh = dialog.messages.length === 1;
   const usable = recent.list
     .filter((r) => (r.kind === 'flight' ? r.date : r.checkIn) >= today)
     .slice(0, MAX_RECENT_SHOWN);
+
+  // Onay metni tek başına ve kaydırılabilir gösterilir: küçük ekranda ret düğmesi kesilmez.
+  if (voice.phase === 'consent') {
+    return (
+      <Screen testID="sohbet-onay-ekrani">
+        <VoicePanel voice={voice} />
+      </Screen>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -226,11 +241,15 @@ export function ChatSearch({ now }: { now?: Date }) {
       </ScrollView>
 
       <View style={s.composer}>
+        <View style={s.voice}>
+          <VoicePanel voice={voice} />
+        </View>
         <View style={s.composerInner}>
           <TextInput
             style={s.input}
             value={text}
             onChangeText={setText}
+            editable={!listening}
             onSubmitEditing={() => submit(text)}
             submitBehavior="submit"
             returnKeyType="send"
@@ -242,12 +261,28 @@ export function ChatSearch({ now }: { now?: Date }) {
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             testID="sohbet-girdi"
           />
-          <Button
-            label={tr.assistant.send}
-            disabled={!text.trim()}
-            onPress={() => submit(text)}
-            testID="sohbet-gonder"
-          />
+          {voice.available && (listening || !text.trim()) ? (
+            <Button
+              kind={listening ? 'danger' : 'primary'}
+              label={
+                listening
+                  ? tr.voice.stop
+                  : voice.phase === 'starting'
+                    ? tr.voice.starting
+                    : tr.voice.speak
+              }
+              disabled={voice.phase === 'starting'}
+              onPress={voice.press}
+              testID="sohbet-mikrofon"
+            />
+          ) : (
+            <Button
+              label={tr.assistant.send}
+              disabled={!text.trim()}
+              onPress={() => submit(text)}
+              testID="sohbet-gonder"
+            />
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -296,6 +331,13 @@ const s = themedStyles(() =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
       backgroundColor: colors.surface,
+    },
+    voice: {
+      width: '100%',
+      maxWidth: CONTENT_MAX_WIDTH,
+      alignSelf: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
     },
     composerInner: {
       width: '100%',

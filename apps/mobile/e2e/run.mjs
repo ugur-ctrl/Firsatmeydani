@@ -81,6 +81,26 @@ async function run(width, label, date, colorScheme = 'light') {
       JSON.stringify({ priceChange: 'force_twice', stepMs: 700, lateConfirmMs: 4000 }),
     );
   });
+  // Sahte ses tanıma: gerçek mikrofon ve dış hizmet kullanılmaz; başlatma sayısı onay sırasını sınar.
+  await context.addInitScript(() => {
+    window.fmSpeechStarts = 0;
+    window.webkitSpeechRecognition = class extends EventTarget {
+      start() {
+        window.fmSpeechStarts += 1;
+        setTimeout(() => {
+          const alt = Object.assign([{ transcript: 'tek yön, tek başıma', confidence: 1 }], {
+            isFinal: true,
+          });
+          this.dispatchEvent(
+            Object.assign(new Event('result'), { resultIndex: 0, results: [alt] }),
+          );
+          this.dispatchEvent(new Event('end'));
+        }, 300);
+      }
+      stop() {}
+      abort() {}
+    };
+  });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -153,7 +173,16 @@ async function run(width, label, date, colorScheme = 'light') {
       await page.getByRole('button', { name: 'Sonraki ay' }).click();
     }
     await byId(`gun-${date}`).click();
-    await write('tek yön, tek başıma');
+    // Sesle yanıt: onaydan önce mikrofon açılmaz, onaydan sonra söylenen gönderilir
+    await byId('sohbet-mikrofon').click();
+    await byId('ses-onayi').waitFor();
+    await shot('ses-onayi');
+    if (await page.evaluate(() => window.fmSpeechStarts)) fail('onaydan önce mikrofon açıldı');
+    // Ret düğmesi de görünür alana gelebilmeli ve sohbeti olduğu yerde bırakmalı
+    await byId('ses-reddet').click();
+    await byId('sohbet-mikrofon').click();
+    await byId('ses-onayla').click();
+    await page.getByText('tek yön, tek başıma', { exact: true }).waitFor({ timeout: 5000 });
     await page.getByRole('button', { name: 'Ekonomi', exact: true }).click();
     await byId('sohbet-ara').waitFor();
     await shot('sohbet-ozeti');
@@ -374,6 +403,10 @@ async function run(width, label, date, colorScheme = 'light') {
     await page.goto(`${WEB}/hesap`);
     await page.waitForLoadState('networkidle');
     await shot('hesap');
+    await byId('ses-onayi-geri-cek').click();
+    await byId('ses-onayi-hesap').waitFor({ state: 'detached' });
+    if (await page.evaluate(() => localStorage.getItem('fm.voiceConsent.v1')))
+      fail('geri çekilen ses onayı silinmedi');
     await byId('lisanslar-baglanti').click();
     await byId('lisanslar').waitFor();
     await shot('lisanslar');

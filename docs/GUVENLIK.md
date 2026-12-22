@@ -179,3 +179,15 @@ Bilinen sınırlar:
 - **Metrikler commit sonrası:** `Repo.afterCommit` kancaları yalnız başarılı transaction'dan sonra çalışır
   (geri alınan/yeniden denenen transaction sayılmaz).
 - Parola alt sınırı 10 karakter kalır (Uğur kararı, ASVS önerisi 12).
+
+## Sesle arama — açık onay
+
+- **Sıra:** uygulama içi açık onay → sistem mikrofon/ses tanıma izni → dinleme. Onay yokken izin istenmez, mikrofon
+  açılmaz (`apps/mobile/src/features/assistant/useVoice.ts`; birim ve e2e testle sınanır).
+- **Veri akışı:** ses, cihazın/tarayıcının ses tanıma hizmetine (örn. Apple, Google; yurt dışı olabilir) gidebilir.
+  Bizim sunucumuza ses gitmez, kayıt tutulmaz; dönen metin cihazda ayrıştırılır.
+- **Onay kaydı** yalnız cihazdadır (`fm.voiceConsent.v1`: metin sürümü + zaman). Metin anlamlı değişirse
+  `VOICE_CONSENT_VERSION` artırılır ve yeniden sorulur. Geri çekme: Hesap → "Sesle arama onayı".
+- Mikrofon, ekrandan çıkınca ve uygulama arka plana geçince bırakılır.
+- **Açık (hukuk):** onay metni taslaktır. Aydınlatma ile açık rızanın ayrılması, yurt dışı aktarım dayanağı (KVKK md.9)
+  ve onayın sunucuda ispatlanabilir tutulup tutulmayacağı canlıya çıkmadan hukuk danışmanınca karara bağlanmalıdır.
