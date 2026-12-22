@@ -68,7 +68,7 @@ jobs:
   mobile-e2e-serverless:
     name: Mobil e2e (sunucusuz test sürümü)
     runs-on: ubuntu-latest
-    # TestFlight iç test sürümüyle aynı ayarlar (apps/mobile/eas.json). API başlatılmaz; e2e dış isteği hata sayar.
+    # TestFlight iç test sürümüyle aynı ayarlar (.github/workflows/testflight.yml). API başlatılmaz; e2e dış isteği hata sayar.
     env:
       EXPO_PUBLIC_CATALOG_API: mock
       EXPO_PUBLIC_BOOKING_API: mock

@@ -1,0 +1,127 @@
+name: TestFlight
+
+# Sunucusuz test sürümünü iPhone için derler; elle başlatılınca TestFlight'a (yalnız iç test) yükler.
+# Kurulum ve kullanım: docs/TESTFLIGHT.md
+#  - Dal itmesinde (yalnız bu dosya değişince): derleme denemesi. Anahtar kullanılmaz, yükleme yapılmaz.
+#  - Elle, yalnız main'den: derle → yükle.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/testflight.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  hazirlik:
+    name: Apple bilgileri girilmiş mi
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: testflight
+    steps:
+      - name: Eksik bilgi denetimi (değerler yazdırılmaz)
+        env:
+          HAS_KEY: ${{ secrets.ASC_API_KEY_P8 != '' }}
+          HAS_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ISSUER: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          eksik=0
+          kontrol() { if [ "$2" != true ]; then echo "::error::$1 eksik (docs/TESTFLIGHT.md)"; eksik=1; fi; }
+          kontrol ASC_API_KEY_P8 "$HAS_KEY"
+          kontrol ASC_KEY_ID "$HAS_KEY_ID"
+          kontrol ASC_ISSUER_ID "$HAS_ISSUER"
+          kontrol APPLE_TEAM_ID "$HAS_TEAM"
+          exit $eksik
+
+  derle:
+    name: iPhone derlemesi (imzasız, anahtarsız)
+    needs: hazirlik
+    # Dal denemesinde hazırlık atlanır; elle çalıştırmada başarılı olması gerekir.
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.hazirlik.result == 'success') }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_CATALOG_API: mock
+      EXPO_PUBLIC_BOOKING_API: mock
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: xcodebuild -version
+      - run: pnpm install --frozen-lockfile
+      - name: Xcode projesi
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/Firsatmeydani/Info.plist
+          cd ios && pod install
+      - name: Arşiv
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace Firsatmeydani.xcworkspace -scheme Firsatmeydani \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Firsatmeydani.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE "error:|BUILD FAILED|ARCHIVE FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Arşivi denetle
+        run: |
+          app="$RUNNER_TEMP/Firsatmeydani.xcarchive/Products/Applications/Firsatmeydani.app"
+          test -s "$app/main.jsbundle"
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion NSMicrophoneUsageDescription DTSDKName; do
+            echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist")"
+          done
+          tar -czf "$RUNNER_TEMP/arsiv.tgz" -C "$RUNNER_TEMP" Firsatmeydani.xcarchive
+          ls -lh "$RUNNER_TEMP/arsiv.tgz"
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-arsiv
+          path: ${{ runner.temp }}/arsiv.tgz
+          retention-days: 1
+
+  yukle:
+    name: TestFlight'a yükle (iç test)
+    needs: derle
+    if: ${{ !cancelled() && needs.derle.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    # Anahtarlar yalnız bu ortamda durur. Bu iş depo kodu veya npm paketi çalıştırmaz.
+    environment: testflight
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ios-arsiv, path: arsiv }
+      - name: İmzala ve yükle
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_API_KEY_P8" > "$key"
+          tar -xzf arsiv/arsiv.tgz
+          plist="$RUNNER_TEMP/export.plist"
+          pb() { /usr/libexec/PlistBuddy -c "$1" "$plist"; }
+          pb "Add :method string app-store-connect"
+          pb "Add :destination string upload"
+          pb "Add :signingStyle string automatic"
+          pb "Add :teamID string $APPLE_TEAM_ID"
+          pb "Add :testFlightInternalTestingOnly bool true"
+          pb "Add :manageAppVersionAndBuildNumber bool false"
+          xcodebuild -exportArchive -archivePath Firsatmeydani.xcarchive \
+            -exportPath "$RUNNER_TEMP/cikti" -exportOptionsPlist "$plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
