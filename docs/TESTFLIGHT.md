@@ -48,7 +48,8 @@ gönderir. Apple derlemeyi işledikten sonra App Store Connect → TestFlight �
 ekipten kişileri ekleyin; telefonda TestFlight uygulamasından kurulur.
 
 - Derleme numarası her seferinde Expo'da kendiliğinden artar; görünen sürüm `app.json` → `version`.
-- Uygulama adı App Store'da başkasınca alınmışsa farklı bir ad istenir; bu telefondaki adı değiştirmez.
+- Uygulama adı App Store'da başkasınca alınmışsa araç geçici bir ad üretir; ad App Store Connect'ten sonra değiştirilir.
+  Telefondaki ad bundan etkilenmez.
 - Dış test kullanıcısı eklemek Apple'ın beta incelemesini ister. Sesle arama onay metni hukuk onayından geçmeden dış
   teste açılmamalıdır (`docs/GUVENLIK.md`, "Sesle arama").
 
