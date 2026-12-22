@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { favorites, recentSearches, type Favorite, type RecentSearch } from './storage';
+import {
+  favorites,
+  recentSearches,
+  voiceConsent,
+  type Favorite,
+  type RecentSearch,
+} from './storage';
 
 export function useFavorites() {
   const qc = useQueryClient();
@@ -46,5 +52,27 @@ export function useRecentSearches() {
     list: q.data ?? [],
     add: (s: RecentSearch) => add.mutate(s),
     clear: () => clear.mutate(),
+  };
+}
+
+/** Sesle arama için açık onay (cihazda saklanır, Hesap ekranından geri çekilir). */
+export function useVoiceConsent() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['voiceConsent'],
+    queryFn: voiceConsent.get,
+    staleTime: Infinity,
+  });
+  return {
+    loading: q.isLoading,
+    given: !!q.data,
+    acceptedAt: q.data?.acceptedAt ?? null,
+    give: async () => {
+      qc.setQueryData(['voiceConsent'], await voiceConsent.give());
+    },
+    withdraw: async () => {
+      await voiceConsent.withdraw();
+      qc.setQueryData(['voiceConsent'], null);
+    },
   };
 }

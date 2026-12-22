@@ -219,7 +219,37 @@ export const tr = {
     calendarClose: 'Takvimi kapat',
     you: (text: string) => `Siz: ${text}`,
     bot: (text: string) => `Fırsatmeydanı: ${text}`,
-    privacy: 'Yazdıklarınız yalnız bu cihazda işlenir ve saklanmaz.',
+    privacy: 'Yazdıklarınız bu cihazda işlenir ve sohbet saklanmaz.',
+  },
+
+  /** Sesle giriş ve açık onay. Onay metni taslaktır; hukuk onayı bekler. */
+  voice: {
+    speak: 'Konuşun',
+    stop: 'Bitir',
+    starting: 'Açılıyor',
+    listening: 'Dinliyoruz. Bitince durabilir veya “Bitir”e dokunabilirsiniz.',
+    consentTitle: 'Sesle arama için onayınız gerekiyor',
+    consentPoints: [
+      'Konuşmanız, yazıya çevrilmesi için cihazınızın veya tarayıcınızın ses tanıma hizmetine (örneğin Apple veya Google) gönderilebilir.',
+      'Bu hizmetlerin sunucuları yurt dışında olabilir; sesinizi kendi koşullarına göre işlerler.',
+      'Fırsatmeydanı ses kaydı almaz ve saklamaz; yalnız yazıya çevrilen metni aramanız için kullanır.',
+      'Mikrofon yalnız siz düğmeye dokununca açılır. Onayınızı Hesap ekranından istediğiniz zaman geri çekebilirsiniz.',
+      'Onay vermezseniz aynı aramayı yazarak yapabilirsiniz.',
+    ],
+    consentDraft: 'Bu metnin son hali hukuki inceleme sonrası yayımlanacaktır.',
+    accept: 'Onaylıyorum, mikrofonu aç',
+    decline: 'Onaylamıyorum, yazacağım',
+    openSettings: 'Ayarları aç',
+    problem: {
+      denied:
+        'Mikrofon izni kapalı. Cihaz veya tarayıcı ayarlarından açabilir ya da yazabilirsiniz.',
+      silent: 'Sizi duyamadık. Yeniden deneyebilir veya yazabilirsiniz.',
+      failed: 'Ses tanıma şu an çalışmıyor. Yeniden deneyebilir veya yazabilirsiniz.',
+    },
+    accountTitle: 'Sesle arama onayı',
+    accountGiven: (when: string) =>
+      `${when} tarihinde onay verdiniz. Konuşmanız cihazınızın ses tanıma hizmetine gönderilebilir.`,
+    withdraw: 'Onayı geri çek',
   },
 
   /** Kaydırmalı sonuç kartları */

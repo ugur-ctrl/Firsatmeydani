@@ -24,7 +24,17 @@
       "lang": "tr",
       "favicon": "./assets/images/favicon.png"
     },
-    "plugins": ["expo-router", "expo-web-browser"],
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Aramanızı konuşarak yapabilmeniz için mikrofon kullanılır. Mikrofon yalnız siz düğmeye dokununca açılır.",
+          "speechRecognitionPermission": "Konuşmanız yazıya çevrilmek üzere Apple'ın ses tanıma hizmetine gönderilebilir."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": false
     },
