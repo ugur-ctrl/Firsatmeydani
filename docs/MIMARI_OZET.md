@@ -23,6 +23,7 @@ Kaynak: `docs/kaynak/01–03`, `docs/gorevler/`. Tarih: 18 Aralık 2026.
 | backend-rezervasyon | BookingOrchestrator, Payment, Refunds, Notifications, Audit, Identity                              |
 | frontend-mobil      | Expo / React Native uygulaması                                                                     |
 | hukuk-arastirma     | Acente modeli, tedarikçiler, ödeme kuruluşları, mevzuat (kod yazmaz)                               |
+| tursab-arastirma    | TÜRSAB belgesi, 1618 ve acentalık modeli için ayrıntılı araştırma (kod yazmaz)                     |
 | tasarim-ux          | Görsel dil, Türkçe metin rehberi ve kataloğu, UX ve erişilebilirlik incelemesi (iş mantığı yazmaz) |
 
 ## Hedef dizin ağacı

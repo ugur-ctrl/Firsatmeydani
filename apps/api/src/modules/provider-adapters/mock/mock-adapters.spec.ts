@@ -47,7 +47,7 @@ describe('mock uçuş adapter', () => {
     expect(x.length).toBeGreaterThan(5);
     expect(x.map((o) => o.providerOfferRef)).toEqual(y.map((o) => o.providerOfferRef));
     for (const o of x) {
-      expect(o.segments[0].carrierName).toMatch(/\(Mock\)$/);
+      expect(o.segments[0].carrierName).toMatch(/\(Test\)$/);
       expect(o.price.currency).toBe('TRY');
       expect(total(o)).toBeGreaterThan(50_000); // > 500 TL
       expect(o.segments[0].origin).toBe('IST');

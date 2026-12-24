@@ -61,7 +61,7 @@ function DealCard({ deal, onPress }: { deal: DealItem; onPress: () => void }) {
       </T>
       <Row wrap>
         <T variant="small" color={colors.inkMuted}>
-          {tr.common.providerLabel(s.providerId)}
+          {tr.common.providerLabel(s.provider?.name ?? tr.common.mockProvider)}
         </T>
         <Badge label={tr.common.mockProvider} tone="mock" />
         <T variant="small" color={colors.inkMuted}>

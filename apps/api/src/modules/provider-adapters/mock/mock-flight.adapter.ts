@@ -1,5 +1,5 @@
 import { Clock } from '../../../common/clock';
-import { daysBetween, localDate, TR_TZ } from '../../../common/time';
+import { daysBetween, localDate, toLocalIso, TR_TZ } from '../../../common/time';
 import {
   AdapterResult,
   BookRequest,
@@ -17,10 +17,18 @@ import {
   RepriceOutcome,
 } from '../adapter.types';
 import { ProviderError } from '../provider-error';
+import { departureTimeFactor, flightDayFactor } from './demand-calendar';
 import { Itinerary, itineraries, itineraryKey, ScheduledLeg } from './flight-schedule';
 import { decodeRef, encodeRef, MockAdapterBase, MockBehavior, refundableAmount } from './mock-base';
 import { pickInt, unit } from './prng';
-import { CARRIERS, FARE_BRANDS, FareBrand, FareBrandDef, isDomestic } from './reference-data';
+import {
+  AIRPORTS,
+  CARRIERS,
+  FARE_BRANDS,
+  FareBrand,
+  FareBrandDef,
+  isDomestic,
+} from './reference-data';
 
 export interface MockFlightProviderConfig {
   id: string;
@@ -41,7 +49,7 @@ export interface MockFlightProviderConfig {
 
 export const MOCK_UCUS_A: MockFlightProviderConfig = {
   id: 'mock-ucus-a',
-  name: 'Mock Uçuş Sağlayıcı A',
+  name: 'Deneme Uçuş Sağlayıcısı A',
   carriers: ['0M', '0K', '0Y'],
   brands: ['LIGHT', 'STANDARD', 'FLEX', 'BUSINESS'],
   internationalCurrency: 'TRY',
@@ -63,7 +71,7 @@ export const MOCK_UCUS_A: MockFlightProviderConfig = {
 
 export const MOCK_UCUS_B: MockFlightProviderConfig = {
   id: 'mock-ucus-b',
-  name: 'Mock Uçuş Sağlayıcı B',
+  name: 'Deneme Uçuş Sağlayıcısı B',
   carriers: ['0M', '0Y'],
   brands: ['LIGHT', 'STANDARD', 'BUSINESS'],
   internationalCurrency: 'EUR',
@@ -382,7 +390,10 @@ export class MockFlightAdapter extends MockAdapterBase {
     const [lo, hi] = this.config.markupRange;
     const markup = lo + unit(this.id, key, def.brand, 'markup') * (hi - lo);
     const nb = noBag ? 0.93 : 1;
-    const raw = (domestic ? 650 + 1.6 * km : 1900 + 2.1 * km) * def.multiplier;
+    const at = toLocalIso(it[0].departureAt, AIRPORTS[it[0].origin].timezone);
+    const minute = Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16));
+    const calendar = flightDayFactor(departureDate) * departureTimeFactor(minute);
+    const raw = (domestic ? 650 + 1.6 * km : 1900 + 2.1 * km) * def.multiplier * calendar;
     const tl = raw * connection * demand * noise * promo * markup * nb;
     return Math.max(100, Math.round(tl / 10) * 10) * 100;
   }
@@ -393,7 +404,9 @@ function pct(n: number | null): string {
 }
 
 export function rulesText(def: FareBrandDef, noBag: boolean): string[] {
-  const lines = [`Tarife: ${def.family}${noBag ? ' (Bagajsız kampanya)' : ''} — mock kural metni.`];
+  const lines = [
+    `Tarife: ${def.family}${noBag ? ' (Bagajsız kampanya)' : ''} (kurgusal test kuralı).`,
+  ];
   const checked = noBag ? null : def.checked;
   lines.push(
     checked

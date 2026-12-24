@@ -82,12 +82,12 @@ describe('ProviderLine', () => {
   it('sağlayıcı adını, mock işaretini ve "x dk önce doğrulandı" bilgisini gösterir', async () => {
     await render(
       <ProviderLine
-        provider={{ id: 'mock-ucus-a', name: 'Mock Uçuş A', mock: true }}
+        provider={{ id: 'mock-ucus-a', name: 'Deneme Uçuş A', mock: true }}
         lastVerifiedAt="2026-12-18T09:55:00.000Z"
         now={new Date('2026-12-18T10:02:00.000Z')}
       />,
     );
-    expect(screen.getByText(tr.common.providerLabel('Mock Uçuş A'))).toBeTruthy();
+    expect(screen.getByText(tr.common.providerLabel('Deneme Uçuş A'))).toBeTruthy();
     expect(screen.getByText(tr.common.mockProvider)).toBeTruthy();
     expect(screen.getByTestId('son-dogrulama')).toHaveTextContent(/7 dk önce doğrulandı/);
   });

@@ -469,6 +469,8 @@ export const tr = {
   cards: {
     flightA11y: (title: string, stops: string, total: string) =>
       `${title}, ${stops}, toplam ${total}. Ayrıntılar`,
+    hotelA11y: (name: string, stars: number, total: string) =>
+      `${name}, ${stars} yıldız, en düşük toplam ${total}. Ayrıntılar`,
     roomA11y: (room: string, board: string, total: string) =>
       `${room}, ${board}, toplam ${total}. Ayrıntılar`,
     roomLine: (board: string, nights: number, nightly: string) =>
@@ -670,6 +672,10 @@ export const tr = {
     cancelRequest: 'İptal veya değişiklik talebi',
     cancelBeforePayment: 'Rezervasyonu iptal et',
     paymentResult: {
+      insufficient_funds:
+        'Kart bakiyesi veya limiti yetersiz. Kartınızdan tutar çekilmedi; başka bir kartla deneyebilirsiniz.',
+      cancelled:
+        'Ödemeden vazgeçtiniz. Kartınızdan tutar çekilmedi; dilediğinizde tekrar deneyebilirsiniz.',
       declined: 'Ödeme reddedildi. Kartınızdan tutar çekilmedi; tekrar deneyebilirsiniz.',
       '3ds_failed': '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
     } as Record<string, string>,
@@ -694,24 +700,40 @@ export const tr = {
     loading: 'Ödeme oturumu yükleniyor',
     title: 'Deneme ödeme sayfası (sandbox)',
     intro:
-      'Bu sayfa ödeme kuruluşunun barındırılan ödeme sayfasını taklit eder. Gerçek ödeme alınmaz ve kart bilgisi istenmez. Test etmek istediğiniz sonucu seçin.',
+      'Bu sayfa ödeme kuruluşunun barındırılan ödeme sayfasını taklit eder. Gerçek ödeme alınmaz ve kart bilgisi istenmez.',
+    chooseCard: 'Deneme kartı seçin',
+    bankTitle: 'Banka doğrulaması (3D Secure, deneme)',
+    bankIntro:
+      'Gerçek ödemede bu adımda bankanız sizden onay ister. Denemede kod istenmez; sonucu düğmeyle seçin.',
+    chosen: (label: string) => `Seçilen: ${label}`,
+    approve: 'Doğrulamayı onayla',
+    fail3ds: 'Doğrulama başarısız olsun',
+    cancel: 'Ödemeden vazgeç',
+    otherCard: 'Başka deneme kartı seç',
+    /** Sunucudaki PAYMENT_FAILURE_NOTES ile aynı metinler */
+    failed: {
+      insufficient_funds: 'Kart bakiyesi veya limiti yetersiz. Kartınızdan tutar çekilmedi.',
+      declined: 'Banka ödemeyi reddetti. Kartınızdan tutar çekilmedi.',
+      three_ds_failed: '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+      cancelled: 'Ödemeden vazgeçtiniz. Kartınızdan tutar çekilmedi.',
+    },
     session: (id: string) => `Oturum: ${id}`,
     completed: 'Bu ödeme oturumu tamamlandı.',
     outcomes: {
-      success: { label: 'Ödeme başarılı', hint: 'Sağlayıcı birkaç saniye içinde onaylar.' },
+      success: { label: 'Onaylanan kart', hint: 'Sağlayıcı birkaç saniye içinde onaylar.' },
       success_late_confirm: {
-        label: 'Ödeme başarılı, sağlayıcı onayı gecikir',
+        label: 'Onaylanan kart, sağlayıcı onayı gecikir',
         hint: 'Rezervasyon bir süre “Sağlayıcı onayı bekleniyor” durumunda kalır.',
       },
       success_booking_failed: {
-        label: 'Ödeme başarılı, sağlayıcı rezervasyonu yapamaz',
+        label: 'Onaylanan kart, sağlayıcı rezervasyonu yapamaz',
         hint: 'Rezervasyon başarısız olur ve tutar iade edilir.',
       },
-      declined: { label: 'Ödeme reddedildi', hint: 'Banka işlemi reddeder.' },
-      three_ds_failed: {
-        label: '3D Secure doğrulaması başarısız',
-        hint: 'Doğrulama tamamlanamaz.',
+      insufficient_funds: {
+        label: 'Bakiyesi yetersiz kart',
+        hint: 'Doğrulamadan sonra bakiye yetersizliğiyle reddedilir.',
       },
+      declined: { label: 'Reddedilen kart', hint: 'Doğrulamadan sonra banka işlemi reddeder.' },
     },
   },
 

@@ -27,7 +27,9 @@ Bu doküman **yalnız yerel geliştirme** içindir. Hedef üretim mimarisi ve ca
 
 ## Sandbox ödeme denemesi
 
-Gerçek kart/para yoktur; ödeme sayfası yalnız "Ödeme başarılı / Reddedildi / 3DS başarısız" düğmeleri sunar.
+Gerçek kart/para yoktur; ödeme sayfası iki adımlıdır: deneme kartı seçimi (onaylanan, bakiyesi yetersiz,
+reddedilen; kart numarası yok) ve banka doğrulaması (onayla, başarısız, vazgeç). Webhook `failureCode` değerleri: `INSUFFICIENT_FUNDS`,
+`CARD_DECLINED`, `THREE_DS_FAILED`, `USER_CANCELLED`.
 Migration'lar uygulanmış ve `pnpm dev:api` çalışıyor olmalı (`RUN_WORKERS_IN_API=true` → BullMQ işçileri API sürecinde; `false` ise ayrıca `pnpm --filter @firsatmeydani/api worker`).
 
 ```bash
@@ -44,7 +46,7 @@ ID=$(curl -s $API/bookings -H "authorization: Bearer $TOKEN" -H 'content-type: a
 # 4) Ödeme oturumu → checkoutUrl'i tarayıcıda açın
 curl -s $API/bookings/$ID/payment-session -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -H "Idempotency-Key: $(node -p "crypto.randomUUID()")" -d '{"returnUrl":"http://localhost:8081/odeme-sonuc"}' | jq -r .checkoutUrl
-# 5) Sayfada "Ödeme başarılı" → returnUrl'e yönlenir; birkaç saniye sonra:
+# 5) Sayfada "Onaylanan kart" → "Doğrulamayı onayla" → returnUrl'e yönlenir; birkaç saniye sonra:
 curl -s $API/bookings/$ID -H "authorization: Bearer $TOKEN" | jq '{status, isConfirmed, providerReference, timeline: [.timeline[].status]}'
 curl -s $API/me/notifications -H "authorization: Bearer $TOKEN" | jq '.items[].template'
 ```

@@ -25,12 +25,16 @@ import { cityOf } from '@/data/airports';
 import { tr } from '@/i18n/tr';
 import {
   BOARDS,
+  BUSY,
   CARRIERS,
+  COAST_SEASON,
   FARES,
   HOTELS,
+  PEAKS,
   PLACES,
   PLACE_CODES,
   SLOTS,
+  SLOT_FACTORS,
   type Hotel,
   type Zone,
 } from './catalogData';
@@ -199,6 +203,14 @@ function priceView(per: PaxPrice[], perPassenger: boolean): PriceView {
 const drift = (id: string, seen: number, amp: number) =>
   (1 - amp + unit(id, seen, 'oynama') * 2 * amp) * (unit(id, seen, 'kampanya') < 0.12 ? 0.7 : 1);
 
+/** Bayram, yılbaşı ve yarıyıl yoğunluğu (gün → çarpan). */
+const PEAK_DAYS = PEAKS.map(([a, b, k]) => [dayNo(a), dayNo(b), k] as const);
+const peak = (day: number) => PEAK_DAYS.find(([a, b]) => day >= a && day <= b)?.[2] ?? 1;
+/** 0 = Pazar */
+const weekday = (day: number) => new Date(day * DAY).getUTCDay();
+const FLIGHT_WEEK = [1.12, 1.04, 0.93, 0.92, 1, 1.14, 0.97];
+const month = (day: number) => new Date(day * DAY).getUTCMonth();
+
 /** Aynı ürünün, yolcu sayısından bağımsız anahtarı: 1 ve 3 kişilik aramada aynı uçuş aynı fiyattır. */
 const flightProduct = (k: FlightKey) =>
   ['u', k.from, k.to, k.day, k.carrier, k.slot, k.fare].join('.');
@@ -216,6 +228,10 @@ function flightPricer(k: FlightKey): (seen: number, factor: number) => PaxPrice[
   const fixed =
     (domestic ? 650 + 1.6 * km(a, b) : 1900 + 2.1 * km(a, b)) *
     FARES[k.fare]!.multiplier *
+    SLOT_FACTORS[k.slot]! *
+    FLIGHT_WEEK[weekday(k.day)]! *
+    (month(k.day) >= 5 && month(k.day) <= 8 ? 1.2 : 1) *
+    peak(k.day) *
     (legs > 1 ? 0.85 : 1);
   return (seen, factor) => flightPax(k, { domestic, legs, product, fixed }, seen, factor);
 }
@@ -262,15 +278,10 @@ function roomPricer(k: RoomKey): (seen: number, factor: number) => PaxPrice {
   nightly *= (adults === 1 ? 0.8 : 1 + 0.35 * (adults - 2)) * (1 + 0.2 * kids);
   let total = 0;
   for (let i = 0; i < k.nights; i++) {
-    const month = Number(isoDay(k.day + i).slice(5, 7));
-    const season = !h.coastal
-      ? 1
-      : month >= 6 && month <= 9
-        ? 1.35
-        : month <= 2 || month === 12
-          ? 0.8
-          : 1;
-    total += nightly * season;
+    const day = k.day + i;
+    // Cuma ve cumartesi geceleri pahalıdır; sahilde ayrıca mevsim belirler.
+    const weekend = weekday(day) >= 5 ? 1.12 : 1;
+    total += nightly * weekend * peak(day) * (h.coastal ? COAST_SEASON[month(day)]! : 1);
   }
   const product = roomProduct(k);
   return (seen, factor) => {
@@ -340,6 +351,16 @@ function flies(carrier: number, from: string, to: string): boolean {
   return from !== to && !c.excludes.includes(from) && !c.excludes.includes(to);
 }
 
+/** Günlük sefer sayısı: yoğun iç hat 5, diğer iç hat 4, dış hat 2–3. */
+function slotCount(from: string, to: string): number {
+  if (PLACES[from]![2] !== 'TR' || PLACES[to]![2] !== 'TR')
+    return 2 + pick(0, 1, from, to, 'sefer');
+  const other = ['IST', 'SAW'].includes(from) ? to : from;
+  return ['IST', 'SAW'].includes(from) !== ['IST', 'SAW'].includes(to) && BUSY.includes(other)
+    ? 5
+    : 4;
+}
+
 function legsOf(k: FlightKey): Leg[] {
   const from = PLACE_CODES[k.from]!;
   const to = PLACE_CODES[k.to]!;
@@ -350,7 +371,7 @@ function legsOf(k: FlightKey): Leg[] {
     from: a,
     to: b,
     dep,
-    arr: dep + Math.round((km(a, b) / 780) * 12 + 5) * 5 * MIN,
+    arr: dep + Math.round((km(a, b) / 760) * 12 + 8) * 5 * MIN,
     no: `${c.code}${pick(100, 2899, ...route, a, 'no')}`,
   });
   const start = zoned(k.day, lo + pick(0, (hi - lo) / 5, ...route, 'saat') * 5, PLACES[from]![2]);
@@ -515,7 +536,7 @@ export function createMockCatalogApi(deps: MockCatalogDeps = {}): CatalogApi {
       if (!flies(carrier, from, to)) return;
       FARES.forEach((f, fare) => {
         if (f.cabin !== cabin || (f.cabin === 'BUSINESS' && !c.business)) return;
-        SLOTS.forEach((_, slot) => {
+        SLOTS.slice(0, slotCount(from, to)).forEach((_, slot) => {
           const r = flight({ ...q, carrier, slot, fare });
           if (r) out.push(r);
         });

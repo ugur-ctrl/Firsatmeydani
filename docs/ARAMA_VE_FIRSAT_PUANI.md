@@ -29,7 +29,7 @@ Sahip: backend-arama. Sözleşme: `packages/contracts/openapi.yaml` (v0.2.0). T�
 | `mock-otel-a` | otel | TRY                     | `hold`, `searchFlights`                | Ücretsiz iptal: girişten 3 gün önce 23:59 TR |
 | `mock-otel-b` | otel | EUR                     | `hold`, `book`, `getBooking`, `cancel` | Ücretsiz iptal: 7 gün önce (farklı koşul)    |
 
-Veri deterministiktir (SHA-256 tabanlı tohumlu rastgelelik): aynı istek + aynı gün aynı sonucu verir. Taşıyıcılar (`0M` Mavi Martı, `0K` Kızılkanat, `0Y` Yakamoz) ve tesisler **kurgusaldır** ve adlarında "(Mock)" geçer; yalnız havalimanı IATA kodları ve şehir adları gerçektir. Fiyat modeli: mesafe × tarife çarpanı × kalkışa kalan gün × gözlem günü gürültüsü × ara sıra kampanya (~%12 olasılıkla %30 indirim). Davranış profilleri (`MOCK_PROVIDER_PROFILE`): `fast` (gecikme/hata yok), `realistic` (varsayılan: 120–700 ms, %2 hata, %1 askı, %6 stale, reprice'ta %15 fiyat değişimi, %4 stok tükenmesi), `chaos`.
+Veri deterministiktir (SHA-256 tabanlı tohumlu rastgelelik): aynı istek + aynı gün aynı sonucu verir. Taşıyıcılar (`0M` Mavi Martı, `0K` Kızılkanat, `0Y` Yakamoz) ve tesisler **kurgusaldır** ve adlarında "(Test)" geçer; yalnız havalimanı IATA kodları ve şehir adları gerçektir. Fiyat modeli: mesafe × tarife çarpanı × kalkışa kalan gün × takvim (haftanın günü, mevsim, bayram/yılbaşı yoğunluğu, kalkış saati; `demand-calendar.ts`) × gözlem günü gürültüsü × ara sıra kampanya (~%12 olasılıkla %30 indirim). Davranış profilleri (`MOCK_PROVIDER_PROFILE`): `fast` (gecikme/hata yok), `realistic` (varsayılan: 120–700 ms, %2 hata, %1 askı, %6 stale, reprice'ta %15 fiyat değişimi, %4 stok tükenmesi), `chaos`.
 
 ## Dayanıklılık (`resilience/`)
 

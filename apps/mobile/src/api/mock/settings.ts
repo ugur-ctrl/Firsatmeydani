@@ -48,14 +48,21 @@ export async function saveMockSettings(s: MockSettings): Promise<void> {
 
 /** Sandbox ödeme sayfasındaki sonuç düğmeleri (gerçek sayfadaki "başarılı / reddedildi / 3DS" + sağlayıcı senaryoları). */
 export type CheckoutOutcome =
-  'success' | 'success_late_confirm' | 'success_booking_failed' | 'declined' | 'three_ds_failed';
+  | 'success'
+  | 'success_late_confirm'
+  | 'success_booking_failed'
+  | 'insufficient_funds'
+  | 'declined'
+  | 'three_ds_failed'
+  | 'cancelled';
 
-export const CHECKOUT_OUTCOMES: { id: CheckoutOutcome; label: string; hint: string }[] = (
+/** İlk adımda seçilen deneme kartları; 3D Secure adımında "doğrula" denince bu sonuç uygulanır. */
+export const TEST_CARDS = (
   [
     'success',
     'success_late_confirm',
     'success_booking_failed',
+    'insufficient_funds',
     'declined',
-    'three_ds_failed',
   ] as const
 ).map((id) => ({ id, ...tr.sandbox.outcomes[id] }));

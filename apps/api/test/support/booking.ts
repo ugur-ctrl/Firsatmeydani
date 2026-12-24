@@ -162,7 +162,7 @@ export function paymentSession(
 export function checkout(
   h: Harness,
   sessionId: string,
-  outcome: 'success' | 'declined' | '3ds_failed',
+  outcome: 'success' | 'insufficient_funds' | 'declined' | '3ds_failed' | 'cancelled',
 ) {
   return h.http().post(`/v1/sandbox/checkout/${sessionId}`).type('form').send({ outcome });
 }

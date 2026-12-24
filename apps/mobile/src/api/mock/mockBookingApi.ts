@@ -29,6 +29,7 @@ import {
 import { formatDay, formatDayRange } from '@/lib/format';
 import { PHONE_RE } from '@/lib/pax';
 import { cityOf } from '@/data/airports';
+import { tr } from '@/i18n/tr';
 import type { CheckoutOutcome, MockSettings } from './settings';
 
 const CONFIRMED_STATES: BookingStatus[] = ['CONFIRMED', 'CAPTURED', 'FULFILLED'];
@@ -768,17 +769,16 @@ export function createMockBookingApi(deps: MockDeps): MockBookingApi {
         ...e,
       });
       switch (outcome) {
+        case 'insufficient_funds':
         case 'declined':
         case 'three_ds_failed':
+        case 'cancelled':
           apply(
             rec,
             {
               status: 'PAYMENT_FAILED',
               paymentStatus: 'FAILED',
-              note:
-                outcome === 'declined'
-                  ? 'Banka ödemeyi reddetti. Kartınızdan tutar çekilmedi.'
-                  : '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+              note: tr.sandbox.failed[outcome],
             },
             t,
           );

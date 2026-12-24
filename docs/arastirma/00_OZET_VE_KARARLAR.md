@@ -12,6 +12,7 @@ Ayrıntılı dosyalar (hepsi bu klasörde):
 - `03_otel_envanteri.md`
 - `04_odeme_kuruluslari.md`
 - `05_mevzuat.md`
+- `07_tursab_detay.md` (24.12.2026, TÜRSAB ayrıntısı; 01'deki TÜRSAB bölümünün güncel hâli)
 - `06_cagri_merkezi_sla.md`
 
 ## 1. Yönetici özeti

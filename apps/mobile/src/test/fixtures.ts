@@ -87,7 +87,7 @@ export function flight(
     offerId: `fo_${hex()}`,
     productType: 'FLIGHT',
     canonicalKey: 'k',
-    provider: { id: 'mock-ucus-a', name: 'Mock Uçuş Sağlayıcı A', mock: true },
+    provider: { id: 'mock-ucus-a', name: 'Deneme Uçuş Sağlayıcısı A', mock: true },
     itinerary: {
       origin,
       destination,
@@ -100,7 +100,7 @@ export function flight(
       segments: [
         {
           carrierCode: '0M',
-          carrierName: 'Mavi Martı Hava Yolları (Mock)',
+          carrierName: 'Mavi Martı Hava Yolları (Test)',
           flightNumber: '0M1234',
           origin,
           destination,
@@ -153,7 +153,7 @@ export function room(
     productType: 'HOTEL',
     canonicalKey: 'k',
     hotelId: 'htl_1',
-    provider: { id: 'mock-otel-a', name: 'Mock Otel Sağlayıcı A', mock: true },
+    provider: { id: 'mock-otel-a', name: 'Deneme Otel Sağlayıcısı A', mock: true },
     room: { code: 'STD', name: 'Standart Oda' },
     board: o.board ?? 'BED_AND_BREAKFAST',
     boardLabel: 'Oda + kahvaltı',
@@ -179,7 +179,7 @@ export function hotelGroup(stars: number, offers: RoomResult[]): HotelGroup {
   return {
     hotel: {
       id: `htl_${stars}_${hex().slice(-4)}`,
-      name: `Deneme Otel ${stars}* (Mock)`,
+      name: `Deneme Otel ${stars}* (Test)`,
       city: 'Antalya',
       regionCode: 'AYT',
       stars,

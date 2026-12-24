@@ -16,6 +16,7 @@ import {
   RepriceOutcome,
 } from '../adapter.types';
 import { ProviderError } from '../provider-error';
+import { hotelNightFactor } from './demand-calendar';
 import { decodeRef, encodeRef, MockAdapterBase, MockBehavior } from './mock-base';
 import { pickInt, unit } from './prng';
 import { HOTELS, HotelDef, hotelByProviderCode, RoomDef } from './reference-data';
@@ -35,7 +36,7 @@ export interface MockHotelProviderConfig {
 
 export const MOCK_OTEL_A: MockHotelProviderConfig = {
   id: 'mock-otel-a',
-  name: 'Mock Otel Sağlayıcı A',
+  name: 'Deneme Otel Sağlayıcısı A',
   regions: [],
   currency: 'TRY',
   mockEurRate: 49.5,
@@ -46,7 +47,7 @@ export const MOCK_OTEL_A: MockHotelProviderConfig = {
 
 export const MOCK_OTEL_B: MockHotelProviderConfig = {
   id: 'mock-otel-b',
-  name: 'Mock Otel Sağlayıcı B',
+  name: 'Deneme Otel Sağlayıcısı B',
   regions: ['AYT', 'IST'],
   currency: 'EUR',
   mockEurRate: 49.5,
@@ -168,7 +169,7 @@ export class MockHotelAdapter extends MockAdapterBase {
     if (!this.capabilities.has('getRules')) return super.getRules(ref, ctx);
     return this.simulate('getRules', ctx).then(() => {
       const { r } = this.decode(ref);
-      const lines = [`Pansiyon: ${BOARD_TR[r.b]} — mock kural metni.`];
+      const lines = [`Pansiyon: ${BOARD_TR[r.b]} (kurgusal test kuralı).`];
       if (r.nr) {
         lines.push('İade edilemez fiyat: iptal veya değişiklikte ücret iadesi yapılmaz.');
       } else {
@@ -270,16 +271,7 @@ export class MockHotelAdapter extends MockAdapterBase {
     nightlyTry *= 1 + 0.2 * kids; // 0–1 yaş ücretsiz
     let total = 0;
     for (let i = 0; i < nights; i++) {
-      const day = addDays(q.checkIn, i);
-      const month = Number(day.slice(5, 7));
-      const season = hotel.coastal
-        ? month >= 6 && month <= 9
-          ? 1.35
-          : month <= 2 || month === 12
-            ? 0.8
-            : 1
-        : 1;
-      total += nightlyTry * season;
+      total += nightlyTry * hotelNightFactor(addDays(q.checkIn, i), hotel.coastal);
     }
     const days = daysBetween(observedDay, q.checkIn);
     const demand = days < 3 ? 1.3 : days < 7 ? 1.15 : days < 21 ? 1.05 : 1;

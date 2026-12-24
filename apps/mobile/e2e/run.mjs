@@ -305,7 +305,9 @@ async function run(width, label, date, colorScheme = 'light') {
       });
       await noCardFields();
       await shot('sandbox-odeme-api');
-      await page.getByRole('button', { name: 'Ödeme başarılı' }).click();
+      await page.getByRole('link', { name: 'Onaylanan kart' }).click();
+      await noCardFields();
+      await page.getByRole('button', { name: 'Doğrulamayı onayla' }).click();
       await page.waitForURL(
         (u) =>
           u.href.startsWith(`${WEB}/rezervasyon/`) && u.searchParams.get('result') === 'success',
@@ -389,6 +391,9 @@ async function run(width, label, date, colorScheme = 'light') {
       await noCardFields();
       await shot('sandbox-odeme');
       await byId('sandbox-success').click();
+      await byId('sandbox-3ds').waitFor();
+      await noCardFields();
+      await byId('sandbox-onayla').click();
 
       // 7) Durum: önce "henüz kesin değil", sonra yalnız isConfirmed ile "kesinleşti"
       await byId('rezervasyon-durumu').waitFor();

@@ -115,4 +115,28 @@ describe('sunucusuz katalog', () => {
     expect(await at('2027-01-05')).toMatch(/\+01:00$/);
     expect(await at('2027-07-05')).toMatch(/\+02:00$/);
   });
+
+  it('fiyatlar takvime göre değişir ve her bölgede en az üç tesis var', async () => {
+    const api = make();
+    const average = async (departureDate: string) => {
+      const { results } = await api.searchFlights({ ...search, departureDate });
+      return results.reduce((s, r) => s + r.price.total.amountMinor, 0) / results.length;
+    };
+    expect(await average('2027-07-16')).toBeGreaterThan(await average('2027-04-14'));
+    const cheapest = async (checkIn: string, checkOut: string) =>
+      (await api.searchHotels({ ...stay, regionCode: 'BJV', checkIn, checkOut })).hotels.find((h) =>
+        h.hotel.name.startsWith('Yarımada'),
+      )!.cheapestTotal.amountMinor;
+    expect(await cheapest('2027-08-09', '2027-08-12')).toBeGreaterThan(
+      1.5 * (await cheapest('2027-02-08', '2027-02-11')),
+    );
+    for (const r of HOTEL_REGIONS) {
+      const { hotels } = await api.searchHotels({
+        ...stay,
+        regionCode: r.code,
+        occupancy: { adults: 2 },
+      });
+      expect(hotels.length).toBeGreaterThanOrEqual(3);
+    }
+  });
 });

@@ -107,7 +107,7 @@ pnpm --filter @firsatmeydani/mobile e2e:backoffice  # personel paneli: MFA, manu
 ## Dizin yapısı
 
 ```
-.claude/agents/        6 agent: orkestrator, backend-arama, backend-rezervasyon, frontend-mobil, hukuk-arastirma, tasarim-ux
+.claude/agents/        7 agent: orkestrator, backend-arama, backend-rezervasyon, frontend-mobil, hukuk-arastirma, tursab-arastirma, tasarim-ux
 apps/api/              NestJS API (modüler monolit); prisma/ şema + migration + seed, src/modules/ alan modülleri
 apps/mobile/           Expo / React Native + web uygulaması (Expo Router; metinler src/i18n/tr.ts, token'lar src/theme/tokens.ts)
 packages/api-client/   Sözleşmeden üretilen tipli istemci (idempotency + yeniden deneme)

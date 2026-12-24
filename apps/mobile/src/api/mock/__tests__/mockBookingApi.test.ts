@@ -3,6 +3,7 @@ import {
   type CreateBookingRequest,
   type RepriceResponse,
 } from '@firsatmeydani/api-client';
+import { tr } from '@/i18n/tr';
 import { flight, flightDetail, room, hotelDetail, tl } from '@/test/fixtures';
 import { createMockBookingApi, type MockDb } from '../mockBookingApi';
 import { DEFAULT_MOCK_SETTINGS, type MockSettings } from '../settings';
@@ -202,6 +203,20 @@ describe('mock rezervasyon API — sözleşme senaryoları', () => {
     expect(cur.timeline.map((e) => e.status)).toContain('BOOKING_FAILED');
     expect(cur.timeline.map((e) => e.status)).toContain('VOID_OR_REFUND_PENDING');
   });
+
+  it.each(['insufficient_funds', 'declined', 'three_ds_failed', 'cancelled'] as const)(
+    'ret nedeni zaman çizelgesinde görünür: %s',
+    async (outcome) => {
+      const s = setup({ priceChange: 'none' });
+      const b = await s.api.createBooking(s.body);
+      const g = b.guestAccessToken;
+      const ps = await s.api.createPaymentSession(b.id, { returnUrl: 'firsatmeydani://x' }, g);
+      await s.api.completeCheckout(ps.id, outcome);
+      const cur = await s.api.getBooking(b.id, g);
+      expect(cur.status).toBe('PAYMENT_FAILED');
+      expect(cur.timeline.at(-1)!.note).toBe(tr.sandbox.failed[outcome]);
+    },
+  );
 
   it('ödeme reddi: PAYMENT_FAILED, yeniden ödeme oturumu açılabilir', async () => {
     const s = setup({ priceChange: 'none' });

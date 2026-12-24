@@ -79,7 +79,20 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       const page = await h.http().get(`/v1/sandbox/checkout/${ps.body.id}`).expect(200);
       expect(page.headers['content-type']).toMatch(/text\/html/);
       expect(page.text).not.toMatch(/<input|<script|kart numarası/i);
-      expect(page.text).toContain('Ödeme başarılı');
+      expect(page.text).toContain('Deneme kartı seçin');
+      const bank = await h
+        .http()
+        .get(`/v1/sandbox/checkout/${ps.body.id}?kart=insufficient_funds`)
+        .expect(200);
+      expect(bank.text).toContain('value="insufficient_funds"');
+      expect(bank.text).not.toMatch(/<input|<script/i);
+      // Tanınmayan kart parametresi sayfaya yansımaz.
+      const odd = await h
+        .http()
+        .get(`/v1/sandbox/checkout/${ps.body.id}?kart=%3Cb%3Ex&kart=constructor`)
+        .expect(200);
+      expect(odd.text).not.toContain('<b>x');
+      expect(odd.text).toContain('Deneme kartı seçin');
       expect(page.headers['content-security-policy']).toMatch(/default-src 'none'/);
       expect(page.headers['content-security-policy']).toMatch(
         /form-action 'self' http:\/\/localhost:8081/,
@@ -384,6 +397,27 @@ describe('Rezervasyon ve ödeme (e2e)', () => {
       // İmzalı ama şemaya uymayan gövde → 400
       const r = await webhook(h, { eventId: 'evt_y', type: 'bilinmeyen' }).expect(400);
       expectMatchesResponse('post', '/webhooks/payments/sandbox', 400, r.body);
+    });
+
+    it.each([
+      ['insufficient_funds', 'INSUFFICIENT_FUNDS', /bakiyesi veya limiti yetersiz/],
+      ['declined', 'CARD_DECLINED', /Banka ödemeyi reddetti/],
+      ['3ds_failed', 'THREE_DS_FAILED', /3D Secure/],
+      ['cancelled', 'USER_CANCELLED', /vazgeçtiniz/],
+    ] as const)('ret nedeni %s müşteriye ve kayda yansır', async (outcome, code, note) => {
+      h = await harness();
+      const { booking, auth, session } = await bookAndPay(h);
+      await checkout(h, session.id, outcome).expect(303);
+      const b = (await getBooking(h, booking.id, auth)).body;
+      expect(b).toMatchObject({ status: 'PAYMENT_FAILED', paymentStatus: 'FAILED' });
+      expect(b.timeline.at(-1).note).toMatch(note);
+      expect([...h.data.tables.payments.values()].map((p) => p.failureCode)).toEqual([code]);
+    });
+
+    it('nesne prototipindeki adlar geçerli sonuç sayılmaz', async () => {
+      h = await harness();
+      const { session } = await bookAndPay(h);
+      await checkout(h, session.id, 'constructor' as 'success').expect(400);
     });
 
     it('ödeme reddi → PAYMENT_FAILED, yeni oturumla tekrar denenebilir', async () => {

@@ -35,6 +35,16 @@ export const webhookEventSchema = z.object({
 
 export type WebhookEvent = z.infer<typeof webhookEventSchema>;
 
+/** Müşterinin zaman çizelgesinde gördüğü ret nedeni. Bilinmeyen kodda genel durum metni kullanılır. */
+const PAYMENT_FAILURE_NOTES: Record<string, string> = {
+  INSUFFICIENT_FUNDS: 'Kart bakiyesi veya limiti yetersiz. Kartınızdan tutar çekilmedi.',
+  CARD_DECLINED: 'Banka ödemeyi reddetti. Kartınızdan tutar çekilmedi.',
+  THREE_DS_FAILED: '3D Secure doğrulaması tamamlanamadı. Kartınızdan tutar çekilmedi.',
+  USER_CANCELLED: 'Ödemeden vazgeçtiniz. Kartınızdan tutar çekilmedi.',
+};
+const paymentFailureNote = (code?: string) =>
+  code && Object.hasOwn(PAYMENT_FAILURE_NOTES, code) ? PAYMENT_FAILURE_NOTES[code] : undefined;
+
 /**
  * Sandbox PSP webhook işleyicisi.
  * - İmza: HMAC-SHA256, 5 dk tolerans, sabit zamanlı karşılaştırma (önce imza, sonra ayrıştırma).
@@ -198,6 +208,7 @@ export class WebhookService {
           await this.transitions.transition(r, booking, 'PAYMENT_FAILED', {
             actor: PSP,
             reason: e.failureCode ?? 'PAYMENT_FAILED',
+            note: paymentFailureNote(e.failureCode),
             patch: { paymentStatus: 'FAILED' },
           });
           await this.transitions.outbox(r, 'notification.email', booking.id, {

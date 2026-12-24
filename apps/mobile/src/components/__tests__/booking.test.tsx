@@ -13,7 +13,7 @@ function booking(o: Partial<Booking> = {}): Booking {
     isConfirmed: false,
     summary: 'İstanbul → Antalya',
     offerId: 'fo_1',
-    provider: { id: 'mock-ucus-a', name: 'Mock Uçuş A', mock: true },
+    provider: { id: 'mock-ucus-a', name: 'Deneme Uçuş A', mock: true },
     total: tl(250000),
     priceChange: null,
     priceVerifiedAt: '2026-12-18T10:00:00.000Z',

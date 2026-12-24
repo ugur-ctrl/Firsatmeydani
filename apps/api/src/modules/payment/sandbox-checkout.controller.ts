@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query, Res } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Response } from 'express';
 import { CLOCK, Clock } from '../../common/clock';
@@ -12,12 +12,22 @@ import type { PaymentSessionRow } from '../store/store.types';
 import { signWebhook } from './webhook-signature';
 import { WebhookService } from './webhook.service';
 
+/** Sonuç → webhook'taki `failureCode` (başarıda yok). */
 const OUTCOMES = {
-  success: 'Ödeme başarılı',
-  declined: 'Reddedildi',
-  '3ds_failed': '3DS başarısız',
+  success: null,
+  insufficient_funds: 'INSUFFICIENT_FUNDS',
+  declined: 'CARD_DECLINED',
+  '3ds_failed': 'THREE_DS_FAILED',
+  cancelled: 'USER_CANCELLED',
 } as const;
 type Outcome = keyof typeof OUTCOMES;
+
+/** Deneme kartları: gerçek veya test kart numarası YOKTUR, yalnız davranış seçilir. */
+const TEST_CARDS = {
+  success: ['Onaylanan kart', 'Ödeme onaylanır.'],
+  insufficient_funds: ['Bakiyesi yetersiz kart', 'Doğrulamadan sonra reddedilir.'],
+  declined: ['Reddedilen kart', 'Doğrulamadan sonra banka reddeder.'],
+} as const;
 
 const SESSION_ID = /^ps_[0-9A-Za-z]{10,40}$/;
 
@@ -30,7 +40,7 @@ const notFound = () =>
 
 /**
  * SANDBOX hosted checkout sayfası (yalnız PAYMENT_MODE=sandbox iken kayıtlıdır). Gerçek ödeme kuruluşunun
- * barındırılan sayfasının yerine geçer: kart alanı YOKTUR, yalnız sonuç düğmeleri vardır. Seçim, sandbox
+ * barındırılan sayfasının yerine geçer: kart alanı YOKTUR, yalnız deneme kartı ve sonuç seçilir. Seçim, sandbox
  * PSP'nin yapacağı gibi imzalı bir webhook üretir ve sunucunun kendi webhook işleyicisine (imza doğrulaması
  * dahil aynı yol) iletilir; ardından kullanıcı izinli `returnUrl`'e yönlendirilir.
  * Sayfada script yoktur; stil nonce'lu, CSP katıdır.
@@ -46,7 +56,11 @@ export class SandboxCheckoutController {
   ) {}
 
   @Get(':sessionId')
-  async page(@Param('sessionId') sessionId: string, @Res() res: Response): Promise<void> {
+  async page(
+    @Param('sessionId') sessionId: string,
+    @Query('kart') card: unknown,
+    @Res() res: Response,
+  ): Promise<void> {
     const session = await this.load(sessionId);
     const now = this.clock.now();
     let body: string;
@@ -54,11 +68,7 @@ export class SandboxCheckoutController {
       body = `
         <p>Tutar: <strong>${esc(formatTry(session.amountMinor))}</strong></p>
         <p class="muted">İşlem no: ${esc(session.bookingId)} · Akış: ${esc(session.flow)}</p>
-        <form method="post" action="/v1/sandbox/checkout/${esc(session.id)}">
-          <button name="outcome" value="success" class="ok">${OUTCOMES.success}</button>
-          <button name="outcome" value="declined" class="bad">${OUTCOMES.declined}</button>
-          <button name="outcome" value="3ds_failed" class="bad">${OUTCOMES['3ds_failed']}</button>
-        </form>`;
+        ${this.step(`/v1/sandbox/checkout/${esc(session.id)}`, card)}`;
     } else if (session.status === 'COMPLETED') {
       body = `<p>Bu ödeme oturumu tamamlandı.</p><p><a href="${esc(session.returnUrl)}">Uygulamaya dön</a></p>`;
     } else {
@@ -75,7 +85,7 @@ export class SandboxCheckoutController {
   ): Promise<void> {
     const session = await this.load(sessionId);
     const outcome = form?.outcome as Outcome;
-    if (!(outcome in OUTCOMES)) {
+    if (typeof outcome !== 'string' || !Object.hasOwn(OUTCOMES, outcome)) {
       throw new ProblemException(400, 'BAD_REQUEST', 'Geçersiz seçim');
     }
     const now = this.clock.now();
@@ -96,8 +106,7 @@ export class SandboxCheckoutController {
       bookingId: session.bookingId,
       pspReference: `SBX-${session.id.slice(3, 19)}`,
       amount: { amountMinor: session.amountMinor, currency: session.currency },
-      ...(outcome === 'declined' ? { failureCode: 'CARD_DECLINED' } : {}),
-      ...(outcome === '3ds_failed' ? { failureCode: 'THREE_DS_FAILED' } : {}),
+      ...(OUTCOMES[outcome] ? { failureCode: OUTCOMES[outcome] } : {}),
       occurredAt: now.toISOString(),
     };
     const raw = JSON.stringify(event);
@@ -113,6 +122,28 @@ export class SandboxCheckoutController {
     target.searchParams.set('result', outcome);
     this.csp(res, randomBytes(16).toString('base64'));
     res.redirect(303, target.toString());
+  }
+
+  /** 1. adım: deneme kartı; 2. adım: bankanın 3D Secure sayfasının taklidi (kod istenmez). */
+  private step(action: string, card: unknown): string {
+    const form = (buttons: string) => `<form method="post" action="${action}">${buttons}</form>`;
+    const cancel = '<button name="outcome" value="cancelled" class="bad">Ödemeden vazgeç</button>';
+    if (typeof card === 'string' && Object.hasOwn(TEST_CARDS, card)) {
+      const [label] = TEST_CARDS[card as keyof typeof TEST_CARDS];
+      return `
+        <h2>Banka doğrulaması (3D Secure, deneme)</h2>
+        <p>Gerçek ödemede bu adımda bankanız sizden onay ister. Denemede kod istenmez.</p>
+        <p class="muted">Seçilen: ${label}</p>
+        ${form(`
+          <button name="outcome" value="${card}" class="ok">Doğrulamayı onayla</button>
+          <button name="outcome" value="3ds_failed" class="bad">Doğrulama başarısız olsun</button>
+          ${cancel}`)}
+        <p><a href="${action}">Başka deneme kartı seç</a></p>`;
+    }
+    const cards = Object.entries(TEST_CARDS)
+      .map(([id, [label, hint]]) => `<li><a href="${action}?kart=${id}">${label}</a> ${hint}</li>`)
+      .join('');
+    return `<h2>Deneme kartı seçin</h2><ul>${cards}</ul>${form(cancel)}`;
   }
 
   private async load(sessionId: string): Promise<PaymentSessionRow> {
@@ -144,10 +175,13 @@ body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0
 .banner{background:#fff4e5;border:1px solid #f0b429;padding:.75rem;border-radius:.5rem}
 .muted{color:#52606d;font-size:.9rem}form{display:flex;flex-direction:column;gap:.5rem;margin-top:1rem}
 button{padding:.75rem;border-radius:.5rem;border:0;font-size:1rem;cursor:pointer}
+ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:.5rem}
+li{border:1px solid #cbd2d9;border-radius:.5rem;padding:.75rem;color:#52606d;font-size:.9rem}
+li a{display:block;font-size:1rem;color:#1f2933;font-weight:600;padding:.25rem 0}
 .ok{background:#2f855a;color:#fff}.bad{background:#e2e8f0;color:#1f2933}
 </style></head><body>
 <h1>Deneme (sandbox) ödeme sayfası</h1>
-<p class="banner">Test sürümü: gerçek ödeme alınmaz ve kart bilgisi istenmez. Deneme sonucunu aşağıdan seçin.</p>
+<p class="banner">Test sürümü: gerçek ödeme alınmaz ve kart bilgisi istenmez. Gerçek kart kullanılmaz.</p>
 ${body}
 </body></html>`);
   }

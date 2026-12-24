@@ -23,6 +23,7 @@ const WINDOWS: [number, number][] = [
   [6 * 60, 9 * 60 + 30],
   [11 * 60, 14 * 60 + 30],
   [17 * 60, 21 * 60 + 30],
+  [9 * 60 + 35, 10 * 60 + 55],
 ];
 
 function serves(c: Carrier, a: string, b: string): boolean {
@@ -40,7 +41,7 @@ export function directLegs(c: Carrier, from: string, to: string, date: string): 
   const km = distanceKm(a, b);
   const domestic = a.countryCode === 'TR' && b.countryCode === 'TR';
   const isHubRoute = c.hub === from || c.hub === to;
-  const slots = isHubRoute ? (domestic ? 3 : 2) : 1;
+  const slots = isHubRoute ? (domestic ? 4 : 2) : 1;
   const minutes: number[] = [];
   for (let i = 0; i < slots; i++) {
     const [lo, hi] = WINDOWS[i % WINDOWS.length];
@@ -48,7 +49,7 @@ export function directLegs(c: Carrier, from: string, to: string, date: string): 
   }
   // Gece yarısı sonrası sefer (00:50 yerel): UTC'de bir önceki güne düşer.
   if (c.redEye && (from === 'IST' || from === 'SAW')) minutes.push(50);
-  const durationMin = round5((km / 780) * 60 + 25);
+  const durationMin = round5((km / 760) * 60 + 40);
   return minutes.map((m, i) => {
     const departureAt = zonedToUtc(date, m, a.timezone);
     const number = pickInt(100, 2899, c.code, from, to, i, 'no');

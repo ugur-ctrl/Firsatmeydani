@@ -183,10 +183,14 @@ export function HotelCard({
   return (
     <Card>
       <Row style={{ alignItems: 'flex-start' }}>
-        <View style={s.flex}>
-          <T variant="heading" accessibilityRole="header">
-            {h.name}
-          </T>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr.cards.hotelA11y(h.name, h.stars, formatMoney(group.cheapestTotal))}
+          onPress={() => onPressOffer(first)}
+          testID={`otel-${h.id}`}
+          style={(st) => [s.flex, focusRing(st)]}
+        >
+          <T variant="heading">{h.name}</T>
           <Row wrap>
             <Stars count={h.stars} />
             <T variant="small" color={colors.inkMuted}>
@@ -197,7 +201,7 @@ export function HotelCard({
           <T variant="small" color={colors.inkMuted}>
             {tr.cards.cheapest(formatMoney(group.cheapestTotal))}
           </T>
-        </View>
+        </Pressable>
         {onToggleFavorite ? (
           <FavoriteButton
             active={!!isFavorite?.(first.offerId)}

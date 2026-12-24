@@ -88,18 +88,18 @@ uygulamayı açılışta durdurur (`src/config/env.ts`).
 
 Mock katman (`src/api/mock/mockBookingApi.ts`) sözleşmedeki durum makinesini taklit eder ve şu senaryoları üretir:
 
-| Senaryo                         | Nasıl seçilir                                                              |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| PRICE_CHANGED                   | Geliştirici ekranı → "Fiyat değişir" (veya "Gerçek reprice sonucu")        |
-| PRICE_CHANGED_AGAIN (409)       | "Fiyat iki kez değişir": ilk onay 409 döner, yeni tutar tekrar sorulur     |
-| Ödeme başarılı                  | Sandbox sayfası → "Ödeme başarılı"                                         |
-| Geç onay (BOOKING_PENDING uzun) | "Ödeme başarılı, sağlayıcı onayı gecikir"                                  |
-| BOOKING_FAILED → iade           | "Ödeme başarılı, sağlayıcı rezervasyonu yapamaz" (CAPTURE_THEN_COMPENSATE) |
-| Ödeme reddi / 3DS başarısız     | "Ödeme reddedildi" / "3D Secure doğrulaması başarısız" → PAYMENT_FAILED    |
-| 409 PRICE_REVALIDATION_REQUIRED | Fiyat teyidinden 15 dakika sonra ödeme oturumu açmak                       |
+| Senaryo                         | Nasıl seçilir                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| PRICE_CHANGED                   | Geliştirici ekranı → "Fiyat değişir" (veya "Gerçek reprice sonucu")                                                                         |
+| PRICE_CHANGED_AGAIN (409)       | "Fiyat iki kez değişir": ilk onay 409 döner, yeni tutar tekrar sorulur                                                                      |
+| Ödeme başarılı                  | Sandbox sayfası → "Onaylanan kart" → "Doğrulamayı onayla"                                                                                   |
+| Geç onay (BOOKING_PENDING uzun) | "Onaylanan kart, sağlayıcı onayı gecikir"                                                                                                   |
+| BOOKING_FAILED → iade           | "Onaylanan kart, sağlayıcı rezervasyonu yapamaz" (CAPTURE_THEN_COMPENSATE)                                                                  |
+| Ödeme reddi / 3DS başarısız     | "Bakiyesi yetersiz kart" / "Reddedilen kart" / "Doğrulama başarısız olsun" / "Ödemeden vazgeç" → PAYMENT_FAILED (nedeni zaman çizelgesinde) |
+| 409 PRICE_REVALIDATION_REQUIRED | Fiyat teyidinden 15 dakika sonra ödeme oturumu açmak                                                                                        |
 
 Live kipte (`EXPO_PUBLIC_BOOKING_API=live`) ödeme düğmesi API'nin `checkoutUrl` adresini açar
-(`/v1/sandbox/checkout/{sessionId}`, API'nin kendi sandbox sayfası). Sayfadaki sonuç düğmesi form gönderir, API imzalı
+(`/v1/sandbox/checkout/{sessionId}`, API'nin kendi sandbox sayfası). Önce deneme kartı, sonra banka doğrulaması adımı gelir; düğme form gönderir, API imzalı
 sandbox webhook'unu işler ve `303` ile `returnUrl`'e döner (`?bookingId&sessionId&result` eklenir). Web'de bu tam sayfa
 yüklemedir: üye oturumu yenileme jetonuyla geri gelir (durum sorgusu oturum hazır olunca başlar), misafir jetonu
 cihazdan okunur. `PAYMENT_RETURN_URL_ALLOWLIST` web kökenini (ör. `http://localhost:8091/`) ve `firsatmeydani://`
@@ -195,7 +195,7 @@ problem+json `title` / `errors[].message` alanlarından Türkçe gösterilir; su
   → hesap.
 
   Live akış: üye kaydı (ikinci genişlikte giriş) → arama → sonuç → teklif detayı → yolcu bilgileri → fiyat değiştiyse
-  onay → ödeme özeti → **API'nin sandbox checkout sayfası** → "Ödeme başarılı" → 303 dönüş → `isConfirmed` ile
+  onay → ödeme özeti → **API'nin sandbox checkout sayfası** → deneme kartı → banka doğrulaması → 303 dönüş → `isConfirmed` ile
   "kesinleşti" (FULFILLED) → iptal talebi → iade → bildirimler.
 
   Her iki akış 320 px ve 1280 px genişlikte, `deviceScaleFactor: 2` ile çalışır. Ekran görüntüleri

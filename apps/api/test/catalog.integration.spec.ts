@@ -24,10 +24,10 @@ import { expectMatchesResponse } from './support/openapi';
 
 const env = loadEnv({ ...process.env, MOCK_PROVIDER_PROFILE: 'fast' });
 const providers = [
-  { id: 'mock-ucus-a', name: 'Mock Uçuş Sağlayıcı A', type: 'FLIGHT' as const, isMock: true },
-  { id: 'mock-ucus-b', name: 'Mock Uçuş Sağlayıcı B', type: 'FLIGHT' as const, isMock: true },
-  { id: 'mock-otel-a', name: 'Mock Otel Sağlayıcı A', type: 'HOTEL' as const, isMock: true },
-  { id: 'mock-otel-b', name: 'Mock Otel Sağlayıcı B', type: 'HOTEL' as const, isMock: true },
+  { id: 'mock-ucus-a', name: 'Deneme Uçuş Sağlayıcısı A', type: 'FLIGHT' as const, isMock: true },
+  { id: 'mock-ucus-b', name: 'Deneme Uçuş Sağlayıcısı B', type: 'FLIGHT' as const, isMock: true },
+  { id: 'mock-otel-a', name: 'Deneme Otel Sağlayıcısı A', type: 'HOTEL' as const, isMock: true },
+  { id: 'mock-otel-b', name: 'Deneme Otel Sağlayıcısı B', type: 'HOTEL' as const, isMock: true },
 ];
 
 describe('Kanonik katalog (PostgreSQL)', () => {
